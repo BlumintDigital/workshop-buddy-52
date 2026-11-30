@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
       if (typed && !EMAIL.test(typed)) return json({ error: "That email address doesn't look right" }, 400);
 
       // Who it goes to: the address typed, else the walk-in contact, else the portal client.
-      const { data: q } = await admin.from("project_quotes").select("id, job_id, kind, number, title, subtotal, currency, valid_until").eq("id", quoteId).maybeSingle();
+      const { data: q } = await admin.from("project_quotes").select("id, job_id, kind, number, title, subtotal, tax_rate, currency, valid_until").eq("id", quoteId).maybeSingle();
       if (!q) return json({ error: "Quote not found" }, 404);
       const { data: job } = await admin.from("jobs").select("id, ref, title, contact_email, client_id").eq("id", q.job_id).maybeSingle();
       let recipient = typed || job?.contact_email || "";
@@ -111,7 +111,10 @@ Deno.serve(async (req) => {
         return json({ url: link, emailed: false, reason: "Emails are switched off for this workshop. Copy the link and send it yourself." });
       }
       const label = `${job?.ref ?? ""}-${q.kind === "quote" ? "Q" : "CR"}${q.number}`;
-      const total = new Intl.NumberFormat("en-GB", { style: "currency", currency: q.currency || "GBP" }).format(Number(q.subtotal) || 0);
+      // The client sees what they'll be invoiced: the subtotal plus tax at the quote's rate.
+      const rate = Number(q.tax_rate) || 0;
+      const gross = Math.round((Number(q.subtotal) || 0) * (100 + rate)) / 100;
+      const total = new Intl.NumberFormat("en-GB", { style: "currency", currency: q.currency || "GBP" }).format(gross) + (rate > 0 ? " including tax" : "");
       const workshop = ws.workshop_name || "Your workshop";
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
