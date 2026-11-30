@@ -16,7 +16,7 @@ import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { generateICS, downloadICS } from "@/lib/ical";
 import { toast } from "sonner";
-import { sendEmail, appointmentConfirmedEmailHtml } from "@/lib/email";
+import { sendEmail, appointmentConfirmedEmailHtml, emailAppointmentStatus } from "@/lib/email";
 import { usePagination, PAGE_SIZE } from "@/hooks/usePagination";
 import { PageBar } from "@/components/dashboard/PageBar";
 import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
@@ -139,7 +139,8 @@ export default function AdminAppointments() {
       if (error) { toast.error(error.message); return; }
       toast.success("Appointment updated");
     } else {
-      const { error } = await supabase.from("appointments").insert({ ...payload, status: "pending" });
+      // The workshop made it, so it's confirmed (and the email says so).
+      const { error } = await supabase.from("appointments").insert({ ...payload, status: "confirmed" });
       if (error) { toast.error(error.message); return; }
       toast.success("Appointment created");
       if (form.client_id) {
@@ -174,6 +175,8 @@ export default function AdminAppointments() {
   const handleStatusChange = async (id: string, status: string) => {
     const { error } = await supabase.from("appointments").update({ status }).eq("id", id);
     if (error) { toast.error(error.message); return; }
+    const appt = appointments.find((a) => a.id === id);
+    if (appt) emailAppointmentStatus(appt, status);
     setAppointments(prev => prev.map(a => a.id === id ? { ...a, status } : a));
   };
 

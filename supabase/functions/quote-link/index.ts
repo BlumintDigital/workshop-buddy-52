@@ -14,23 +14,21 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildCorsHeaders } from "../_shared/mfa-cors.ts";
 import { captureEdgeError } from "../_shared/sentry.ts";
 import { MFA_REQUIRED, sessionVerified } from "../_shared/session.ts";
+import { escapeHtml, wrapEmail } from "../_shared/emailLayout.ts";
 
 const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-
 function emailHtml(o: { workshop: string; label: string; title: string; total: string; url: string; validUntil: string | null }) {
-  return `<!doctype html><html><body style="margin:0;background:#f4f4f2;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#16201a">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e3e6e2">
-<tr><td style="padding:28px 32px 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#56615a">${esc(o.workshop)}</td></tr>
-<tr><td style="padding:0 32px;font-size:24px;font-weight:700;line-height:1.25">Your quote is ready to approve</td></tr>
-<tr><td style="padding:14px 32px 0;font-size:15px;line-height:1.6;color:#3d4842">
-${esc(o.title)}<br><strong>${esc(o.label)} · ${esc(o.total)}</strong>${o.validUntil ? `<br>Valid until ${esc(o.validUntil)}` : ""}</td></tr>
-<tr><td style="padding:24px 32px"><a href="${esc(o.url)}" style="display:inline-block;background:#2e6a4c;color:#fff;text-decoration:none;font-weight:600;padding:13px 26px;border-radius:8px">View and approve the quote</a></td></tr>
-<tr><td style="padding:0 32px 28px;font-size:13px;line-height:1.6;color:#6b7570">You don't need an account. Open the link, check the lines and press Approve or Decline. If you have questions, reply to this email or call ${esc(o.workshop)}.</td></tr>
-</table></td></tr></table></body></html>`;
+  return wrapEmail({
+    preheader: `${o.label} from ${o.workshop}: ${o.total}`,
+    eyebrow: o.workshop,
+    headline: "Your quote is ready to approve",
+    bodyHtml: `${escapeHtml(o.title)}<br><strong>${escapeHtml(o.label)} · ${escapeHtml(o.total)}</strong>${o.validUntil ? `<br>Valid until ${escapeHtml(o.validUntil)}` : ""}`,
+    ctaLabel: "View and approve the quote",
+    ctaUrl: escapeHtml(o.url),
+    footnoteHtml: `You don't need an account. Open the link, check the lines and press Approve or Decline. If you have questions, call ${escapeHtml(o.workshop)}.`,
+  });
 }
 
 Deno.serve(async (req) => {
@@ -106,18 +104,18 @@ Deno.serve(async (req) => {
       if (!body.send) return json({ url: link });
       if (!recipient) return json({ url: link, emailed: false, reason: "No email address on this project. Copy the link and send it yourself." });
 
-      const [{ data: ws }, key] = [await admin.from("workshop_settings").select("workshop_name, from_email, email_notifications_enabled").eq("id", 1).maybeSingle(), Deno.env.get("RESEND_API_KEY")];
-      if (!ws?.email_notifications_enabled || !key) {
+      const { data: ws } = await admin.from("workshop_settings").select("workshop_name, email_notifications_enabled").eq("id", 1).maybeSingle();
+      if (!ws?.email_notifications_enabled) {
         return json({ url: link, emailed: false, reason: "Emails are switched off for this workshop. Copy the link and send it yourself." });
       }
       const label = `${job?.ref ?? ""}-${q.kind === "quote" ? "Q" : "CR"}${q.number}`;
       const total = new Intl.NumberFormat("en-GB", { style: "currency", currency: q.currency || "GBP" }).format(Number(q.subtotal) || 0);
       const workshop = ws.workshop_name || "Your workshop";
-      const res = await fetch("https://api.resend.com/emails", {
+      // Sent through send-email as the server, so the workshop's sender and email switch apply.
+      const res = await fetch(`${url}/functions/v1/send-email`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          from: `${workshop} <${ws.from_email || Deno.env.get("FROM_EMAIL")}>`,
           to: recipient,
           subject: `Quote ${label} from ${workshop}`,
           html: emailHtml({
@@ -127,8 +125,9 @@ Deno.serve(async (req) => {
           }),
         }),
       });
-      if (!res.ok) {
-        await captureEdgeError(new Error(`quote-link email failed: ${res.status} ${await res.text()}`), "quote-link");
+      const sent = await res.json().catch(() => ({}));
+      if (!res.ok || sent?.skipped) {
+        if (!res.ok) await captureEdgeError(new Error(`quote-link email failed: ${res.status} ${JSON.stringify(sent)}`), "quote-link");
         return json({ url: link, emailed: false, reason: "The email didn't send. Copy the link and send it yourself." });
       }
       return json({ url: link, emailed: true, sent_to: recipient });

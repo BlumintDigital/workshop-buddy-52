@@ -19,6 +19,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/format";
 import { projectPath } from "@/lib/projects";
+import { localISODate, projectTitleFromBooking } from "@/lib/appointments";
+import { requestApprovedEmailHtml, sendEmail } from "@/lib/email";
+import { Input } from "@/components/ui/input";
+import { DatePickerInput } from "@/components/ui/date-picker-input";
 
 type Request = {
   id: string;
@@ -30,8 +34,33 @@ type Request = {
   preferred_date: string | null;
   asset_id?: string | null;
   created_at: string;
+  /** "pending" until reception acts; "approved" once a drop-off is booked. */
+  status: string;
+};
+type Booking = {
+  id: string;
+  client_id: string;
+  title: string;
+  description: string | null;
+  appointment_date: string;
+  appointment_time: string;
+  asset_id: string | null;
+  request_id: string | null;
 };
 type Recent = { id: string; ref: string; title: string; status: string; intake_type: string; received_at: string | null; contact_name: string | null; client_id: string | null };
+
+/** The intake form, filled in from a booking (and from the request it was booked for, if any). */
+function bookingPrefill(b: Pick<Booking, "id" | "client_id" | "title" | "description" | "asset_id" | "request_id">): IntakePrefill {
+  return {
+    appointmentId: b.id,
+    requestId: b.request_id ?? undefined,
+    clientId: b.client_id,
+    title: projectTitleFromBooking(b.title),
+    description: b.description,
+    intakeType: b.request_id ? "quote" : "evaluation",
+    assetId: b.asset_id,
+  };
+}
 
 /**
  * The front desk: log a machine as it arrives (it gets its permanent project
@@ -48,17 +77,25 @@ export default function Reception() {
   const [prefill, setPrefill] = useState<IntakePrefill | undefined>();
   const [formKey, setFormKey] = useState(0);
   const [declining, setDeclining] = useState<Request | null>(null);
+  const [accepting, setAccepting] = useState<Request | null>(null);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const today = localISODate();
 
   const load = useCallback(async () => {
     const since = new Date(Date.now() - 7 * 86400000).toISOString();
-    const [c, r, j] = await Promise.all([
+    const [c, r, j, b] = await Promise.all([
       supabase.rpc("reception_clients"),
-      supabase.from("client_requests").select("id, client_id, request_type, title, description, priority, preferred_date, created_at, asset_id").eq("status", "pending").order("created_at"),
+      supabase.from("client_requests").select("id, client_id, request_type, title, description, priority, preferred_date, created_at, asset_id, status").in("status", ["pending", "approved"]).order("created_at"),
       supabase.from("jobs").select("id, ref, title, status, intake_type, received_at, contact_name, client_id").gte("received_at", since).order("received_at", { ascending: false }).limit(10),
+      // Bookings not yet logged as projects, from today on.
+      supabase.from("appointments").select("id, client_id, title, description, appointment_date, appointment_time, asset_id, request_id")
+        .gte("appointment_date", localISODate()).is("job_id", null).neq("status", "cancelled")
+        .order("appointment_date").order("appointment_time").limit(200),
     ]);
     setClients((c.data ?? []) as ReceptionClient[]);
     setRequests((r.data ?? []) as Request[]);
     setRecent((j.data ?? []) as Recent[]);
+    setBookings((b.data ?? []) as Booking[]);
     setLoading(false);
   }, []);
 
@@ -75,16 +112,19 @@ export default function Reception() {
     if (fromAppointment) {
       void supabase
         .from("appointments")
-        .select("id, client_id, title, description, appointment_date, job_id")
+        .select("id, client_id, title, description, appointment_date, appointment_time, job_id, asset_id, request_id")
         .eq("id", fromAppointment)
         .maybeSingle()
         .then(({ data }) => {
-          if (!data) return;
+          if (!data) {
+            toast.error("Couldn't open that booking. It may have been deleted, or you may not have access.");
+            return;
+          }
           if (data.job_id) {
             toast.info("This appointment is already linked to a project");
             return;
           }
-          setPrefill({ appointmentId: data.id, clientId: data.client_id, title: data.title, description: data.description, intakeType: "evaluation" });
+          setPrefill(bookingPrefill(data));
           setFormKey((k) => k + 1);
         });
     } else if (dueFromCalendar) {
@@ -107,7 +147,8 @@ export default function Reception() {
       clientId: r.client_id,
       title: r.title,
       description: r.description,
-      intakeType: r.request_type === "quote" ? "quote" : "approved",
+      // A repair request still needs a price agreed first, so it starts as a quote too.
+      intakeType: "quote",
       dueDate: r.preferred_date,
       priority: r.priority,
       assetId: r.asset_id ?? null,
@@ -115,6 +156,14 @@ export default function Reception() {
     setFormKey((k) => k + 1);
     setTab("log");
   };
+
+  const receiveBooking = (b: Booking) => {
+    setPrefill(bookingPrefill(b));
+    setFormKey((k) => k + 1);
+    setTab("log");
+  };
+  const dueToday = bookings.filter((b) => b.appointment_date === today);
+  const dropOffFor = (requestId: string) => bookings.find((b) => b.request_id === requestId);
 
   if (!permLoading && !has("reception")) {
     return (
@@ -165,6 +214,32 @@ export default function Reception() {
                   {loading ? <Skeleton className="h-96 w-full" /> : <IntakeForm key={formKey} clients={clients} prefill={prefill} />}
                 </CardContent>
               </Card>
+              <div className="space-y-6">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Due in today</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {dueToday.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No bookings left for today.</p>
+                  ) : (
+                    <ul className="divide-y">
+                      {dueToday.map((b) => (
+                        <li key={b.id} className="flex items-start justify-between gap-2 py-2.5">
+                          <span className="min-w-0">
+                            <span className="block font-mono text-xs text-muted-foreground">{b.appointment_time.slice(0, 5)}</span>
+                            <Link to={`/appointments/${b.id}`} className="block truncate text-sm font-medium hover:underline">{b.title}</Link>
+                            <span className="text-xs text-muted-foreground">{clientName[b.client_id] ?? "Client"}</span>
+                          </span>
+                          <Button size="sm" variant="outline" onClick={() => receiveBooking(b)}>
+                            Receive
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">Received this week</CardTitle>
@@ -192,6 +267,7 @@ export default function Reception() {
                   )}
                 </CardContent>
               </Card>
+              </div>
             </div>
           </TabsContent>
 
@@ -204,12 +280,19 @@ export default function Reception() {
               </div>
             ) : (
               <ul className="space-y-3">
-                {requests.map((r) => (
+                {requests.map((r) => {
+                  const dropOff = r.status === "approved" ? dropOffFor(r.id) : undefined;
+                  return (
                   <li key={r.id} className="rounded-lg border bg-card p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <StatusPill tone={r.request_type === "quote" ? "warning" : "info"}>{r.request_type === "quote" ? "Wants a quote" : "Wants a repair"}</StatusPill>
+                          {r.status === "approved" && (
+                            <StatusPill tone="success">
+                              {dropOff ? `Drop-off ${formatDate(dropOff.appointment_date)} ${dropOff.appointment_time.slice(0, 5)}` : "Accepted"}
+                            </StatusPill>
+                          )}
                           {r.priority === "urgent" && <StatusPill tone="danger">Urgent</StatusPill>}
                           {r.priority === "high" && <StatusPill tone="warning">High priority</StatusPill>}
                         </div>
@@ -220,21 +303,39 @@ export default function Reception() {
                           {r.preferred_date && ` · would like it by ${formatDate(r.preferred_date)}`}
                         </p>
                       </div>
-                      <div className="flex shrink-0 gap-2">
-                        <Button variant="outline" onClick={() => setDeclining(r)}>
-                          Decline
-                        </Button>
-                        <Button onClick={() => receive(r)}>Receive item</Button>
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        {r.status === "pending" && (
+                          <>
+                            <Button variant="outline" onClick={() => setDeclining(r)}>
+                              Decline
+                            </Button>
+                            <Button variant="outline" onClick={() => setAccepting(r)}>
+                              Accept and book drop-off
+                            </Button>
+                          </>
+                        )}
+                        <Button onClick={() => (dropOff ? receiveBooking(dropOff) : receive(r))}>Receive item</Button>
                       </div>
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </TabsContent>
         </Tabs>
       </div>
 
+      {accepting && (
+        <AcceptDialog
+          request={accepting}
+          onClose={() => setAccepting(null)}
+          onDone={() => {
+            setAccepting(null);
+            void load();
+          }}
+        />
+      )}
       {declining && (
         <DeclineDialog
           request={declining}
@@ -246,6 +347,53 @@ export default function Reception() {
         />
       )}
     </DashboardLayout>
+  );
+}
+
+function AcceptDialog({ request, onClose, onDone }: { request: Request; onClose: () => void; onDone: () => void }) {
+  const [date, setDate] = useState(request.preferred_date && request.preferred_date >= localISODate() ? request.preferred_date : "");
+  const [time, setTime] = useState("09:00");
+  const [saving, setSaving] = useState(false);
+  const submit = async () => {
+    setSaving(true);
+    const { data: appointmentId, error } = await supabase.rpc("book_request_dropoff", { _request_id: request.id, _date: date, _time: time });
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    void sendEmail({
+      to_user_id: request.client_id,
+      subject: `Request accepted: ${request.title}`,
+      html: requestApprovedEmailHtml(request.title, formatDate(date), time, `${window.location.origin}/appointments/${appointmentId}`),
+    });
+    toast.success(`Accepted "${request.title}". The client has been told when to bring it in.`);
+    onDone();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Accept "{request.title}"</DialogTitle>
+          <DialogDescription>Pick when the client should bring it in. They get an email and a notice in the portal. Log it here when it arrives.</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="f-dropoff-date">Drop-off date</Label>
+            <DatePickerInput id="f-dropoff-date" value={date} onChange={setDate} />
+          </div>
+          <div>
+            <Label htmlFor="f-dropoff-time">Time</Label>
+            <Input id="f-dropoff-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={() => void submit()} disabled={saving || !date || !time}>
+            {saving ? "Booking…" : "Accept and book"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

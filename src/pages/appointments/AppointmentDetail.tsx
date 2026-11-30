@@ -19,6 +19,9 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { usePermissions } from "@/hooks/usePermissions";
+import { emailAppointmentStatus } from "@/lib/email";
+import { appointmentStatusLabel } from "@/lib/appointments";
 
 const statusColors: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
   pending: "outline", confirmed: "secondary", in_progress: "default", completed: "default", cancelled: "destructive",
@@ -41,7 +44,9 @@ export default function AppointmentDetail() {
 
   // Create job dialog
 
-  const canManage = role === "admin" || role === "manager";
+  const { has } = usePermissions();
+  // Reception and planning run the front desk, so they confirm bookings and log them too.
+  const canManage = role === "admin" || role === "manager" || has("reception") || has("planning");
 
   useEffect(() => {
     if (!id) return;
@@ -86,6 +91,7 @@ export default function AppointmentDetail() {
   const handleStatusChange = async (status: string) => {
     const { error } = await supabase.from("appointments").update({ status }).eq("id", appt.id);
     if (error) { toast.error(error.message); return; }
+    emailAppointmentStatus(appt, status);
     setAppt((prev: any) => ({ ...prev, status }));
     toast.success("Status updated");
   };
@@ -106,7 +112,9 @@ export default function AppointmentDetail() {
     ? "/client/appointments"
     : role === "manager"
       ? "/manager/appointments"
-      : "/admin/appointments";
+      : role === "staff"
+        ? "/reception"
+        : "/admin/appointments";
 
   if (loading) {
     return (
@@ -156,8 +164,8 @@ export default function AppointmentDetail() {
                 </SelectContent>
               </Select>
             ) : (
-              <Badge variant={statusColors[appt.status] || "outline"} className="capitalize">
-                {appt.status?.replace("_", " ")}
+              <Badge variant={statusColors[appt.status] || "outline"}>
+                {appointmentStatusLabel(appt.status ?? "")}
               </Badge>
             )}
             {canManage && (
@@ -222,6 +230,7 @@ export default function AppointmentDetail() {
                 </div>
               </div>
             </div>
+            {appt.description && <p className="whitespace-pre-line text-sm text-muted-foreground">{appt.description}</p>}
           </CardContent>
         </Card>
 

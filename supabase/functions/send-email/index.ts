@@ -208,15 +208,15 @@ serve(async (req) => {
 </body></html>`;
   } else {
     // All other emails: admins and managers, and respect the notification toggle.
-    // Staff with the shipping permission may also email a client (by user id only,
-    // never a typed address), so "ready to collect" reaches the client.
+    // Staff who deal with clients (shipping, reception, project planning) may also email a
+    // client (by user id only, never a typed address), so status updates reach the client.
     let allowed = internal || (!!roleRow && ["admin", "manager"].includes(roleRow.role));
     if (!allowed && roleRow?.role === "staff" && !to && to_user_id) {
-      const [{ data: canShip }, { data: target }] = await Promise.all([
-        supabase.rpc("has_permission", { _user_id: user.id, _permission: "shipping" }),
+      const [{ data: target }, ...perms] = await Promise.all([
         supabase.from("user_roles").select("role").eq("user_id", to_user_id).maybeSingle(),
+        ...["shipping", "reception", "planning"].map((p) => supabase.rpc("has_permission", { _user_id: user.id, _permission: p })),
       ]);
-      allowed = canShip === true && target?.role === "client";
+      allowed = perms.some((r) => r.data === true) && target?.role === "client";
     }
     if (!allowed) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {

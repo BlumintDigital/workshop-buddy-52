@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
 import { formatDate } from "@/lib/format";
-import ShareQuoteDialog from "@/components/project/ShareQuoteDialog";
+import ShareQuoteDialog, { createQuoteLink } from "@/components/project/ShareQuoteDialog";
 
 export type Quote = {
   id: string;
@@ -104,6 +104,24 @@ export default function ProjectQuotes({ project, canQuote, onChanged }: Props) {
     onChanged?.();
   };
 
+  /** Send the quote, then email the client a link to it. Says honestly whether the email went. */
+  const sendToClient = async (q: Quote, rpc: () => PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+    const { data, error } = await rpc();
+    if (error) return toast.error(error.message);
+    await load();
+    onChanged?.();
+    if (data === "pending_approval") return toast.success("Sent to an admin for sign-off");
+    const notEmailed = (reason?: string) =>
+      toast.warning(`Sent, but not emailed. ${reason ?? ""}`.trim(), { action: { label: "Share link", onClick: () => setSharing(q) }, duration: 10_000 });
+    try {
+      const r = await createQuoteLink(q.id, { send: true });
+      if (r.emailed) toast.success(`Sent. Emailed to ${r.sent_to}`);
+      else notEmailed(r.reason);
+    } catch (e) {
+      notEmailed((e as Error).message);
+    }
+  };
+
   if (!canQuote && quotes.length === 0) return null;
 
   return (
@@ -185,12 +203,7 @@ export default function ProjectQuotes({ project, canQuote, onChanged }: Props) {
                           </Button>
                           <Button
                             size="sm"
-                            onClick={() =>
-                              void call(
-                                () => supabase.rpc("send_project_quote", { _quote_id: q.id }),
-                                q.kind === "change" && !isAdmin ? "Sent to an admin for sign-off" : "Sent to the client",
-                              )
-                            }
+                            onClick={() => void sendToClient(q, () => supabase.rpc("send_project_quote", { _quote_id: q.id }))}
                           >
                             {q.kind === "change" && !isAdmin ? "Send for sign-off" : "Send to client"}
                           </Button>
@@ -201,7 +214,7 @@ export default function ProjectQuotes({ project, canQuote, onChanged }: Props) {
                       )}
                       {q.status === "pending_approval" && isAdmin && (
                         <>
-                          <Button size="sm" onClick={() => void call(() => supabase.rpc("review_change_request", { _quote_id: q.id, _approve: true }), "Signed off and sent to the client")}>
+                          <Button size="sm" onClick={() => void sendToClient(q, () => supabase.rpc("review_change_request", { _quote_id: q.id, _approve: true }))}>
                             Sign off and send
                           </Button>
                           <Button size="sm" variant="outline" onClick={() => setDeciding({ quote: q, accept: false })}>

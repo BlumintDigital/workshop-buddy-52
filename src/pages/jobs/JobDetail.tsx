@@ -487,7 +487,7 @@ export default function JobDetail() {
 
         <FeatureGate feature="shipping"><ShipmentPanel project={job} canShip={has("shipping")} onChanged={reloadJob} /></FeatureGate>
 
-        <IntakeDetails project={job} receivedBy={receivedBy} />
+        <IntakeDetails project={job} receivedBy={receivedBy} canEdit={canQuote} onChanged={reloadJob} />
 
         <ProjectFiles
           jobId={job.id}
