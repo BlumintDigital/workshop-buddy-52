@@ -112,8 +112,9 @@ serve(async (req) => {
 
     if (r.recipe === "collection_reminder") {
       const { data: shipments } = await db.from("shipments")
-        .select("id, job_id, notified_at, created_at, jobs!inner(ref, title, client_id)")
-        .in("status", ["ready", "awaiting_client"]);
+        .select("id, job_id, notified_at, created_at, jobs!inner(ref, title, client_id, status)")
+        .in("status", ["ready", "awaiting_client"])
+        .eq("jobs.status", "completed");
       const fresh = (shipments ?? []).filter((s: any) => s.jobs.client_id && (s.notified_at ?? s.created_at) >= enabledAt);
       const counts = await doneSteps("collection_reminder", fresh.map((s: any) => s.id));
       for (const s of fresh as any[]) {

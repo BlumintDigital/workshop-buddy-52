@@ -18,6 +18,8 @@ import { billingState, fetchBillingStatus, type BillingStatus } from "@/lib/bill
 type Row = Shipment & { jobs: { id: string; ref: string; title: string; client_id: string | null; contact_name: string | null; contact_phone: string | null; updated_at: string } | null };
 
 const TONE: Record<Shipment["status"], StatusTone> = { ready: "warning", awaiting_client: "info", scheduled: "info", shipped: "success" };
+const SELECT = "*, jobs(id, ref, title, client_id, contact_name, contact_phone, updated_at)";
+const SHIPPED_PAGE = 50;
 const TABS = [
   { value: "ready", label: "Ready", statuses: ["ready"] },
   { value: "waiting", label: "Waiting for client", statuses: ["awaiting_client"] },
@@ -37,27 +39,35 @@ export default function ShippingPortal() {
   const [tab, setTab] = useState("ready");
   const [action, setAction] = useState<{ kind: "notify" | "choice" | "ship"; row: Row } | null>(null);
   const [billing, setBilling] = useState<Record<string, BillingStatus>>({});
+  const [shipped, setShipped] = useState<Row[] | null>(null);
+  const [moreShipped, setMoreShipped] = useState(false);
 
+  // Everything still waiting to leave, oldest first, however long the history gets.
   const load = useCallback(async () => {
-    const { data } = await supabase
-      .from("shipments")
-      .select("*, jobs(id, ref, title, client_id, contact_name, contact_phone, updated_at)")
-      .order("created_at", { ascending: true })
-      .limit(300);
+    const { data } = await supabase.from("shipments").select(SELECT).neq("status", "shipped").order("created_at", { ascending: true });
     const loaded = (data ?? []) as unknown as Row[];
     setRows(loaded);
-    // Payment status for everything still waiting to leave.
-    setBilling(await fetchBillingStatus(loaded.filter((r) => r.status !== "shipped").map((r) => r.job_id)));
+    setBilling(await fetchBillingStatus(loaded.map((r) => r.job_id)));
     setLoading(false);
   }, []);
   useEffect(() => {
     void load();
   }, [load]);
 
+  // The Shipped tab loads on its own, newest first, a page at a time.
+  const loadShipped = useCallback(async (from: number) => {
+    const { data } = await supabase.from("shipments").select(SELECT).eq("status", "shipped").order("shipped_at", { ascending: false }).range(from, from + SHIPPED_PAGE - 1);
+    const page = (data ?? []) as unknown as Row[];
+    setShipped((prev) => (from === 0 ? page : [...(prev ?? []), ...page]));
+    setMoreShipped(page.length === SHIPPED_PAGE);
+  }, []);
+  useEffect(() => {
+    if (tab === "shipped") void loadShipped(0);
+  }, [tab, loadShipped]);
+
   const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.value, rows.filter((r) => t.statuses.includes(r.status)).length])), [rows]);
   const statuses = TABS.find((t) => t.value === tab)?.statuses ?? [];
-  const shown = rows.filter((r) => statuses.includes(r.status));
-  if (tab === "shipped") shown.reverse();
+  const shown = tab === "shipped" ? (shipped ?? []) : rows.filter((r) => statuses.includes(r.status));
 
   if (!permLoading && !has("shipping")) {
     return (
@@ -82,7 +92,7 @@ export default function ShippingPortal() {
       <div className="mx-auto min-w-0 max-w-5xl space-y-4">
         <PageBar title="Shipping" subtitle="Projects that passed their quality check, until they're collected or dispatched." />
         <ListControls filters={TABS.map((t) => ({ value: t.value, label: t.label, count: t.value === "shipped" ? undefined : counts[t.value] }))} filter={tab} onFilterChange={setTab} />
-        {loading ? (
+        {loading || (tab === "shipped" && shipped === null) ? (
           <Skeleton className="h-48 w-full" />
         ) : shown.length === 0 ? (
           <div className="rounded-lg border bg-card px-4 py-10 text-center">
@@ -150,6 +160,13 @@ export default function ShippingPortal() {
               );
             })}
           </ul>
+        )}
+        {tab === "shipped" && moreShipped && (
+          <div className="text-center">
+            <Button variant="outline" onClick={() => void loadShipped(shipped?.length ?? 0)}>
+              Show more
+            </Button>
+          </div>
         )}
       </div>
 

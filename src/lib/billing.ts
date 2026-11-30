@@ -9,9 +9,16 @@ export interface BillingStatus {
   total: number | null;
   currency: string | null;
   client_marked_paid: boolean | null;
+  /** Non-cancelled invoices on the project, how many aren't paid, and what they still owe. */
+  invoice_count?: number | null;
+  open_count?: number | null;
+  outstanding?: number | null;
 }
 
-/** The latest invoice on each project, as the shipping and billing teams may see it. */
+/**
+ * Each project's payment status across all its invoices, as the shipping and billing teams may see it.
+ * status is "paid" only when every invoice is paid; otherwise it's the most pressing unpaid invoice.
+ */
 export async function fetchBillingStatus(jobIds: string[]): Promise<Record<string, BillingStatus>> {
   if (!jobIds.length) return {};
   const { data } = await supabase.rpc("project_billing_status", { _job_ids: jobIds });
@@ -42,6 +49,10 @@ export function billingState(b: BillingStatus | undefined, walkIn: boolean, poli
   };
   if (b?.status === "paid") return { label: "Paid", tone: "success", paid: true, needsReason: false, blocked: false };
   if (b?.status && b.client_marked_paid) return unpaid("Client says paid. Check and confirm.", "info");
+  // A paid deposit doesn't make the project paid while another invoice is open.
+  const count = b?.invoice_count ?? 0;
+  const open = b?.open_count ?? 0;
+  if (count > 1 && open > 0) return unpaid(`${open} of ${count} invoices not paid`, "warning");
   if (b?.status === "sent" || b?.status === "overdue") return unpaid(b.status === "overdue" ? "Invoice overdue" : "Invoiced, not paid", "warning");
   if (b?.status === "draft") return unpaid("Invoice not sent", "warning");
   if (walkIn) return unpaid("Walk-in, bill directly", "neutral");

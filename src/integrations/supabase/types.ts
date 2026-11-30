@@ -3203,9 +3203,12 @@ export type Database = {
         Returns: {
           client_marked_paid: boolean;
           currency: string;
+          invoice_count: number;
           invoice_id: string;
           invoice_number: string;
           job_id: string;
+          open_count: number;
+          outstanding: number;
           status: string;
           total: number;
         }[];

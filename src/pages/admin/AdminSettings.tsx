@@ -931,7 +931,7 @@ export default function AdminSettings() {
                 </div>
               </CardContent>
             </Card>
-            <AutomaticReminders />
+            <AutomaticReminders emailOn={settings.email_notifications_enabled} />
           </TabsContent>
 
           <TabsContent value="branding" className="mt-0 max-w-3xl space-y-4">

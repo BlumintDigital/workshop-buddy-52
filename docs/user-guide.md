@@ -137,7 +137,7 @@ Admins have full access to every feature. Use this role for workshop owners and 
 - **Customise** — choose which cards you see and their order. Only you see your layout; **Reset to default** puts it back. Some cards are required and can't be hidden.
 - **Refresh** — reloads the figures.
 
-New admins also see a setup checklist on Today. It can be brought back from **Settings → General → Onboarding**.
+New admins also see a setup checklist on Today, including **Turn on email**: email is off until you turn it on, and until then clients get nothing by email. It can be brought back from **Settings → General → Onboarding**.
 
 ### 4.2 Users
 
@@ -216,9 +216,9 @@ Each code shows its uses and status: **Active**, **Disabled**, **Expired** or **
     - **Quote reminders**: a quote sent to the client and not yet accepted or declined. Reminds after the number of days you choose (3 by default), at most twice. Clients with a portal login get a link to the project; others get a fresh quote link to the address the quote was sent to.
     - **Overdue invoice reminders**: one email on each day you choose after the due date (7 and 21 by default), with a link to the invoice in the portal. Work is never paused or stopped automatically; that stays your decision.
     - **Collection reminders**: an item that's ready but where collection or delivery hasn't been arranged. Reminds after the days you choose (3 by default), at most twice, with a link to choose collection or delivery in the portal.
-  - Switching a reminder on never reaches back: only quotes sent, invoices falling due and items made ready after that moment count. Nothing is sent between 9pm and 8am UK time, and nothing is sent while email notifications are off under **Email**. Each reminder goes once; if a send fails it's shown as **Failed** and isn't retried. The last 20 reminders and the number that failed are listed under the switches.
+  - Switching a reminder on never reaches back: only quotes sent, invoices falling due and items made ready after that moment count. Nothing is sent between 9pm and 8am UK time, and nothing is sent while email notifications are off under **Email**. While email is off, a warning shows above the switches. Each reminder goes once; if a send fails it's shown as **Failed** and isn't retried. The last 20 reminders and the number that failed are listed under the switches.
 - **Branding** — your **Workshop Logo** (square, 512×512 px PNG recommended), a **Login Page Image** for the sign-in page, and **Brand Colors** (primary and accent). Colours preview live and apply to everyone once saved. If a colour is too light for white text, buttons use a darker shade so they stay readable. **Reset to default** restores Shoplane's colours.
-- **Email** — turn email notifications on or off, the **From Email Address** your emails come from, and the **Platform Support Email** that receives issue reports.
+- **Email** — turn email notifications on or off (they start off; while they're off, no email goes to anyone and Shoplane says so each time it would have sent one), the **From Email Address** your emails come from, and the **Platform Support Email** that receives issue reports.
 - **Integrations** — connect QuickBooks Online, Xero or any other finance system by webhook, when accounting sync is part of your plan. Sent invoices go there, and payments recorded there mark invoices paid in Shoplane. Choose the product or account and tax codes invoices post to, where payments go, who numbers invoices (**Keep Shoplane's numbers** or let the other system number them) and who emails them. **Test connection** checks it works, the **Sync log** shows every invoice sent with **Retry** for any that failed, and **Disconnect** stops syncing.
 - **Data**:
   - **Create Backup** — downloads all workshop data (projects, requests, quotes, tasks, time, stock, purchasing, shipping, invoices, teams and access, and settings) as a file to keep somewhere safe. Up to 5 backups an hour.
@@ -335,14 +335,16 @@ Things to know:
 
 **Shipping** lists projects that have passed quality check, until they're collected or dispatched, in four tabs: **Ready**, **Waiting for client**, **Arranged** and **Shipped**.
 
-1. **Tell the client** it's ready, with an optional message (for example your opening hours). They get an email and an in-app notice.
+1. **Tell the client** it's ready, with an optional message (for example your opening hours). They get an in-app notice, and an email when email is on. If the email didn't go, Shoplane tells you.
 2. The client chooses **Collect it** (and who's collecting) or **Deliver it** (and the address) in their portal.
 3. **Hand over** records how it left:
    - **Collection** — who collected it, an optional ID check and phone number, and the vehicle and registration.
-   - **Delivery** — the courier, tracking number and an optional tracking link (starting with https://), plus the shipping cost.
+   - **Delivery** — the courier, tracking number and an optional tracking link (starting with https://), plus the shipping cost. Billing gets a note with the cost, so it can be charged to the client.
    - Add any documents; the client can see them on their project. The project becomes **Shipped**.
 
-Each card shows whether the project is **paid**, **invoiced but unpaid**, **not invoiced yet**, or a walk-in to bill directly. Handing over something that isn't paid for asks **Why is it leaving before payment?**; the reason is kept as a team note and in the project activity. The client's collection or delivery date also appears in the calendar and follows any change they make.
+Each card shows whether the project is **paid**, **invoiced but unpaid**, **not invoiced yet**, or a walk-in to bill directly. A project is paid only when every invoice on it is paid: with a paid deposit and an unpaid final invoice, the card says **1 of 2 invoices not paid**, and **Hand over** shows how much is still owed. Handing over something that isn't paid for asks **Why is it leaving before payment?**; the reason is kept as a team note and in the project activity. The client's collection or delivery date also appears in the calendar and follows any change they make.
+
+If a project is moved back for more work, or closed, it leaves Shipping straight away and shipping is told. A client who was told it was ready is told it isn't yet. Closing a project also cancels its draft invoices, and billing is told. **Shipped** shows the latest hand-overs first; **Show more** loads older ones.
 
 ### 5.7 Invoices
 
@@ -353,7 +355,7 @@ Each card shows whether the project is **paid**, **invoiced but unpaid**, **not 
 - **New invoice** starts one from scratch: choose the client, due date, tax rate, currency and notes, and add line items (description, quantity, unit price). A **Live Preview** updates as you type. For a currency other than your base currency, the exchange rate is filled in automatically, or enter it yourself.
 - **Discount** — none, a percentage or a fixed amount, with a reason.
 - **Payment Link** — paste any payment page address (for example a Stripe payment link). The client sees a **Pay Now** button once the invoice is sent. Without a link, the **Payment Instructions** (for example your bank details) are shown instead.
-- **Send to client** — marks it sent and notifies the client in the app, by email, and by push if they've turned it on. **Resend to client** sends it again.
+- **Send to client** — marks it sent and notifies the client in the app, by email, and by push if they've turned it on. If the email didn't go, for example because email is off, the message says so. **Resend to client** sends it again.
 - **Remind client** — sends a reminder with the total.
 - **Mark payment received** records payment. If the client has already pressed **I've paid**, it shows **Confirm payment received** instead.
 - **PDF** downloads the invoice; each PDF is saved as a version you can download again later.

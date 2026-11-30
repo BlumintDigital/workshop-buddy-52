@@ -2,10 +2,13 @@ import { projectStatusLabel } from "@/lib/projects";
 import { supabase } from "@/integrations/supabase/client";
 import { escapeHtml, wrapEmail } from "../../supabase/functions/_shared/emailLayout";
 
+export type EmailOutcome = "sent" | "skipped" | "failed";
+
 /**
  * Send an email via the send-email Edge Function (Resend).
- * Checks email_notifications_enabled before sending — callers don't need to check.
- * Fails silently — email is non-critical and should never block the caller.
+ * The function checks email_notifications_enabled server-side, so callers don't need to.
+ * Never throws: it returns what happened, so callers can tell the user the truth.
+ * "skipped" means email is turned off in Settings.
  *
  * Pass either `to` (direct address) or `to_user_id` (looked up server-side from auth.users).
  */
@@ -14,14 +17,28 @@ export async function sendEmail(opts: {
   to_user_id?: string;
   subject: string;
   html: string;
-}): Promise<void> {
+}): Promise<EmailOutcome> {
   try {
-    // The send-email edge function enforces the email_notifications_enabled
-    // check server-side (config is admin-only and never exposed to the client).
-    await supabase.functions.invoke("send-email", { body: opts });
+    const { data, error } = await supabase.functions.invoke("send-email", { body: opts });
+    return emailOutcome(data, error);
   } catch {
-    // Non-critical — swallow errors
+    return "failed";
   }
+}
+
+/** Reads the send-email reply. An error, or a 200 with ok:false, means it didn't send. */
+export function emailOutcome(data: unknown, error: unknown): EmailOutcome {
+  if (error) return "failed";
+  const d = (data ?? {}) as { ok?: boolean; skipped?: string };
+  if (d.skipped) return "skipped";
+  return d.ok ? "sent" : "failed";
+}
+
+/** A sentence for a toast when an email didn't go, or "" when it did. */
+export function emailOutcomeNote(outcome: EmailOutcome): string {
+  if (outcome === "skipped") return "No email went because email is off. An admin can turn it on in Settings, under Email.";
+  if (outcome === "failed") return "The email didn't send.";
+  return "";
 }
 
 // ── Email templates ──────────────────────────────────────────────

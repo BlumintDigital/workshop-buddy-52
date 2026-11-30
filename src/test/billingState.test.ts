@@ -45,4 +45,12 @@ describe("billingState", () => {
     expect(billingState(b, false, "block")).toMatchObject({ label: "Client says paid. Check and confirm.", paid: false, blocked: true });
     expect(billingState(b, false, "off")).toMatchObject({ needsReason: false, blocked: false });
   });
+
+  it("a paid deposit doesn't make the project paid while the final invoice is open", () => {
+    // project_billing_status reports the most pressing unpaid invoice once any is open.
+    const b = { ...invoice("sent"), invoice_count: 2, open_count: 1, outstanding: 70 };
+    expect(billingState(b, false, "block")).toMatchObject({ label: "1 of 2 invoices not paid", paid: false, blocked: true });
+    expect(billingState(b, false, "warn")).toMatchObject({ label: "1 of 2 invoices not paid", needsReason: true });
+    expect(billingState({ ...invoice("paid"), invoice_count: 2, open_count: 0, outstanding: 0 }, false, "block")).toMatchObject({ paid: true });
+  });
 });

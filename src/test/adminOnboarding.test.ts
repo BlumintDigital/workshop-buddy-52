@@ -25,6 +25,7 @@ describe("buildAdminOnboardingSteps", () => {
 
     expect(steps.map((step) => [step.id, step.completed])).toEqual([
       ["workshop_settings", false],
+      ["email", false],
       ["team_invites", false],
       ["client", false],
       ["job", false],
@@ -35,6 +36,7 @@ describe("buildAdminOnboardingSteps", () => {
   it("derives completion from real setup counts", () => {
     const steps = buildAdminOnboardingSteps({
       hasWorkshopDetails: true,
+      emailEnabled: true,
       teamCount: 2,
       inviteCodeCount: 0,
       clientCount: 1,
