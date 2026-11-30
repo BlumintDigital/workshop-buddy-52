@@ -2611,7 +2611,22 @@ export type Database = {
           task_id?: string;
           user_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "task_timers_job_id_fkey";
+            columns: ["job_id"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_timers_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "job_tasks";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       time_entries: {
         Row: {
@@ -2749,6 +2764,8 @@ export type Database = {
           phone: string | null;
           project_ref_prefix: string;
           purchase_manager_limit: number;
+          qc_block_self_pass: boolean;
+          qc_checklist: string[];
           vapid_public_key: string | null;
           workshop_name: string | null;
         };
@@ -2779,6 +2796,8 @@ export type Database = {
           phone?: string | null;
           project_ref_prefix?: string;
           purchase_manager_limit?: number;
+          qc_block_self_pass?: boolean;
+          qc_checklist?: string[];
           vapid_public_key?: string | null;
           workshop_name?: string | null;
         };
@@ -2809,6 +2828,8 @@ export type Database = {
           phone?: string | null;
           project_ref_prefix?: string;
           purchase_manager_limit?: number;
+          qc_block_self_pass?: boolean;
+          qc_checklist?: string[];
           vapid_public_key?: string | null;
           workshop_name?: string | null;
         };
@@ -2943,6 +2964,7 @@ export type Database = {
         Returns: boolean;
       };
       can_bill: { Args: { _uid: string }; Returns: boolean };
+      can_fix_time: { Args: { _owner: string; _uid: string }; Returns: boolean };
       can_manage_assets: { Args: { _uid: string }; Returns: boolean };
       can_quote: { Args: { _user_id: string }; Returns: boolean };
       can_run_job: { Args: { _user_id: string }; Returns: boolean };
@@ -3157,6 +3179,16 @@ export type Database = {
         Returns: undefined;
       };
       log_help_view: { Args: { p_page_key: string }; Returns: undefined };
+      log_task_time: {
+        Args: {
+          _hours: number;
+          _note?: string;
+          _task_id: string;
+          _user_id?: string;
+          _work_date?: string;
+        };
+        Returns: string;
+      };
       mark_purchase_ordered: {
         Args: { _expected?: string; _po_id: string };
         Returns: undefined;
@@ -3268,12 +3300,18 @@ export type Database = {
       };
       quality_check: {
         Args: {
+          _checklist?: string[];
+          _close_open_tasks?: boolean;
           _job_id: string;
           _note?: string;
           _pass: boolean;
           _rework_task_ids?: string[];
         };
         Returns: string;
+      };
+      quality_check_settings: {
+        Args: Record<PropertyKey, never>;
+        Returns: { block_self_pass: boolean; checklist: string[] }[];
       };
       quote_link_view: { Args: { _token: string }; Returns: Json };
       receive_purchase_order: {
@@ -3394,6 +3432,10 @@ export type Database = {
       };
       touch_profile_login: {
         Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      update_time_entry: {
+        Args: { _hours: number; _id: string; _note?: string; _work_date: string };
         Returns: undefined;
       };
       withdraw_project_quote: {

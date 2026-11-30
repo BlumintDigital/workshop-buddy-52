@@ -20,6 +20,7 @@ import { Bell, Building2, Database, Trash2, Loader2, Upload, ImageIcon, X, Users
 import IntegrationsPanel from "@/components/settings/IntegrationsPanel";
 import HandoverPaymentSetting from "@/components/settings/HandoverPaymentSetting";
 import TimerClosingTimeSetting from "@/components/settings/TimerClosingTimeSetting";
+import QualityCheckSetting from "@/components/settings/QualityCheckSetting";
 import AutomaticReminders from "@/components/settings/AutomaticReminders";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -764,6 +765,7 @@ export default function AdminSettings() {
               </aside>
             </div>
             <TimerClosingTimeSetting />
+            <QualityCheckSetting />
           </TabsContent>
 
 

@@ -504,7 +504,8 @@ export default function JobDetail() {
           jobId={job.id}
           title="Files"
           description="Team only unless you share a file with the client."
-          kinds={["work", "shared", "client", "delivery"]}
+          kinds={["work", "shared", "client", "delivery", "handoff"]}
+          includeTaskFiles
           uploadKind="work"
           canShare={canEdit}
           canDelete={(a) => canEdit || a.uploaded_by === user?.id}

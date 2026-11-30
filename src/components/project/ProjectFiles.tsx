@@ -20,6 +20,7 @@ type Attachment = {
   kind: AttachmentKind;
   uploaded_by: string;
   created_at: string;
+  job_tasks?: { title: string } | null;
 };
 
 interface Props {
@@ -38,11 +39,13 @@ interface Props {
   emptyText: string;
   /** Called after uploads, so the page can refresh counts. */
   onChange?: () => void;
+  /** Also list files added on a task (hand-off and My day photos), captioned with the task. */
+  includeTaskFiles?: boolean;
 }
 
 const BUCKET = ATTACHMENTS_BUCKET;
 
-export default function ProjectFiles({ jobId, title, description, kinds, uploadKind, photos, canShare, canDelete, emptyText, onChange }: Props) {
+export default function ProjectFiles({ jobId, title, description, kinds, uploadKind, photos, canShare, canDelete, emptyText, onChange, includeTaskFiles }: Props) {
   const { user } = useAuth();
   const [files, setFiles] = useState<Attachment[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -51,13 +54,13 @@ export default function ProjectFiles({ jobId, title, description, kinds, uploadK
   const kindsKey = kinds.join(",");
 
   const load = useCallback(async () => {
-    const { data } = await supabase
+    let query = supabase
       .from("job_attachments")
-      .select("id, file_name, file_path, file_type, file_size, kind, uploaded_by, created_at")
+      .select("id, file_name, file_path, file_type, file_size, kind, uploaded_by, created_at, job_tasks(title)")
       .eq("job_id", jobId)
-      .is("task_id", null)
-      .in("kind", kindsKey.split(","))
-      .order("created_at", { ascending: true });
+      .in("kind", kindsKey.split(","));
+    if (!includeTaskFiles) query = query.is("task_id", null);
+    const { data } = await query.order("created_at", { ascending: true });
     const list = (data ?? []) as Attachment[];
     setFiles(list);
     if (list.length) {
@@ -68,7 +71,7 @@ export default function ProjectFiles({ jobId, title, description, kinds, uploadK
       });
       setUrls(map);
     }
-  }, [jobId, kindsKey]);
+  }, [jobId, kindsKey, includeTaskFiles]);
 
   useEffect(() => {
     void load();
@@ -154,7 +157,8 @@ export default function ProjectFiles({ jobId, title, description, kinds, uploadK
           <ul className={cn("grid gap-3", photos ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3")}>
             {files.map((a) => {
               const url = urls[a.file_path];
-              const shareable = canShare && (a.kind === "work" || a.kind === "shared");
+              // Task files stay with the team: the client's view lists project files only.
+              const shareable = canShare && !a.job_tasks && (a.kind === "work" || a.kind === "shared");
               return (
                 <li key={a.id} className="overflow-hidden rounded-lg border bg-card">
                   <a href={url} target="_blank" rel="noreferrer" className="block" aria-label={`Open ${a.file_name}`}>
@@ -170,6 +174,11 @@ export default function ProjectFiles({ jobId, title, description, kinds, uploadK
                     <p className="truncate text-xs" title={a.file_name}>
                       {a.file_name}
                     </p>
+                    {a.job_tasks?.title && (
+                      <p className="truncate text-xs text-muted-foreground" title={a.job_tasks.title}>
+                        {a.kind === "handoff" ? "Hand-off" : "Task"}: {a.job_tasks.title}
+                      </p>
+                    )}
                     <div className="flex items-center justify-between gap-1">
                       {a.kind === "shared" ? (
                         <StatusPill tone="info">Shared</StatusPill>
