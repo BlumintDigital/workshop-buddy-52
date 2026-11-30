@@ -14,6 +14,7 @@ export function useWorkshopDetails() {
         phone: data.phone,
         contact_email: data.contact_email,
         logo_url: data.logo_url,
+        vat_number: data.vat_number,
       }
     : undefined;
   return { workshop, currency: data?.currency || "USD", loading: isLoading };

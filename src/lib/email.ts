@@ -101,6 +101,20 @@ export function invoiceSentEmailHtml(invoiceNumber: string, total: number, curre
   });
 }
 
+/** A receipt: sent when billing confirms the client's payment. */
+export function paymentReceivedEmailHtml(invoiceNumber: string, total: number, currency: string, paidOn: string, invoiceLink: string): string {
+  const amount = `${escapeHtml(currency)} ${total.toFixed(2)}`;
+  return wrapEmail({
+    preheader: `We've received your payment of ${amount} for invoice ${invoiceNumber}.`,
+    eyebrow: `Invoice ${invoiceNumber}`,
+    headline: "Thank you, payment received",
+    bodyHtml: `We received your payment of <strong style="color:#0f172a;font-size:18px">${amount}</strong> on ${escapeHtml(paidOn)}. This invoice is now paid. There's nothing more to pay.`,
+    ctaLabel: "View invoice in portal",
+    ctaUrl: invoiceLink,
+    footnoteHtml: `You can <strong>download a PDF copy</strong> of the paid invoice from the portal.`,
+  });
+}
+
 export function requestApprovedEmailHtml(requestTitle: string, jobLink: string): string {
   return wrapEmail({
     preheader: `Approved: "${requestTitle}" — we've opened a project.`,

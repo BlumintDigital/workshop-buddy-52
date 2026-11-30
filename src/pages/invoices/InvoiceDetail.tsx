@@ -16,13 +16,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, Plus, Trash2, FileDown, ExternalLink, Link2, Bell, Send } from "lucide-react";
 import { Link } from "react-router-dom";
-import { clientFriendlyInvoiceStatus, clientStatusTone } from "@/lib/invoiceStatus";
+import { clientFriendlyInvoiceStatus, clientStatusTone, isUnpaying, nextInvoiceStatuses } from "@/lib/invoiceStatus";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { toast } from "sonner";
 import { friendlyErrorMessage, friendlyErrorMessageSync } from "@/lib/friendlyError";
-import { sendEmail, invoiceSentEmailHtml } from "@/lib/email";
+import { sendEmail, invoiceSentEmailHtml, paymentReceivedEmailHtml } from "@/lib/email";
+import { formatDate } from "@/lib/format";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useCurrency } from "@/hooks/useCurrency";
 import InvoicePdfVersions from "@/components/invoices/InvoicePdfVersions";
@@ -162,37 +163,28 @@ export default function InvoiceDetail() {
     setSaving(true);
 
     const discountCols = discountColumns(subtotal, discount);
-    const { error: invError } = await supabase.from("invoices").update({
-      subtotal,
-      tax_rate: invoice.tax_rate ?? 0,
-      tax_amount: taxAmount,
-      total,
-      ...discountCols,
-      due_date: invoice.due_date || null,
-      notes: invoice.notes || null,
-      stripe_payment_url: invoice.stripe_payment_url || null,
-      payment_instructions: invoice.payment_instructions || null,
-    }).eq("id", invoice.id);
-
-
-    if (invError) {
-      toast.error(friendlyErrorMessageSync(invError, "Couldn't save invoice changes."));
+    // One transaction on the server: the lines are replaced and the totals worked out together.
+    const { error } = await supabase.rpc("save_invoice", {
+      _invoice_id: invoice.id,
+      _header: {
+        due_date: invoice.due_date || null,
+        tax_rate: invoice.tax_rate ?? 0,
+        notes: invoice.notes || null,
+        discount_type: discountCols.discount_type,
+        discount_value: discountCols.discount_value,
+        discount_reason: discountCols.discount_reason,
+        stripe_payment_url: invoice.stripe_payment_url || null,
+        payment_instructions: invoice.payment_instructions || null,
+      },
+      _items: items
+        .filter((i) => i.description.trim())
+        .map((i) => ({ description: i.description, quantity: i.quantity, unit_price: i.unit_price })),
+    });
+    if (error) {
+      toast.error(friendlyErrorMessageSync(error, "Couldn't save the invoice. Nothing was changed."));
       setSaving(false);
       return;
     }
-
-    // Delete existing items and reinsert
-    await supabase.from("invoice_items").delete().eq("invoice_id", invoice.id);
-    const toInsert = items
-      .filter((i) => i.description.trim())
-      .map((i) => ({
-        invoice_id: invoice.id,
-        description: i.description,
-        quantity: i.quantity,
-        unit_price: i.unit_price,
-        total: i.quantity * i.unit_price,
-      }));
-    if (toInsert.length) await supabase.from("invoice_items").insert(toInsert);
 
     toast.success("Invoice saved");
     setSaving(false);
@@ -203,10 +195,10 @@ export default function InvoiceDetail() {
   const handleDelete = async () => {
     if (!invoice) return;
     setDeleting(true);
-    await supabase.from("invoice_items").delete().eq("invoice_id", invoice.id);
-    const { error } = await supabase.from("invoices").delete().eq("id", invoice.id);
-    if (error) {
-      toast.error(friendlyErrorMessageSync(error, "Couldn't delete this invoice."));
+    // The lines go with the invoice. Only drafts can be deleted; otherwise nothing comes back.
+    const { data: gone, error } = await supabase.from("invoices").delete().eq("id", invoice.id).select("id");
+    if (error || !gone?.length) {
+      toast.error(error ? friendlyErrorMessageSync(error, "Couldn't delete this invoice.") : "Only a draft can be deleted. Cancel this invoice instead.");
       setDeleting(false);
       return;
     }
@@ -285,17 +277,42 @@ export default function InvoiceDetail() {
     else toast.success(`Client notified via ${channels.join(", ")}.`);
   };
 
+  // Who changed the status, when and why.
+  const [history, setHistory] = useState<{ id: number; from_status: string | null; to_status: string; reason: string | null; actor: string; created_at: string }[]>([]);
+  const loadHistory = useCallback(async () => {
+    if (!id || !canManage) return;
+    const { data } = await supabase.from("invoice_events").select("*").eq("invoice_id", id).order("created_at", { ascending: false });
+    const actorIds = [...new Set((data ?? []).map((e) => e.actor_id).filter(Boolean))] as string[];
+    const { data: people } = actorIds.length
+      ? await supabase.from("profiles").select("id, full_name").in("id", actorIds)
+      : { data: [] as { id: string; full_name: string | null }[] };
+    const names = new Map((people ?? []).map((p) => [p.id, p.full_name || "Someone"]));
+    setHistory((data ?? []).map((e) => ({ ...e, actor: e.actor_id ? names.get(e.actor_id) ?? "Someone" : "Accounting sync" })));
+  }, [id, canManage]);
+  useEffect(() => void loadHistory(), [loadHistory]);
+
+  // Every status change goes through the server, which checks the move and keeps the trail.
+  const changeStatus = async (status: string, reason?: string): Promise<boolean> => {
+    if (!invoice) return false;
+    const { error } = await supabase.rpc("set_invoice_status", { _invoice_id: invoice.id, _status: status, _reason: reason ?? null });
+    if (error) { toast.error(friendlyErrorMessageSync(error, "Couldn't update invoice status.")); return false; }
+    const { data: fresh } = await supabase.from("invoices").select("*").eq("id", invoice.id).single();
+    setInvoice((prev: any) => ({ ...prev, ...(fresh ?? { status }) }));
+    pushToAccounting();
+    void loadHistory();
+    return true;
+  };
+  const [unpayTo, setUnpayTo] = useState<string | null>(null);
+  const [unpayReason, setUnpayReason] = useState("");
+
   // Explicit Send/Resend to client: marks status `sent`, then notifies via in-app + email (+ push best-effort).
   const sendInvoiceToClient = async () => {
     if (!invoice?.client_id) { toast.error("This invoice has no client to send to."); return; }
     if (sending) return;
     setSending(true);
     try {
-      if (invoice.status === "draft") {
-        const { error } = await supabase.from("invoices").update({ status: "sent" }).eq("id", invoice.id);
-        if (error) { toast.error(friendlyErrorMessageSync(error, "Couldn't update invoice status.")); return; }
-        setInvoice({ ...invoice, status: "sent" });
-      }
+      // Sending fills in an empty due date from the payment terms.
+      if (invoice.status === "draft" && !(await changeStatus("sent"))) return;
       // The connected accounting system emails it when it's set to; Shoplane still notifies in the app.
       await notifyClient(
         `Invoice ${invoice.invoice_number}`,
@@ -329,20 +346,17 @@ export default function InvoiceDetail() {
     if (!invoice) return;
     setConfirmingPaid(true);
     try {
-      const paidAt = new Date().toISOString();
-      const { error } = await supabase.from("invoices").update({ status: "paid", paid_at: paidAt }).eq("id", invoice.id);
-      if (error) { toast.error(friendlyErrorMessageSync(error, "Couldn't mark as paid.")); return; }
-      setInvoice({ ...invoice, status: "paid", paid_at: paidAt });
+      if (!(await changeStatus("paid"))) return;
       toast.success("Marked as paid.");
-      pushToAccounting();
       if (invoice.client_id) {
         sendEmail({
           to_user_id: invoice.client_id,
-          subject: `Payment received — ${invoice.invoice_number}`,
-          html: invoiceSentEmailHtml(
+          subject: `Payment received: ${invoice.invoice_number}`,
+          html: paymentReceivedEmailHtml(
             invoice.invoice_number,
             total,
             invoice.currency ?? "USD",
+            formatDate(new Date().toISOString()),
             `${window.location.origin}/invoices/${invoice.id}`,
           ),
         }).catch(() => {});
@@ -455,7 +469,7 @@ export default function InvoiceDetail() {
             )}
 
 
-            {role === "admin" && (
+            {role === "admin" && invoice.status === "draft" && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button variant="destructive" size="sm" disabled={deleting}>
@@ -523,6 +537,9 @@ export default function InvoiceDetail() {
                 ) : (
                   <p className="mt-1 text-sm">{invoice.due_date || "—"}</p>
                 )}
+                {canEdit && !invoice.due_date && (
+                  <p className="text-xs text-muted-foreground mt-1">Left empty, it's set from your payment terms when you send it.</p>
+                )}
               </div>
               <div>
                 <Label htmlFor="f-tax-rate" className="text-xs text-muted-foreground">Tax Rate</Label>
@@ -544,39 +561,21 @@ export default function InvoiceDetail() {
                   <Label className="text-xs text-muted-foreground">Status</Label>
                   <Select
                     value={invoice.status}
-                    onValueChange={async (v) => {
-                      const update: any = { status: v };
-                      if (v === "paid") update.paid_at = new Date().toISOString();
-                      const { error } = await supabase.from("invoices").update(update).eq("id", invoice.id);
-                      if (error) { toast.error(friendlyErrorMessageSync(error, "Couldn't update invoice status.")); return; }
-                      setInvoice({ ...invoice, status: v });
-                      toast.success(`Status updated to ${v}`);
-                      pushToAccounting();
-                      if (v === "sent" && invoice.client_id) {
-                        sendEmail({
-                          to_user_id: invoice.client_id,
-                          subject: `Invoice ${invoice.invoice_number}`,
-                          html: invoiceSentEmailHtml(
-                            invoice.invoice_number,
-                            total,
-                            invoice.currency ?? "USD",
-                            `${window.location.origin}/invoices/${invoice.id}`
-                          ),
-                        }).catch(() => {});
-                      }
+                    onValueChange={(v) => {
+                      if (isUnpaying(invoice.status, v)) { setUnpayReason(""); setUnpayTo(v); return; }
+                      void changeStatus(v).then((ok) => ok && toast.success(`Status updated to ${v}`));
                     }}
                   >
                     <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {/* `draft` and `sent` are controlled by the explicit Send to client button to avoid confusion,
-                          but the current one is still listed (disabled) so the trigger shows it. */}
-                      {(["draft", "sent"].includes(invoice.status) ? [invoice.status] : []).map((s) => (
-                        <SelectItem key={s} value={s} disabled>{s}</SelectItem>
-                      ))}
-                      {["paid", "overdue", "cancelled"].map((s) => (
-                        <SelectItem key={s} value={s}>{s}</SelectItem>
-                      ))}
-
+                      {/* The current status is listed (disabled) so the trigger shows it. A draft goes out with
+                          the Send to client button, so the client is told. */}
+                      <SelectItem value={invoice.status} disabled>{invoice.status}</SelectItem>
+                      {nextInvoiceStatuses(invoice.status)
+                        .filter((s) => !(invoice.status === "draft" && s === "sent"))
+                        .map((s) => (
+                          <SelectItem key={s} value={s}>{isUnpaying(invoice.status, s) ? `${s} (not paid)` : s}</SelectItem>
+                        ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -760,6 +759,48 @@ export default function InvoiceDetail() {
             </Button>
           </div>
         )}
+
+        {canManage && history.length > 0 && (
+          <Card>
+            <CardHeader><CardTitle>History</CardTitle></CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {history.map((e) => (
+                <div key={e.id}>
+                  <span className="font-medium">{e.from_status ?? "new"} → {e.to_status}</span>
+                  <span className="text-muted-foreground"> · {e.actor} · {new Date(e.created_at).toLocaleString()}</span>
+                  {e.reason && <p className="text-muted-foreground">{e.reason}</p>}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+
+        <AlertDialog open={!!unpayTo} onOpenChange={(open) => !open && setUnpayTo(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Mark {invoice.invoice_number} as not paid?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Say why. The reason is kept in the invoice history.
+                {accounting && ` Also remove the payment in ${PROVIDER_LABEL[accounting.provider]}, or it will be marked paid again.`}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <Label htmlFor="f-unpay-reason" className="sr-only">Reason</Label>
+            <Textarea id="f-unpay-reason" value={unpayReason} onChange={(e) => setUnpayReason(e.target.value)} placeholder="For example: the bank transfer bounced" />
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep it paid</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={!unpayReason.trim()}
+                onClick={() => {
+                  const to = unpayTo;
+                  setUnpayTo(null);
+                  if (to) void changeStatus(to, unpayReason.trim()).then((ok) => ok && toast.success("Marked as not paid"));
+                }}
+              >
+                Mark as not paid
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         <InvoicePdfVersions
           invoice={invoice}

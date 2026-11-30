@@ -27,3 +27,22 @@ export const clientStatusTone: Record<string, "default" | "secondary" | "outline
   cancelled: "outline",
 };
 
+// The moves an invoice can make. Keep in step with invoice_status_move_allowed in
+// the database. Nothing goes back to draft, and cancelled is final.
+const NEXT_STATUSES: Record<string, InvoiceStatus[]> = {
+  draft: ["sent", "paid", "cancelled"],
+  sent: ["overdue", "paid", "cancelled"],
+  overdue: ["sent", "paid", "cancelled"],
+  paid: ["sent", "overdue"],
+  cancelled: [],
+};
+
+export function nextInvoiceStatuses(status: string): InvoiceStatus[] {
+  return NEXT_STATUSES[status] ?? [];
+}
+
+/** Moving a paid invoice back to unpaid needs a reason. */
+export function isUnpaying(from: string, to: string): boolean {
+  return from === "paid" && to !== "paid";
+}
+

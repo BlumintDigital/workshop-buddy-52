@@ -55,6 +55,7 @@ export interface WorkshopDetails {
   phone?: string | null;
   contact_email?: string | null;
   logo_url?: string | null;
+  vat_number?: string | null;
 }
 
 interface InvoicePDFProps {
@@ -94,6 +95,7 @@ export function InvoiceDocument({ invoice, clientName, items, workshop, currency
             {workshop?.address ? <Text style={styles.companyLine}>{workshop.address}</Text> : null}
             {workshop?.phone ? <Text style={styles.companyLine}>{workshop.phone}</Text> : null}
             {workshop?.contact_email ? <Text style={styles.companyLine}>{workshop.contact_email}</Text> : null}
+            {workshop?.vat_number ? <Text style={styles.companyLine}>VAT number: {workshop.vat_number}</Text> : null}
           </View>
           <View style={styles.invoiceTitleBlock}>
             <Text style={styles.invoiceTitle}>INVOICE</Text>
@@ -175,6 +177,16 @@ export function InvoiceDocument({ invoice, clientName, items, workshop, currency
           </View>
         </View>
 
+        {/* How to pay (not needed once it's paid or cancelled) */}
+        {invoice?.status !== "paid" && invoice?.status !== "cancelled" && (invoice?.payment_instructions || invoice?.stripe_payment_url) ? (
+          <View style={styles.notes}>
+            <View style={styles.divider} />
+            <Text style={styles.notesLabel}>How to pay</Text>
+            {invoice.payment_instructions ? <Text>{invoice.payment_instructions}</Text> : null}
+            {invoice.stripe_payment_url ? <Text style={{ marginTop: 4 }}>Pay online: {invoice.stripe_payment_url}</Text> : null}
+          </View>
+        ) : null}
+
         {/* Notes */}
         {invoice?.notes ? (
           <View style={styles.notes}>
@@ -199,7 +211,7 @@ export async function generateInvoicePDF(props: Omit<InvoicePDFProps, "workshop"
   // The public view gives every signed-in role the details printed on invoices; the table is admin-only.
   const { data: settings } = await supabase
     .from("workshop_settings_public")
-    .select("workshop_name, address, phone, contact_email, logo_url, currency")
+    .select("workshop_name, address, phone, contact_email, logo_url, currency, vat_number")
     .eq("id", 1)
     .maybeSingle();
 
@@ -209,6 +221,7 @@ export async function generateInvoicePDF(props: Omit<InvoicePDFProps, "workshop"
     phone: (settings as any)?.phone,
     contact_email: (settings as any)?.contact_email,
     logo_url: (settings as any)?.logo_url,
+    vat_number: settings?.vat_number,
   };
   const currency = props.invoice?.currency || (settings as any)?.currency || "USD";
 

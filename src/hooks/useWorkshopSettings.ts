@@ -15,6 +15,9 @@ export type WorkshopSettings = {
   brand_accent_hsl: string | null;
   /** Industry profile (src/lib/industry.ts). */
   industry: string | null;
+  /** Tax rate new invoices start at, and the VAT number printed on them. Signed-in users only. */
+  default_tax_rate: number | null;
+  vat_number: string | null;
   /** "full" when the caller can read workshop_settings (admins, managers); "public" for everyone else. */
   source: "full" | "public";
 };
@@ -22,7 +25,7 @@ export type WorkshopSettings = {
 export const WORKSHOP_SETTINGS_KEY = ["workshop-settings"] as const;
 
 const FULL_COLUMNS =
-  "workshop_name, logo_url, currency, enabled_currencies, address, phone, contact_email, brand_primary_hsl, brand_accent_hsl, industry";
+  "workshop_name, logo_url, currency, enabled_currencies, address, phone, contact_email, brand_primary_hsl, brand_accent_hsl, industry, default_tax_rate, vat_number";
 
 async function fetchWorkshopSettings(signedIn: boolean): Promise<WorkshopSettings> {
   // Admins and managers can read the table; skip the attempt for signed-out visitors.
@@ -41,6 +44,8 @@ async function fetchWorkshopSettings(signedIn: boolean): Promise<WorkshopSetting
       brand_primary_hsl: data.brand_primary_hsl ?? null,
       brand_accent_hsl: data.brand_accent_hsl ?? null,
       industry: data.industry ?? null,
+      default_tax_rate: data.default_tax_rate ?? null,
+      vat_number: data.vat_number ?? null,
       source: "full",
     };
   }
@@ -48,7 +53,7 @@ async function fetchWorkshopSettings(signedIn: boolean): Promise<WorkshopSetting
   // contact details for anyone signed in (see get_public_workshop_settings).
   const { data: pub } = await supabase
     .from("workshop_settings_public")
-    .select("workshop_name, logo_url, currency, enabled_currencies, address, phone, contact_email, brand_primary_hsl, brand_accent_hsl, industry")
+    .select("workshop_name, logo_url, currency, enabled_currencies, address, phone, contact_email, brand_primary_hsl, brand_accent_hsl, industry, default_tax_rate, vat_number")
     .eq("id", 1)
     .maybeSingle();
   return {
@@ -62,6 +67,8 @@ async function fetchWorkshopSettings(signedIn: boolean): Promise<WorkshopSetting
     brand_primary_hsl: pub?.brand_primary_hsl ?? null,
     brand_accent_hsl: pub?.brand_accent_hsl ?? null,
     industry: pub?.industry ?? null,
+    default_tax_rate: pub?.default_tax_rate ?? null,
+    vat_number: pub?.vat_number ?? null,
     source: "public",
   };
 }
