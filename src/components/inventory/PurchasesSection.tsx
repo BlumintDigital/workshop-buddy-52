@@ -16,7 +16,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { formatDate } from "@/lib/format";
+import { formatQty, overReceived } from "@/lib/inventory";
 import type { StockItem, Supplier } from "@/components/inventory/StockSection";
 
 type POLine = { id?: string; item_id: string | null; request_item_id?: string | null; description: string; quantity: number; unit_cost: number; quantity_received: number; position: number };
@@ -33,6 +35,8 @@ type PO = {
   notes: string | null;
   expected_at: string | null;
   decision_note: string | null;
+  cancel_note: string | null;
+  created_by: string | null;
   created_at: string;
   jobs: { ref: string } | null;
   purchase_order_items: POLine[];
@@ -56,7 +60,9 @@ const FILTERS = [
 
 export default function PurchasesSection({ canManage, canApprove, suppliers }: { canManage: boolean; canApprove: boolean; suppliers: Supplier[] }) {
   const { format: fmt } = useCurrency();
+  const { user, role } = useAuth();
   const [orders, setOrders] = useState<PO[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [stock, setStock] = useState<StockItem[]>([]);
   const [loading, setLoading] = useState(true);
   // ?filter=approval (the Today "waiting for approval" line) opens the list on that tab.
@@ -66,16 +72,22 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
   const [editing, setEditing] = useState<PO | "new" | null>(null);
   const [receiving, setReceiving] = useState<PO | null>(null);
   const [rejecting, setRejecting] = useState<PO | null>(null);
+  const [cancelling, setCancelling] = useState<PO | null>(null);
 
   const load = useCallback(async () => {
-    const [o, s] = await Promise.all([
-      supabase
-        .from("purchase_orders")
-        .select("*, jobs(ref), purchase_order_items(id, item_id, request_item_id, description, quantity, unit_cost, quantity_received, position)")
-        .order("created_at", { ascending: false })
-        .limit(200),
+    const statuses = FILTERS.find((f) => f.value === filter)?.statuses ?? [];
+    // Filtered on the server, so open orders never fall off the end of a capped list. Only closed ones are capped.
+    const rows = supabase
+      .from("purchase_orders")
+      .select("*, jobs(ref), purchase_order_items(id, item_id, request_item_id, description, quantity, unit_cost, quantity_received, position)")
+      .in("status", statuses)
+      .order("created_at", { ascending: false });
+    const [o, s, ...c] = await Promise.all([
+      filter === "done" ? rows.limit(200) : rows,
       canManage ? supabase.from("inventory_items").select("id, name, unit, unit_cost, quantity, min_stock, supplier_id").order("name") : Promise.resolve({ data: [] }),
+      ...FILTERS.map((f) => supabase.from("purchase_orders").select("id", { count: "exact", head: true }).in("status", f.statuses)),
     ]);
+    setCounts(Object.fromEntries(FILTERS.map((f, i) => [f.value, c[i].count ?? 0])));
     setOrders(
       ((o.data ?? []) as unknown as PO[]).map((p) => ({
         ...p,
@@ -85,15 +97,13 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
     );
     setStock(((s.data ?? []) as StockItem[]).map((i) => ({ ...i, unit_cost: Number(i.unit_cost), quantity: Number(i.quantity) })));
     setLoading(false);
-  }, [canManage]);
+  }, [canManage, filter]);
   useEffect(() => {
     void load();
   }, [load]);
 
   const supplierName = Object.fromEntries(suppliers.map((s) => [s.id, s.name]));
-  const statuses = FILTERS.find((f) => f.value === filter)?.statuses ?? [];
-  const shown = orders.filter((o) => statuses.includes(o.status));
-  const count = (v: string) => orders.filter((o) => FILTERS.find((f) => f.value === v)!.statuses.includes(o.status)).length;
+  const shown = orders;
 
   const call = async (fn: () => PromiseLike<{ error: { message: string } | null }>, success: string) => {
     const { error } = await fn();
@@ -111,7 +121,7 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <ListControls filters={FILTERS.map((f) => ({ value: f.value, label: f.label, count: count(f.value) }))} filter={filter} onFilterChange={setFilter} />
+        <ListControls filters={FILTERS.map((f) => ({ value: f.value, label: f.label, count: counts[f.value] }))} filter={filter} onFilterChange={setFilter} />
         {canManage && (
           <Button onClick={() => setEditing("new")}>
             <Plus aria-hidden />
@@ -153,8 +163,8 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
                   {po.purchase_order_items.map((l, i) => (
                     <li key={l.id ?? i} className="flex justify-between gap-3">
                       <span className="min-w-0">
-                        {l.description} <span className="text-muted-foreground">× {l.quantity}</span>
-                        {l.quantity_received > 0 && l.quantity_received < l.quantity && <span className="text-muted-foreground"> ({l.quantity_received} received)</span>}
+                        {l.description} <span className="text-muted-foreground">× {formatQty(l.quantity)}</span>
+                        {l.quantity_received > 0 && l.quantity_received < l.quantity && <span className="text-muted-foreground"> ({formatQty(l.quantity_received)} received)</span>}
                       </span>
                       <span className="shrink-0 tabular-nums text-muted-foreground">{fmt(l.quantity * l.unit_cost, cur)}</span>
                     </li>
@@ -162,6 +172,7 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
                 </ul>
                 {po.notes && <p className="mt-2 text-sm text-muted-foreground">{po.notes}</p>}
                 {po.decision_note && <p className="mt-2 rounded-md bg-secondary px-3 py-2 text-sm">Approver's note: {po.decision_note}</p>}
+                {po.cancel_note && <p className="mt-2 rounded-md bg-secondary px-3 py-2 text-sm">Why it was cancelled: {po.cancel_note}</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   {po.quote_file_path && (
                     <Button size="sm" variant="ghost" onClick={() => void openQuote(po)}>
@@ -184,9 +195,14 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
                   )}
                   {canApprove && po.status === "pending_approval" && (
                     <>
-                      <Button size="sm" onClick={() => void call(() => supabase.rpc("decide_purchase_order", { _po_id: po.id, _approve: true }), `${po.po_number} approved`)}>
-                        Approve
-                      </Button>
+                      {/* Only an admin approves an order they started; the server checks this too. */}
+                      {po.created_by === user?.id && role !== "admin" ? (
+                        <span className="self-center text-sm text-muted-foreground">You started this order, so someone else approves it.</span>
+                      ) : (
+                        <Button size="sm" onClick={() => void call(() => supabase.rpc("decide_purchase_order", { _po_id: po.id, _approve: true }), `${po.po_number} approved`)}>
+                          Approve
+                        </Button>
+                      )}
                       <Button size="sm" variant="outline" onClick={() => setRejecting(po)}>
                         Reject
                       </Button>
@@ -200,6 +216,11 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
                   {canManage && (po.status === "approved" || po.status === "ordered") && (
                     <Button size="sm" onClick={() => setReceiving(po)}>
                       Receive goods
+                    </Button>
+                  )}
+                  {canManage && (po.status === "pending_approval" || po.status === "approved" || po.status === "ordered") && (
+                    <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setCancelling(po)}>
+                      Cancel order
                     </Button>
                   )}
                 </div>
@@ -232,13 +253,30 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
         />
       )}
       {rejecting && (
-        <RejectDialog
-          po={rejecting}
+        <ReasonDialog
+          title={`Reject ${rejecting.po_number}?`}
+          description="Stores sees your reason and can revise the order."
+          placeholder="e.g. Get a second quote; this is 30% over last time"
+          confirm="Reject order"
           onClose={() => setRejecting(null)}
           onConfirm={(note) => {
             const po = rejecting;
             setRejecting(null);
             void call(() => supabase.rpc("decide_purchase_order", { _po_id: po.id, _approve: false, _note: note }), `${po.po_number} rejected`);
+          }}
+        />
+      )}
+      {cancelling && (
+        <ReasonDialog
+          title={`Cancel ${cancelling.po_number}?`}
+          description="Anything already received stays in stock. Parts still to come go back to Parts requests, so you can order them again."
+          placeholder="e.g. The supplier can't get it"
+          confirm="Cancel order"
+          onClose={() => setCancelling(null)}
+          onConfirm={(note) => {
+            const po = cancelling;
+            setCancelling(null);
+            void call(() => supabase.rpc("cancel_purchase_order", { _po_id: po.id, _reason: note }), `${po.po_number} cancelled`);
           }}
         />
       )}
@@ -432,13 +470,18 @@ function OrderEditor({ po, suppliers, stock, onClose, onSaved }: { po: PO | null
 function ReceiveDialog({ po, onClose, onDone }: { po: PO; onClose: () => void; onDone: () => void }) {
   const [qty, setQty] = useState<Record<string, string>>(Object.fromEntries(po.purchase_order_items.map((l) => [l.id!, String(Math.max(l.quantity - l.quantity_received, 0))])));
   const [saving, setSaving] = useState(false);
+  const [extra, setExtra] = useState(false);
+  const [issue, setIssue] = useState(true);
+  const over = overReceived(po.purchase_order_items, qty);
+  const forProjects = po.purchase_order_items.some((l) => l.request_item_id);
   const receive = async () => {
     const lines = Object.entries(qty)
       .map(([line_id, q]) => ({ line_id, quantity: Number(q) || 0 }))
       .filter((l) => l.quantity > 0);
     if (lines.length === 0) return toast.error("Enter what arrived");
+    if (over.length && !extra) return toast.error("More than was ordered. Tick the box if that's right.");
     setSaving(true);
-    const { data, error } = await supabase.rpc("receive_purchase_order", { _po_id: po.id, _lines: lines });
+    const { data, error } = await supabase.rpc("receive_purchase_order", { _po_id: po.id, _lines: lines, _allow_over: over.length > 0 && extra, _issue: forProjects && issue });
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success(data === "received" ? `${po.po_number} received in full. Stock updated.` : `Part delivery recorded on ${po.po_number}.`);
@@ -449,7 +492,7 @@ function ReceiveDialog({ po, onClose, onDone }: { po: PO; onClose: () => void; o
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Receive {po.po_number}</DialogTitle>
-          <DialogDescription>Enter what actually arrived. Stock goes up and costs are averaged in. Parts ordered for a project are then ready to issue.</DialogDescription>
+          <DialogDescription>Enter what actually arrived. Stock goes up and costs are averaged in.</DialogDescription>
         </DialogHeader>
         <ul className="space-y-2">
           {po.purchase_order_items.map((l) => (
@@ -457,13 +500,25 @@ function ReceiveDialog({ po, onClose, onDone }: { po: PO; onClose: () => void; o
               <Label htmlFor={`rcv-${l.id}`} className="text-sm font-normal">
                 {l.description}
                 <span className="block text-xs text-muted-foreground">
-                  {l.quantity_received} of {l.quantity} received so far
+                  {formatQty(l.quantity_received)} of {formatQty(l.quantity)} received so far
                 </span>
               </Label>
-              <Input id={`rcv-${l.id}`} type="number" min={0} step="any" value={qty[l.id!] ?? ""} onChange={(e) => setQty((q) => ({ ...q, [l.id!]: e.target.value }))} />
+              <Input id={`rcv-${l.id}`} type="number" min={0} step="any" aria-invalid={over.includes(l)} value={qty[l.id!] ?? ""} onChange={(e) => setQty((q) => ({ ...q, [l.id!]: e.target.value }))} />
             </li>
           ))}
         </ul>
+        {over.length > 0 && (
+          <label className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+            <Checkbox checked={extra} onCheckedChange={(v) => setExtra(v === true)} className="mt-0.5" />
+            <span>More arrived than ordered for {over.map((l) => l.description).join(", ")}. Tick if that's right.</span>
+          </label>
+        )}
+        {forProjects && (
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox checked={issue} onCheckedChange={(v) => setIssue(v === true)} className="mt-0.5" />
+            <span>Issue parts ordered for a project straight to that project, so they're kept for it.</span>
+          </label>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel
@@ -477,25 +532,25 @@ function ReceiveDialog({ po, onClose, onDone }: { po: PO; onClose: () => void; o
   );
 }
 
-function RejectDialog({ po, onClose, onConfirm }: { po: PO; onClose: () => void; onConfirm: (note: string) => void }) {
+function ReasonDialog({ title, description, placeholder, confirm, onClose, onConfirm }: { title: string; description: string; placeholder: string; confirm: string; onClose: () => void; onConfirm: (note: string) => void }) {
   const [note, setNote] = useState("");
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Reject {po.po_number}?</DialogTitle>
-          <DialogDescription>Stores sees your reason and can revise the order.</DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div>
-          <Label htmlFor="f-po-reject">Reason</Label>
-          <Textarea id="f-po-reject" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} placeholder="e.g. Get a second quote; this is 30% over last time" />
+          <Label htmlFor="f-po-reason">Reason</Label>
+          <Textarea id="f-po-reason" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} placeholder={placeholder} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            Go back
           </Button>
           <Button variant="destructive" onClick={() => onConfirm(note.trim())} disabled={!note.trim()}>
-            Reject order
+            {confirm}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -969,6 +969,7 @@ export type Database = {
           notes: string | null;
           quantity: number;
           type: string;
+          unit_cost: number | null;
           user_id: string;
         };
         Insert: {
@@ -979,6 +980,7 @@ export type Database = {
           notes?: string | null;
           quantity: number;
           type: string;
+          unit_cost?: number | null;
           user_id: string;
         };
         Update: {
@@ -989,6 +991,7 @@ export type Database = {
           notes?: string | null;
           quantity?: number;
           type?: string;
+          unit_cost?: number | null;
           user_id?: string;
         };
         Relationships: [
@@ -2022,6 +2025,9 @@ export type Database = {
         Row: {
           approved_at: string | null;
           approved_by: string | null;
+          cancel_note: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           created_at: string;
           created_by: string | null;
           currency: string | null;
@@ -2043,6 +2049,9 @@ export type Database = {
         Insert: {
           approved_at?: string | null;
           approved_by?: string | null;
+          cancel_note?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
           created_at?: string;
           created_by?: string | null;
           currency?: string | null;
@@ -2064,6 +2073,9 @@ export type Database = {
         Update: {
           approved_at?: string | null;
           approved_by?: string | null;
+          cancel_note?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
           created_at?: string;
           created_by?: string | null;
           currency?: string | null;
@@ -2915,6 +2927,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      adjust_stock: {
+        Args: { _item_id: string; _note?: string; _quantity: number; _type: string };
+        Returns: number;
+      };
       admin_set_user_role: {
         Args: {
           _caller_user_id: string;
@@ -2938,6 +2954,11 @@ export type Database = {
         };
         Returns: undefined;
       };
+      cancel_purchase_order: {
+        Args: { _po_id: string; _reason: string };
+        Returns: undefined;
+      };
+      cancel_request_line: { Args: { _line_id: string }; Returns: undefined };
       can_approve_purchase: {
         Args: { _amount: number; _user_id: string };
         Returns: boolean;
@@ -3277,7 +3298,12 @@ export type Database = {
       };
       quote_link_view: { Args: { _token: string }; Returns: Json };
       receive_purchase_order: {
-        Args: { _lines: Json; _po_id: string };
+        Args: {
+          _allow_over?: boolean;
+          _issue?: boolean;
+          _lines: Json;
+          _po_id: string;
+        };
         Returns: string;
       };
       reception_clients: {
