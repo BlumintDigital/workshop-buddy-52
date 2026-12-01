@@ -1,21 +1,29 @@
 import { Check } from "lucide-react";
-import { CLIENT_STAGES, clientStageIndex } from "@/lib/projects";
+import { CLIENT_STAGES } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 
 /**
  * Where the project is, in the client's terms. Seven stages from "Received" to
- * "Shipped" ("Signed off" for a callout); a cancelled project shows a single line instead.
+ * "Shipped"; a cancelled project shows a single line instead. A callout has no quality
+ * check or "Ready" step: an older one in "review" shows as in progress, and it ends at "Signed off".
  */
 export default function StageTracker({ status, dates, callout }: { status: string; dates?: Partial<Record<string, string>>; callout?: boolean }) {
   if (status === "cancelled") {
     return <p className="rounded-md bg-secondary px-3 py-2 text-sm text-muted-foreground">This project was cancelled.</p>;
   }
-  const current = clientStageIndex(status);
+  const stages = callout
+    ? CLIENT_STAGES.filter((s) => s.key !== "quality" && s.key !== "ready").map((s) =>
+        s.key === "in_progress" ? { ...s, statuses: [...s.statuses, "review"] }
+        : s.key === "shipped" ? { ...s, statuses: [...s.statuses, "completed"] }
+        : s,
+      )
+    : CLIENT_STAGES;
+  const current = stages.findIndex((s) => s.statuses.includes(status));
 
   return (
-    <ol className="grid grid-cols-1 gap-2 sm:grid-cols-7 sm:gap-0" aria-label="Project progress">
-      {CLIENT_STAGES.map((stage, i) => {
-        const done = i < current || (i === current && status === "shipped");
+    <ol className={cn("grid grid-cols-1 gap-2 sm:gap-0", callout ? "sm:grid-cols-5" : "sm:grid-cols-7")} aria-label="Project progress">
+      {stages.map((stage, i) => {
+        const done = i < current || (i === current && stage.key === "shipped");
         const active = i === current && !done;
         return (
           <li
