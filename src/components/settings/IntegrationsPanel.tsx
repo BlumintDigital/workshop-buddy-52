@@ -32,6 +32,7 @@ function describeJob(job: SyncJob, numbers: Record<string, string>): string {
     if (job.action === "upsert") return `Send ${inv}`;
     if (job.action === "void") return `Void ${inv}`;
     if (job.action === "payment") return `Record payment on ${inv}`;
+    if (job.action === "unpay") return `Remove payment on ${inv}`;
   }
   if (job.entity_type === "remote_payment") return `Check payment ${job.external_id}`;
   if (job.entity_type === "remote_invoice") return `Check invoice ${job.external_id}`;

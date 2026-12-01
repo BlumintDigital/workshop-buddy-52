@@ -87,17 +87,14 @@ test.describe.serial("inventory portal", () => {
     await expect(order.getByText("On order")).toBeVisible({ timeout: 15_000 });
     await order.getByRole("button", { name: "Receive goods" }).click();
     dialog = page.getByRole("dialog");
+    // Ticked by default: the part goes straight to the project that ordered it.
+    await expect(dialog.getByRole("checkbox", { name: /issue parts ordered for a project/i })).toBeChecked();
     await dialog.getByRole("button", { name: "Receive into stock" }).click();
     await expect(page.getByText(/received in full/i)).toBeVisible({ timeout: 15_000 });
   });
 
-  test("stores issues the delivered part and the project carries the cost", async ({ page }) => {
+  test("the delivered part is issued to the project, which carries the cost", async ({ page }) => {
     await login(page, "ADMIN");
-    await page.goto("/inventory");
-    await page.getByRole("button", { name: `Issue ${MISSING}` }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Issue parts" }).click();
-    await expect(page.getByText(/^Issued 1/)).toBeVisible({ timeout: 15_000 });
-
     await openProjectAsAdmin(page, PROJECT);
     // 8 × 4.50 + 1 × 300 = 336.00
     await expect(page.getByText(/Parts cost so far: .*336\.00/)).toBeVisible({ timeout: 15_000 });

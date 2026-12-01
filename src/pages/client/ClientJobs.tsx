@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/list/EmptyState";
 import NewRequestDialog from "@/components/client/NewRequestDialog";
 import ProjectName from "@/components/project/ProjectName";
 import { formatDate } from "@/lib/format";
+import { declinedQuote } from "@/lib/quotes";
 import { projectPath } from "@/lib/projects";
 
 type Project = { id: string; ref: string | null; title: string; status: string; due_date: string | null; created_at: string };
@@ -28,10 +29,11 @@ type Request = {
   created_at: string;
   reviewed_at: string | null;
 };
-type WaitingQuote = { id: string; job_id: string; kind: string; title: string; subtotal: number };
+type WaitingQuote = { id: string; job_id: string; kind: string; number: number; status: string; title: string; subtotal: number };
 
 const REQUEST_STATE: Record<string, { label: string; tone: StatusTone }> = {
   pending: { label: "Waiting for the workshop", tone: "info" },
+  approved: { label: "Accepted: bring it in", tone: "success" },
   declined: { label: "Declined by the workshop", tone: "danger" },
 };
 
@@ -54,6 +56,7 @@ export default function ClientJobs() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [requests, setRequests] = useState<Request[]>([]);
   const [quotes, setQuotes] = useState<WaitingQuote[]>([]);
+  const [declinedJobs, setDeclinedJobs] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -74,7 +77,7 @@ export default function ClientJobs() {
         .from("client_requests")
         .select("id, request_type, title, description, preferred_date, status, decline_reason, created_at, reviewed_at")
         .eq("client_id", user.id)
-        .or(`status.eq.pending,and(status.eq.declined,reviewed_at.gte.${monthAgo})`)
+        .or(`status.in.(pending,approved),and(status.eq.declined,reviewed_at.gte.${monthAgo})`)
         .order("created_at", { ascending: false }),
     ]);
     const rows = (j.data ?? []) as Project[];
@@ -83,10 +86,13 @@ export default function ClientJobs() {
     if (rows.length) {
       const { data: q } = await supabase
         .from("project_quotes")
-        .select("id, job_id, kind, title, subtotal")
+        .select("id, job_id, kind, number, status, title, subtotal")
         .in("job_id", rows.map((p) => p.id))
-        .eq("status", "sent");
-      setQuotes(((q ?? []) as WaitingQuote[]).map((x) => ({ ...x, subtotal: Number(x.subtotal) })));
+        .in("status", ["sent", "accepted", "declined"]);
+      const all = ((q ?? []) as WaitingQuote[]).map((x) => ({ ...x, subtotal: Number(x.subtotal) }));
+      setQuotes(all.filter((x) => x.status === "sent"));
+      // A project still at "quote" whose latest quote the client declined.
+      setDeclinedJobs(new Set(rows.filter((p) => p.status === "quote" && declinedQuote(all.filter((x) => x.job_id === p.id))).map((p) => p.id)));
     }
     setIsLoading(false);
   }, [user]);
@@ -117,9 +123,11 @@ export default function ClientJobs() {
   const count = (group: string) => projects.filter((p) => GROUPS[group].includes(p.status)).length;
   const refOf = Object.fromEntries(projects.map((p) => [p.id, p.ref ?? p.title]));
 
+  const stagePill = (p: Project) => (declinedJobs.has(p.id) ? <StatusPill tone="neutral">Quote declined</StatusPill> : <JobStatusPill status={p.status} />);
+
   const columns: Column<Project>[] = [
     { key: "title", header: "Project", cell: (p) => <ProjectName refId={p.ref} title={p.title} /> },
-    { key: "status", header: "Stage", cell: (p) => <JobStatusPill status={p.status} /> },
+    { key: "status", header: "Stage", cell: (p) => stagePill(p) },
     { key: "due", header: "Due", cell: (p) => formatDate(p.due_date), hideBelow: "lg" },
     { key: "created", header: "Received", cell: (p) => formatDate(p.created_at), hideBelow: "md" },
   ];
@@ -179,6 +187,12 @@ export default function ClientJobs() {
                       <StatusPill tone={state.tone}>{state.label}</StatusPill>
                     </div>
                     {r.status === "declined" && r.decline_reason && <p className="rounded-md bg-secondary px-3 py-2 text-sm">Workshop's reason: {r.decline_reason}</p>}
+                    {r.status === "approved" && (
+                      <p className="text-sm">
+                        Please bring it in at the time we booked.{" "}
+                        <Link to="/client/appointments" className="font-medium text-primary hover:underline">See your appointments</Link>
+                      </p>
+                    )}
                     {r.status === "pending" && (
                       <Button size="sm" variant="ghost" onClick={() => void cancelRequest(r)}>
                         Cancel request
@@ -214,7 +228,7 @@ export default function ClientJobs() {
           getRowHref={(p) => projectPath(p.id)}
           mobile={{
             title: (p) => <ProjectName refId={p.ref} title={p.title} />,
-            trailing: (p) => <JobStatusPill status={p.status} />,
+            trailing: (p) => stagePill(p),
             meta: (p) => (p.due_date ? `Due ${formatDate(p.due_date)}` : `Received ${formatDate(p.created_at)}`),
           }}
           empty={

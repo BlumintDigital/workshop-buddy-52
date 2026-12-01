@@ -1,4 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useFeature } from "@/hooks/useFeatureFlags";
+import { findAssets, type Asset } from "@/hooks/useAssets";
+import { assetSummary } from "@/lib/industry";
+import { appointmentStatusLabel, TIME_SLOTS } from "@/lib/appointments";
+import { formatDate } from "@/lib/format";
+import { Textarea } from "@/components/ui/textarea";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -20,11 +26,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const TIME_SLOTS = Array.from({ length: 17 }, (_, i) => {
-  const hour = Math.floor(i / 2) + 9;
-  const min = i % 2 === 0 ? "00" : "30";
-  return `${String(hour).padStart(2, "0")}:${min}`;
-});
 
 export default function ClientAppointments() {
   const { user } = useAuth();
@@ -37,6 +38,10 @@ export default function ClientAppointments() {
   const [bookedSlots, setBookedSlots] = useState<string[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [description, setDescription] = useState("");
+  const assetsOn = useFeature("assets");
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [assetId, setAssetId] = useState("");
 
   const fetchAppts = async () => {
     setIsLoading(true);
@@ -48,37 +53,44 @@ export default function ClientAppointments() {
 
   useEffect(() => { fetchAppts(); }, [user]);
 
-  // Check availability when date changes
   useEffect(() => {
-    if (!selectedDate) { setBookedSlots([]); return; }
+    if (!assetsOn || !user) return;
+    void findAssets({ clientId: user.id }).then(setAssets);
+  }, [assetsOn, user]);
+
+  // Every booking's time counts as taken, not only the client's own (the server only returns times).
+  const loadSlots = useCallback(async (date: Date) => {
     setLoadingSlots(true);
+    const { data } = await supabase.rpc("taken_appointment_slots", { _date: format(date, "yyyy-MM-dd") });
+    setBookedSlots((data ?? []) as string[]);
+    setLoadingSlots(false);
+  }, []);
+
+  useEffect(() => {
     setSelectedTime("");
-    const dateStr = format(selectedDate, "yyyy-MM-dd");
-    supabase
-      .from("appointments")
-      .select("appointment_time, duration_minutes")
-      .eq("appointment_date", dateStr)
-      .neq("status", "cancelled")
-      .then(({ data }) => {
-        const taken = (data || []).map((a) => a.appointment_time?.slice(0, 5));
-        setBookedSlots(taken);
-        setLoadingSlots(false);
-      });
-  }, [selectedDate]);
+    if (!selectedDate) { setBookedSlots([]); return; }
+    void loadSlots(selectedDate);
+  }, [selectedDate, loadSlots]);
 
   const handleCreate = async () => {
     if (!user || !selectedDate || !selectedTime) return;
-    const { error } = await supabase.from("appointments").insert({
-      client_id: user.id,
-      title,
-      appointment_date: format(selectedDate, "yyyy-MM-dd"),
-      appointment_time: selectedTime,
-      type,
+    const { error } = await supabase.rpc("book_appointment", {
+      _title: title,
+      _type: type,
+      _date: format(selectedDate, "yyyy-MM-dd"),
+      _time: selectedTime,
+      _description: description.trim() || undefined,
+      _asset_id: assetId || undefined,
     });
-    if (error) { toast.error(error.message); return; }
-    toast.success("Appointment booked");
+    if (error) {
+      toast.error(error.message);
+      // Someone took the slot while the dialog was open: show the fresh picture.
+      if (error.code === "23505") void loadSlots(selectedDate);
+      return;
+    }
+    toast.success("Booking received. We'll confirm it soon.");
     setOpen(false);
-    setTitle(""); setSelectedDate(undefined); setSelectedTime(""); setType("consultation");
+    setTitle(""); setDescription(""); setAssetId(""); setSelectedDate(undefined); setSelectedTime(""); setType("consultation");
     fetchAppts();
   };
 
@@ -137,6 +149,20 @@ export default function ClientAppointments() {
                     </SelectContent>
                   </Select>
                 </div>
+                {assetsOn && assets.length > 0 && (
+                  <div><Label htmlFor="f-asset">Which one is it for? (optional)</Label>
+                    <Select value={assetId || "none"} onValueChange={(v) => setAssetId(v === "none" ? "" : v)}>
+                      <SelectTrigger id="f-asset"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Not listed</SelectItem>
+                        {assets.map((a) => <SelectItem key={a.id} value={a.id}>{assetSummary(a)}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                <div><Label htmlFor="f-description">What's it for? (optional)</Label>
+                  <Textarea id="f-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={2000} placeholder="e.g. Grinding noise when braking" />
+                </div>
                 <div>
                   <Label>Date</Label>
                   <Popover>
@@ -166,7 +192,9 @@ export default function ClientAppointments() {
                     ) : (
                       <div className="grid grid-cols-4 gap-2">
                         {TIME_SLOTS.map((slot) => {
-                          const isBooked = bookedSlots.includes(slot);
+                          // Times already gone today count as taken (the server refuses them too).
+                          const isBooked = bookedSlots.includes(slot)
+                            || (format(selectedDate, "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd") && slot <= format(new Date(), "HH:mm"));
                           const isSelected = selectedTime === slot;
                           return (
                             <Button
@@ -212,10 +240,10 @@ export default function ClientAppointments() {
                     <TableCell className="font-medium">
                       <Link to={`/appointments/${a.id}`} className="text-primary hover:underline">{a.title}</Link>
                     </TableCell>
-                    <TableCell>{a.appointment_date}</TableCell>
-                    <TableCell>{a.appointment_time}</TableCell>
+                    <TableCell>{formatDate(a.appointment_date)}</TableCell>
+                    <TableCell>{a.appointment_time?.slice(0, 5)}</TableCell>
                     <TableCell className="capitalize">{a.type}</TableCell>
-                    <TableCell><Badge variant="outline">{a.status}</Badge></TableCell>
+                    <TableCell><Badge variant="outline">{appointmentStatusLabel(a.status)}</Badge></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

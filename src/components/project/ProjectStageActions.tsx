@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, RotateCcw, XCircle } from "lucide-react";
+import { CheckCircle2, Phone, RotateCcw, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -20,11 +20,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { notifyJobStatusChange } from "@/lib/jobNotifications";
 import { useAuth } from "@/hooks/useAuth";
 import { didWorkOn, openWorkTasks, unticked } from "@/lib/qualityCheck";
+import { declinedQuote } from "@/lib/quotes";
 
 type Task = { id: string; title: string; status: string; completed_by?: string | null; assigned_to?: string | null };
 
 interface Props {
-  project: { id: string; ref: string; title: string; status: string; client_id: string | null; assigned_staff_id: string | null };
+  project: { id: string; ref: string; title: string; status: string; client_id: string | null; assigned_staff_id: string | null; contact_phone?: string | null };
   tasks: Task[];
   can: { quote: boolean; plan: boolean; quality: boolean };
   onChanged: () => void;
@@ -39,6 +40,21 @@ export default function ProjectStageActions({ project, tasks, can, onChanged }: 
   const [sendingBack, setSendingBack] = useState(false);
   const [passing, setPassing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [declined, setDeclined] = useState<{ number: number; decision_note: string | null } | null>(null);
+
+  // A declined quote leaves the project at "quote". Work out the next step from the quotes themselves.
+  useEffect(() => {
+    if (project.status !== "quote") return setDeclined(null);
+    let live = true;
+    void supabase
+      .from("project_quotes")
+      .select("kind, number, status, decision_note")
+      .eq("job_id", project.id)
+      .then(({ data }) => live && setDeclined(declinedQuote(data ?? [])));
+    return () => {
+      live = false;
+    };
+  }, [project]);
 
   // Every stage move goes through a server function that checks the current stage first.
   const move = async (call: PromiseLike<{ error: { message: string } | null }>, status: string, success: string) => {
@@ -69,9 +85,21 @@ export default function ProjectStageActions({ project, tasks, can, onChanged }: 
     content = (
       <>
         <p className="text-sm">
-          {stage === "quote" ? "Waiting for the client to decide on the quote." : "Assess the machine, then send a quote, or approve it straight away if the client has agreed."}
+          {declined
+            ? `The client declined ${project.ref}-Q${declined.number}${declined.decision_note ? `: "${declined.decision_note}"` : ""}. Send a new quote below, call the client, or close the project and arrange to return the item.`
+            : stage === "quote"
+              ? "Waiting for the client to decide on the quote."
+              : "Assess the machine, then send a quote, or approve it straight away if the client has agreed."}
         </p>
         <div className="flex flex-wrap gap-2">
+          {declined && project.contact_phone && (
+            <Button size="sm" variant="outline" asChild>
+              <a href={`tel:${project.contact_phone}`}>
+                <Phone className="mr-1.5 h-4 w-4" aria-hidden />
+                Call client
+              </a>
+            </Button>
+          )}
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void approve()}>
             <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden />
             Approve without a quote

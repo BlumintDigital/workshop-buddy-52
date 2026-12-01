@@ -52,6 +52,10 @@ function describe(e: EventRow, names: Record<string, string>): { label: string; 
       return { label: `${str(d.label) ?? "Quote"} link opened by the customer`, tone: "neutral" };
     case "change_request":
       return { label: `Change request ${str(d.label) ?? ""} ${str(d.action) ?? "updated"}`.trim(), tone: "neutral" };
+    case "intake_edited":
+      return { label: "Intake details corrected", tone: "neutral" };
+    case "authorised":
+      return { label: `Client's go-ahead recorded: ${str(d.by) ?? "client"}`, sub: str(d.limit) ? `up to ${d.limit}` : "no spend limit", tone: "good" };
     case "qc_passed":
       return { label: "Passed quality check", tone: "good" };
     case "shipment_notified":
@@ -60,6 +64,18 @@ function describe(e: EventRow, names: Record<string, string>): { label: string; 
       return { label: `Client chose ${d.method === "courier" ? "courier delivery" : "pickup"}`, tone: "neutral" };
     case "shipped":
       return { label: d.method === "courier" ? "Shipped by courier" : "Collected by client", sub: str(d.detail) ?? undefined, tone: "good" };
+    case "payment":
+      return {
+        label: d.paid ? `Paid in full: ${str(d.invoice) ?? "invoice"}` : `Part payment: ${str(d.invoice) ?? "invoice"}`,
+        sub: `${str(d.currency) ?? ""} ${Number(d.amount ?? 0).toFixed(2)} by ${String(d.method ?? "other").replace(/_/g, " ")}`.trim(),
+        tone: "good",
+      };
+    case "payment_voided":
+      return {
+        label: `Payment voided: ${str(d.invoice) ?? "invoice"}`,
+        sub: `${str(d.currency) ?? ""} ${Number(d.amount ?? 0).toFixed(2)}${str(d.reason) ? ` · ${str(d.reason)}` : ""}`.trim(),
+        tone: "warn",
+      };
     case "unpaid_handover":
       return { label: "Handed over before payment", sub: str(d.reason) ?? undefined, tone: "warn" };
     default:
