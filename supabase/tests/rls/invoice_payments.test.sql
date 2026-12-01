@@ -8,7 +8,7 @@
 -- after discount and before tax, including extra lines.
 
 begin;
-select plan(24);
+select plan(28);
 
 select public.provision_account('pay-ship@example.test', 'staff'),
        public.provision_account('pay-bill@example.test', 'staff'),
@@ -146,7 +146,29 @@ select results_eq(
   $$ select i.amount_paid, (select count(*) from public.invoice_payments p where p.invoice_id = i.id and p.voided_at is null)
      from public.invoices i where i.id = '00000000-0000-0000-0000-0000000f3002' $$,
   $$ values (0::numeric, 0::bigint) $$,
-  'un-paying from the status menu voids the payments');
+  'un-paying from the status menu voids the automatic payments');
+
+-- With real payments recorded, un-paying from the menu is refused: void them one by one.
+select throws_ok(
+  $$ update public.invoices set status = 'sent' where job_id = '00000000-0000-0000-0000-0000000f1001' $$,
+  '22023', null, 'a paid invoice with real payments is not un-paid from the status menu');
+-- Its currency is fixed once money is on it.
+select throws_ok(
+  $$ update public.invoices set fx_rate = 2 where id = '00000000-0000-0000-0000-0000000f3001' $$,
+  '22023', null, 'the exchange rate cannot change once paid into');
+
+reset role;
+-- Payments stay with their invoice, whoever deletes it.
+select throws_ok(
+  $$ delete from public.invoices where job_id = '00000000-0000-0000-0000-0000000f1001' $$,
+  '22023', null, 'an invoice with payments cannot be deleted');
+-- A portal client's draft can't be paid before it's sent.
+insert into public.invoices (id, invoice_number, client_id, status, subtotal, tax_amount, total)
+values ('00000000-0000-0000-0000-0000000f3003', 'INV-PAY-4', '00000000-0000-0000-0000-0000000f0003', 'draft', 40, 0, 40);
+set local role authenticated;
+select throws_ok(
+  $$ select public.record_invoice_payment('00000000-0000-0000-0000-0000000f3003', 10, current_date, 'cash') $$,
+  '22023', null, 'a portal client''s unsent draft cannot be paid');
 
 -- ---------------------------------------------------------------- P&L
 reset role;

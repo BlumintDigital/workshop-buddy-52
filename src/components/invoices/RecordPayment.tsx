@@ -161,7 +161,7 @@ export function InvoicePayments({ invoice, version, onChanged }: { invoice: Invo
               <DialogTitle>Void payment</DialogTitle>
               <DialogDescription>
                 {fmt(Number(voiding.amount), invoice.currency)} on {formatDate(voiding.paid_on)} will no longer count as paid. It stays listed as void.
-                If an accounting system is connected, remove the payment there too.
+                If an accounting system is connected, remove the payment there too. Until that system shows a different payment, Shoplane won't mark this invoice paid from it again.
               </DialogDescription>
             </DialogHeader>
             <div>

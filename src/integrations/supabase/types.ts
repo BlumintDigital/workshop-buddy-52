@@ -1049,6 +1049,7 @@ export type Database = {
       invoice_payments: {
         Row: {
           amount: number;
+          auto: boolean;
           created_at: string;
           id: string;
           invoice_id: string;
@@ -1062,6 +1063,7 @@ export type Database = {
         };
         Insert: {
           amount: number;
+          auto?: boolean;
           created_at?: string;
           id?: string;
           invoice_id: string;
@@ -1075,6 +1077,7 @@ export type Database = {
         };
         Update: {
           amount?: number;
+          auto?: boolean;
           created_at?: string;
           id?: string;
           invoice_id?: string;

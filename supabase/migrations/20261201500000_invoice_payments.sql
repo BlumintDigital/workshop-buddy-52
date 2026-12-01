@@ -9,12 +9,16 @@
 --    Every route that marks an invoice paid (the status menu, the accounting
 --    sync) records the rest as one payment, so paid always means covered.
 --    A wrong or bounced payment is voided with a reason (kept, not deleted);
---    the invoice goes back to sent. Un-paying from the status menu voids them all.
+--    the invoice goes back to sent. Un-paying from the status menu only voids
+--    automatic "Marked as paid" payments. An invoice with payments can't be
+--    deleted. A void stops the accounting sync marking it paid again from the
+--    same payment there.
 -- 3. Shipping staff with the Take payment permission can take payment at the
 --    counter during hand-over (record_handover_payment).
 -- 4. P&L "Charged" is the invoices' value before tax, after discount, in the
 --    base currency, once a project is invoiced. Before that, accepted quotes.
 --    Parts are costed at what they cost when issued, where that's recorded.
+-- 5. Restore fills columns an older backup doesn't have with their defaults.
 
 -- ─── 1. Walk-in invoices ────────────────────────────────────────────────────
 
@@ -100,7 +104,9 @@ CREATE TABLE IF NOT EXISTS public.invoice_payments (
 ALTER TABLE public.invoice_payments
   ADD COLUMN IF NOT EXISTS voided_at timestamptz,
   ADD COLUMN IF NOT EXISTS voided_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS void_reason text CHECK (void_reason IS NULL OR length(void_reason) <= 500);
+  ADD COLUMN IF NOT EXISTS void_reason text CHECK (void_reason IS NULL OR length(void_reason) <= 500),
+  -- Written by Shoplane, not taken from anyone: "Marked as paid" and the backfill.
+  ADD COLUMN IF NOT EXISTS auto boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS invoice_payments_invoice_idx ON public.invoice_payments (invoice_id);
 
 ALTER TABLE public.invoices DROP CONSTRAINT IF EXISTS invoices_amount_paid_check;
@@ -118,6 +124,11 @@ CREATE POLICY "Billing reads payments" ON public.invoice_payments
 DROP POLICY IF EXISTS "Session must have passed 2FA" ON public.invoice_payments;
 CREATE POLICY "Session must have passed 2FA" ON public.invoice_payments AS RESTRICTIVE FOR ALL TO authenticated
   USING ((SELECT public.session_verified())) WITH CHECK ((SELECT public.session_verified()));
+
+-- A voided payment leaves a 'payment_void' marker in accounting_links (see _accounting_payment_voided).
+ALTER TABLE public.accounting_links DROP CONSTRAINT IF EXISTS accounting_links_entity_type_check;
+ALTER TABLE public.accounting_links ADD CONSTRAINT accounting_links_entity_type_check
+  CHECK (entity_type IN ('customer', 'invoice', 'payment', 'payment_void'));
 
 -- Records one payment against one invoice and marks it paid once covered.
 -- Internal: callers check who may take payment.
@@ -139,6 +150,10 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'Invoice not found' USING ERRCODE = 'P0002'; END IF;
   IF _inv.status = 'cancelled' THEN RAISE EXCEPTION 'This invoice is cancelled' USING ERRCODE = '22023'; END IF;
   IF _inv.status = 'paid' THEN RAISE EXCEPTION 'This invoice is already paid' USING ERRCODE = '22023'; END IF;
+  -- A portal client's draft isn't billed yet. A walk-in's can't be sent, so it can be paid as a draft.
+  IF _inv.status = 'draft' AND _inv.client_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Send this invoice before recording a payment' USING ERRCODE = '22023';
+  END IF;
   IF _amt IS NULL OR _amt <= 0 THEN RAISE EXCEPTION 'Enter an amount above zero' USING ERRCODE = '22023'; END IF;
   _owed := round(_inv.total - _inv.amount_paid, 2);
   IF _amt > _owed THEN
@@ -156,9 +171,9 @@ BEGIN
   PERFORM set_config('shoplane.payment_rpc', 'on', true);
   UPDATE public.invoices SET
     amount_paid = amount_paid + _amt,
-    status = CASE WHEN amount_paid + _amt >= total THEN 'paid' ELSE status END,
+    status = CASE WHEN amount_paid + _amt >= round(total, 2) THEN 'paid' ELSE status END,
     -- Midday on the day it was paid, so revenue lands in the right month.
-    paid_at = CASE WHEN amount_paid + _amt >= total
+    paid_at = CASE WHEN amount_paid + _amt >= round(total, 2)
       THEN CASE WHEN _on = _today THEN now() ELSE (_on + time '12:00') AT TIME ZONE 'Europe/London' END
       ELSE paid_at END
   WHERE id = _invoice_id
@@ -203,10 +218,12 @@ AS $$
 BEGIN
   NEW.paid_at := COALESCE(NEW.paid_at, now());
   IF round(NEW.total - NEW.amount_paid, 2) > 0 THEN
-    INSERT INTO public.invoice_payments (invoice_id, amount, paid_on, method, reference, recorded_by)
-    VALUES (NEW.id, round(NEW.total - NEW.amount_paid, 2), (NEW.paid_at AT TIME ZONE 'Europe/London')::date, 'other', 'Marked as paid', auth.uid());
-    NEW.amount_paid := NEW.total;
+    INSERT INTO public.invoice_payments (invoice_id, amount, paid_on, method, reference, recorded_by, auto)
+    VALUES (NEW.id, round(NEW.total - NEW.amount_paid, 2), (NEW.paid_at AT TIME ZONE 'Europe/London')::date, 'other', 'Marked as paid', auth.uid(), true);
+    NEW.amount_paid := round(NEW.total, 2);
   END IF;
+  -- Paid again: the accounting system may mark it paid from now on.
+  DELETE FROM public.accounting_links WHERE entity_type = 'payment_void' AND local_id = NEW.id;
   RETURN NEW;
 END;
 $$;
@@ -215,8 +232,8 @@ REVOKE EXECUTE ON FUNCTION public.invoices_cover_when_paid() FROM PUBLIC, anon, 
 -- Existing paid invoices stay paid: one payment for the full total, on the day they were marked paid.
 ALTER TABLE public.invoices DISABLE TRIGGER trg_activity_log_invoices;
 SELECT set_config('shoplane.payment_rpc', 'on', true);
-INSERT INTO public.invoice_payments (invoice_id, amount, paid_on, method, reference)
-SELECT i.id, round(i.total - i.amount_paid, 2), (COALESCE(i.paid_at, i.updated_at) AT TIME ZONE 'Europe/London')::date, 'other', 'Recorded before payments were tracked'
+INSERT INTO public.invoice_payments (invoice_id, amount, paid_on, method, reference, auto)
+SELECT i.id, round(i.total - i.amount_paid, 2), (COALESCE(i.paid_at, i.updated_at) AT TIME ZONE 'Europe/London')::date, 'other', 'Recorded before payments were tracked', true
 FROM public.invoices i
 WHERE i.status = 'paid' AND round(i.total - i.amount_paid, 2) > 0
   AND NOT EXISTS (SELECT 1 FROM public.invoice_payments p WHERE p.invoice_id = i.id);
@@ -253,8 +270,8 @@ AS $$
 DECLARE
   _on date := (COALESCE(NEW.paid_at, now()) AT TIME ZONE 'Europe/London')::date;
 BEGIN
-  INSERT INTO public.invoice_payments (invoice_id, amount, paid_on, method, reference, recorded_by)
-  VALUES (NEW.id, round(NEW.total - NEW.amount_paid, 2), _on, 'other', 'Marked as paid', auth.uid());
+  INSERT INTO public.invoice_payments (invoice_id, amount, paid_on, method, reference, recorded_by, auto)
+  VALUES (NEW.id, round(NEW.total - NEW.amount_paid, 2), _on, 'other', 'Marked as paid', auth.uid(), true);
   PERFORM set_config('shoplane.payment_rpc', 'on', true);
   UPDATE public.invoices SET amount_paid = total, paid_at = COALESCE(paid_at, now()) WHERE id = NEW.id;
   PERFORM set_config('shoplane.payment_rpc', 'off', true);
@@ -275,11 +292,57 @@ CREATE TRIGGER invoices_settle_when_paid BEFORE UPDATE OF status ON public.invoi
   FOR EACH ROW WHEN (NEW.status = 'paid' AND OLD.status IS DISTINCT FROM 'paid')
   EXECUTE FUNCTION public.invoices_cover_when_paid();
 
+-- Voiding a payment on an invoice the accounting system knows about leaves a
+-- marker, so reconcile and webhooks don't mark it paid again from the old
+-- payment there. accounting_mark_paid clears it once the other system reports
+-- a different payment date, and paying it here clears it too.
+CREATE OR REPLACE FUNCTION public._accounting_payment_voided(_invoice_id uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  DELETE FROM public.accounting_links WHERE entity_type = 'payment' AND local_id = _invoice_id;
+  INSERT INTO public.accounting_links (provider, entity_type, local_id, external_id)
+  SELECT l.provider, 'payment_void', _invoice_id, 'void:' || _invoice_id
+  FROM public.accounting_links l WHERE l.entity_type = 'invoice' AND l.local_id = _invoice_id
+  ON CONFLICT (provider, entity_type, local_id) DO UPDATE SET external_id = EXCLUDED.external_id, synced_at = now();
+$$;
+REVOKE ALL ON FUNCTION public._accounting_payment_voided(uuid) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.accounting_mark_paid(_provider text, _invoice_id uuid, _paid_at timestamptz)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  _void public.accounting_links%ROWTYPE;
+  _seen text := 'void:' || _invoice_id || ':' || COALESCE(_paid_at::text, '');
+BEGIN
+  SELECT * INTO _void FROM public.accounting_links
+    WHERE provider = _provider AND entity_type = 'payment_void' AND local_id = _invoice_id;
+  IF FOUND THEN
+    IF _void.external_id = 'void:' || _invoice_id THEN
+      -- First look since the void: remember what the other system says, and skip.
+      UPDATE public.accounting_links SET external_id = _seen, synced_at = now() WHERE id = _void.id;
+      RETURN false;
+    ELSIF _void.external_id = _seen THEN
+      RETURN false;
+    END IF;
+    -- A different payment there: it counts.
+    DELETE FROM public.accounting_links WHERE id = _void.id;
+  END IF;
+  PERFORM set_config('app.accounting_source', _provider, true);
+  UPDATE public.invoices SET status = 'paid', paid_at = COALESCE(_paid_at, now()), updated_at = now()
+    WHERE id = _invoice_id AND status <> 'paid' AND status <> 'cancelled';
+  RETURN FOUND;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.accounting_mark_paid(text, uuid, timestamptz) FROM PUBLIC, anon, authenticated;
+
 -- The status follows the payments:
---  * moving a paid invoice back to unpaid (the status menu) voids its payments,
---    so nothing still counts as received;
+--  * moving a paid invoice back to unpaid (the status menu) voids its automatic
+--    "Marked as paid" payments; with real payments on it, void those one by one;
 --  * an invoice with money on it can't be cancelled; void the payments first;
---  * the total can't drop below what's been paid, or change once it's paid.
+--  * the total can't drop below what's been paid, or change once it's paid;
+--  * the currency and exchange rate are fixed once money is on it.
 CREATE OR REPLACE FUNCTION public.invoices_status_follows_payments()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -292,12 +355,15 @@ BEGIN
   IF COALESCE(current_setting('shoplane.payment_rpc', true), '') = 'on' THEN RETURN NEW; END IF;
 
   IF OLD.status = 'paid' AND NEW.status NOT IN ('paid', 'cancelled') AND NEW.amount_paid > 0 THEN
+    IF EXISTS (SELECT 1 FROM public.invoice_payments WHERE invoice_id = NEW.id AND voided_at IS NULL AND NOT auto) THEN
+      RAISE EXCEPTION 'This invoice has payments recorded. Void the wrong ones in its Payments list instead.' USING ERRCODE = '22023';
+    END IF;
     UPDATE public.invoice_payments
       SET voided_at = now(), voided_by = auth.uid(), void_reason = left(COALESCE(_reason, 'Invoice marked as not paid'), 500)
       WHERE invoice_id = NEW.id AND voided_at IS NULL;
     NEW.amount_paid := 0;
     NEW.paid_at := NULL;
-    DELETE FROM public.accounting_links WHERE entity_type = 'payment' AND local_id = NEW.id;
+    PERFORM public._accounting_payment_voided(NEW.id);
     IF NEW.job_id IS NOT NULL THEN
       PERFORM public.add_project_event(NEW.job_id, 'payment_voided', jsonb_build_object(
         'invoice', NEW.invoice_number, 'amount', OLD.amount_paid, 'currency', NEW.currency, 'reason', COALESCE(_reason, 'Invoice marked as not paid')));
@@ -313,6 +379,9 @@ BEGIN
   IF NEW.status = 'paid' AND OLD.status = 'paid' AND round(NEW.total, 2) <> round(NEW.amount_paid, 2) THEN
     RAISE EXCEPTION 'This invoice is paid, so its total can''t change.' USING ERRCODE = '22023';
   END IF;
+  IF OLD.amount_paid > 0 AND (NEW.currency, NEW.fx_rate) IS DISTINCT FROM (OLD.currency, OLD.fx_rate) THEN
+    RAISE EXCEPTION 'Payments are recorded on this invoice, so its currency and exchange rate can''t change.' USING ERRCODE = '22023';
+  END IF;
   RETURN NEW;
 END;
 $$;
@@ -320,6 +389,27 @@ REVOKE EXECUTE ON FUNCTION public.invoices_status_follows_payments() FROM PUBLIC
 DROP TRIGGER IF EXISTS invoices_status_follows_payments ON public.invoices;
 CREATE TRIGGER invoices_status_follows_payments BEFORE UPDATE ON public.invoices
   FOR EACH ROW EXECUTE FUNCTION public.invoices_status_follows_payments();
+
+-- Payments stay with their invoice: an invoice with money on it can't be deleted
+-- (void the payments and cancel it instead). The sample data (DEMO-) is exempt.
+-- Reset (TRUNCATE) and restore (triggers paused) don't fire this.
+CREATE OR REPLACE FUNCTION public.invoices_keep_payments()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF OLD.invoice_number NOT LIKE 'DEMO-%'
+     AND (OLD.amount_paid > 0 OR EXISTS (SELECT 1 FROM public.invoice_payments WHERE invoice_id = OLD.id)) THEN
+    RAISE EXCEPTION 'This invoice has payments recorded, so it can''t be deleted.' USING ERRCODE = '22023';
+  END IF;
+  RETURN OLD;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.invoices_keep_payments() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS invoices_keep_payments ON public.invoices;
+CREATE TRIGGER invoices_keep_payments BEFORE DELETE ON public.invoices
+  FOR EACH ROW EXECUTE FUNCTION public.invoices_keep_payments();
 
 -- Billing voids a payment recorded by mistake, or one that bounced. The row
 -- stays, marked void with the reason. A paid invoice no longer covered goes back to sent.
@@ -363,11 +453,9 @@ BEGIN
   RETURNING * INTO _inv;
   PERFORM set_config('app.invoice_status_reason', '', true);
   PERFORM set_config('shoplane.payment_rpc', 'off', true);
-  -- The accounting system's payment no longer stands: a later payment is sent again.
-  -- Reversing the one already there is done in that system.
-  IF _inv.status <> 'paid' THEN
-    DELETE FROM public.accounting_links WHERE entity_type = 'payment' AND local_id = _inv.id;
-  END IF;
+  -- The accounting system's payment no longer stands here. Reversing it there
+  -- is done in that system; until it changes, it won't mark this paid again.
+  PERFORM public._accounting_payment_voided(_inv.id);
 
   IF _inv.job_id IS NOT NULL THEN
     PERFORM public.add_project_event(_inv.job_id, 'payment_voided', jsonb_build_object(
@@ -381,8 +469,10 @@ GRANT EXECUTE ON FUNCTION public.void_invoice_payment(uuid, text) TO authenticat
 
 -- Reset, backup and restore cover payments too. Without this, Reset's TRUNCATE
 -- of invoices would fail on the foreign key, and a backup would lose payments.
+-- invoice_events (the invoice History, 20261201400000_invoice_correctness.sql)
+-- is included when it exists, so this works with or without that migration.
 CREATE OR REPLACE FUNCTION public.workshop_data_tables()
-RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path = public AS $$
+RETURNS text[] LANGUAGE sql STABLE SET search_path = public AS $$
   SELECT ARRAY[
     'suppliers', 'inventory_items',
     'client_requests', 'request_quote_items',
@@ -391,7 +481,10 @@ RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path = public AS $$
     'project_events', 'project_quotes', 'project_quote_items',
     'task_handoffs', 'time_entries', 'shipments',
     'stock_requests', 'stock_request_items', 'purchase_orders', 'purchase_order_items',
-    'invoices', 'invoice_items', 'invoice_payments', 'invoice_pdf_versions', 'inventory_transactions',
+    'invoices', 'invoice_items']::text[]
+  || CASE WHEN to_regclass('public.invoice_events') IS NOT NULL THEN ARRAY['invoice_events']::text[] ELSE '{}'::text[] END
+  || ARRAY[
+    'invoice_payments', 'invoice_pdf_versions', 'inventory_transactions',
     'appointments', 'notifications', 'bug_reports',
     'accounting_links', 'accounting_queue'
   ]::text[]
@@ -425,7 +518,9 @@ BEGIN
   RETURN QUERY
     SELECT COALESCE(round(sum(i.total - i.amount_paid), 2), 0), min(i.currency), count(*)::integer, public.can_take_counter_payment(auth.uid())
     FROM public.invoices i
-    WHERE i.job_id = _job_id AND i.status NOT IN ('paid', 'cancelled');
+    WHERE i.job_id = _job_id AND i.status NOT IN ('paid', 'cancelled')
+      -- A portal client's draft isn't billed yet; a walk-in's is.
+      AND (i.status <> 'draft' OR i.client_id IS NULL);
 END;
 $$;
 REVOKE ALL ON FUNCTION public.handover_balance(uuid) FROM PUBLIC, anon;
@@ -442,6 +537,7 @@ AS $$
 DECLARE
   _left numeric := round(_amount, 2);
   _owed numeric;
+  _currency text;
   _inv record;
   _part numeric;
 BEGIN
@@ -453,22 +549,25 @@ BEGIN
     RAISE EXCEPTION 'This project isn''t waiting to be handed over' USING ERRCODE = '22023';
   END IF;
   IF _left IS NULL OR _left <= 0 THEN RAISE EXCEPTION 'Enter an amount above zero' USING ERRCODE = '22023'; END IF;
-  IF (SELECT count(DISTINCT currency) FROM public.invoices WHERE job_id = _job_id AND status NOT IN ('paid', 'cancelled')) > 1 THEN
+  -- Lock the open invoices first, so what's owed can't change underneath.
+  PERFORM 1 FROM public.invoices WHERE job_id = _job_id AND status NOT IN ('paid', 'cancelled') ORDER BY created_at, id FOR UPDATE;
+  IF (SELECT count(DISTINCT currency) FROM public.invoices
+      WHERE job_id = _job_id AND status NOT IN ('paid', 'cancelled') AND (status <> 'draft' OR client_id IS NULL)) > 1 THEN
     RAISE EXCEPTION 'This project''s invoices are in different currencies. Ask billing to record the payment.' USING ERRCODE = '22023';
   END IF;
-  SELECT round(sum(total - amount_paid), 2) INTO _owed FROM public.invoices WHERE job_id = _job_id AND status NOT IN ('paid', 'cancelled');
+  SELECT round(sum(total - amount_paid), 2), min(currency) INTO _owed, _currency FROM public.invoices
+    WHERE job_id = _job_id AND status NOT IN ('paid', 'cancelled') AND (status <> 'draft' OR client_id IS NULL);
   IF COALESCE(_owed, 0) <= 0 THEN
-    RAISE EXCEPTION 'There''s no invoice to pay on this project. Ask billing to raise one.' USING ERRCODE = '22023';
+    RAISE EXCEPTION 'There''s no sent invoice to pay on this project. Ask billing to send one.' USING ERRCODE = '22023';
   END IF;
   IF _left > _owed THEN
-    RAISE EXCEPTION 'That''s more than is owed. % is left to pay.', to_char(_owed, 'FM999999990.00') USING ERRCODE = '22023';
+    RAISE EXCEPTION 'That''s more than is owed. % % is left to pay.', _currency, to_char(_owed, 'FM999999990.00') USING ERRCODE = '22023';
   END IF;
 
   FOR _inv IN
     SELECT id, round(total - amount_paid, 2) AS owed FROM public.invoices
-    WHERE job_id = _job_id AND status NOT IN ('paid', 'cancelled')
+    WHERE job_id = _job_id AND status NOT IN ('paid', 'cancelled') AND (status <> 'draft' OR client_id IS NULL)
     ORDER BY created_at, id
-    FOR UPDATE
   LOOP
     EXIT WHEN _left <= 0;
     _part := LEAST(_left, _inv.owed);
@@ -477,7 +576,11 @@ BEGIN
       _left := _left - _part;
     END IF;
   END LOOP;
-  RETURN _owed - round(_amount, 2);
+  IF _left > 0 THEN
+    RAISE EXCEPTION 'Couldn''t place all of that payment. Try again.' USING ERRCODE = '22023';
+  END IF;
+  RETURN (SELECT COALESCE(round(sum(total - amount_paid), 2), 0) FROM public.invoices
+    WHERE job_id = _job_id AND status NOT IN ('paid', 'cancelled') AND (status <> 'draft' OR client_id IS NULL));
 END;
 $$;
 REVOKE ALL ON FUNCTION public.record_handover_payment(uuid, numeric, text, text) FROM PUBLIC, anon;
@@ -534,7 +637,11 @@ AS $$
   invoices AS (
     SELECT i.job_id,
            count(*) FILTER (WHERE i.status <> 'cancelled') AS n,
-           round(sum((i.subtotal - i.discount_amount) * i.fx_rate) FILTER (WHERE i.status <> 'cancelled'), 2) AS charged,
+           -- Billed: sent, overdue or paid, and walk-in drafts with money on them.
+           round(sum((i.subtotal - i.discount_amount) * i.fx_rate)
+             FILTER (WHERE i.status NOT IN ('cancelled', 'draft') OR (i.status = 'draft' AND i.amount_paid > 0)), 2) AS billed,
+           round(sum((i.subtotal - i.discount_amount) * i.fx_rate)
+             FILTER (WHERE i.status = 'draft' AND i.amount_paid = 0), 2) AS drafts,
            sum(COALESCE(i.base_total, i.total)) FILTER (WHERE i.status <> 'cancelled') AS invoiced,
            round(sum(i.amount_paid * i.fx_rate) FILTER (WHERE i.status <> 'cancelled'), 2) AS paid
     FROM public.invoices i WHERE i.job_id IN (SELECT id FROM scope) GROUP BY i.job_id
@@ -580,7 +687,16 @@ AS $$
   ),
   base AS (
     SELECT s.*,
-      CASE WHEN COALESCE(inv.n, 0) > 0 THEN COALESCE(inv.charged, 0) ELSE COALESCE(q.charged, 0) END AS charged_v,
+      CASE
+        WHEN COALESCE(inv.n, 0) = 0 THEN COALESCE(q.charged, 0)
+        -- Still open: the agreed price, or more if more has been billed (a deposit alone doesn't shrink it).
+        WHEN s.status NOT IN ('completed', 'shipped') THEN GREATEST(COALESCE(inv.billed, 0), COALESCE(q.charged, 0))
+        -- Finished: the invoices. An unsent draft is left out once what's billed covers the quote,
+        -- so a forgotten automatic draft next to a manual invoice isn't counted twice.
+        -- shortcut: guesses which draft is the forgotten one; use auto_drafted once that column lands.
+        WHEN COALESCE(inv.billed, 0) > 0 AND COALESCE(inv.billed, 0) >= COALESCE(q.charged, 0) THEN COALESCE(inv.billed, 0)
+        ELSE COALESCE(inv.billed, 0) + COALESCE(inv.drafts, 0)
+      END AS charged_v,
       COALESCE(q.pending, 0) AS pending_v,
       COALESCE(inv.invoiced, 0) AS invoiced_v,
       COALESCE(inv.paid, 0) AS paid_v,
@@ -638,3 +754,88 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.project_financials(date, date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.project_financials(date, date) TO authenticated;
+
+-- ─── 5. Restoring older backups ─────────────────────────────────────────────
+-- Restore inserts only the columns a backup actually has, so columns added
+-- since (amount_paid here) get their defaults instead of NULL. A paid invoice
+-- from an older backup comes back paid, with no payment rows.
+CREATE OR REPLACE FUNCTION public._backup_columns(_table text, _rows jsonb)
+RETURNS text LANGUAGE sql STABLE SET search_path = public AS $$
+  SELECT string_agg(quote_ident(a.attname), ', ' ORDER BY a.attnum)
+  FROM pg_attribute a
+  WHERE a.attrelid = ('public.' || quote_ident(_table))::regclass
+    AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = ''
+    AND (jsonb_typeof(_rows -> 0) IS DISTINCT FROM 'object' OR (_rows -> 0) ? a.attname)
+$$;
+REVOKE ALL ON FUNCTION public._backup_columns(text, jsonb) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.restore_workshop_data(_data jsonb, _caller uuid)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  _t text;
+  _cols text;
+  _set text;
+  _replace text[] := '{}';
+  _counts jsonb := '{}';
+  _n bigint;
+BEGIN
+  -- A SET statement (not set_config) is what Supabase lets the postgres role run.
+  SET LOCAL session_replication_role = replica;
+
+  -- Everything operational, plus whatever setup the backup carries.
+  FOREACH _t IN ARRAY public.workshop_setup_tables() LOOP
+    IF _data ? _t THEN _replace := _replace || _t; END IF;
+  END LOOP;
+  _replace := _replace || public.workshop_data_tables();
+
+  -- Cascades are triggers too, so clear dependants by hand.
+  IF 'broadcasts' = ANY (_replace) THEN DELETE FROM public.dismissed_broadcasts WHERE true; END IF;
+  IF 'system_notices' = ANY (_replace) THEN DELETE FROM public.dismissed_notices WHERE true; END IF;
+  FOREACH _t IN ARRAY _replace LOOP
+    -- "WHERE true": API connections refuse a DELETE with no WHERE clause.
+    EXECUTE format('DELETE FROM public.%I WHERE true', _t);
+  END LOOP;
+
+  FOREACH _t IN ARRAY _replace LOOP
+    _cols := public._backup_columns(_t, _data -> _t);
+    EXECUTE format(
+      'INSERT INTO public.%1$I (%2$s) OVERRIDING SYSTEM VALUE SELECT %2$s FROM jsonb_populate_recordset(NULL::public.%1$I, $1)',
+      _t, _cols
+    ) USING COALESCE(_data -> _t, '[]'::jsonb);
+    GET DIAGNOSTICS _n = ROW_COUNT;
+    _counts := _counts || jsonb_build_object(_t, _n);
+    PERFORM public._sync_identity(_t);
+  END LOOP;
+
+  -- People: only those who still have an account.
+  _cols := public._backup_columns('profiles', _data -> 'profiles');
+  SELECT string_agg(format('%1$s = EXCLUDED.%1$s', c), ', ') INTO _set
+  FROM unnest(string_to_array(_cols, ', ')) c WHERE c <> 'id';
+  EXECUTE format(
+    'INSERT INTO public.profiles (%1$s) SELECT %1$s FROM jsonb_populate_recordset(NULL::public.profiles, $1) r
+     WHERE r.id IN (SELECT id FROM auth.users) ON CONFLICT (id) DO UPDATE SET %2$s',
+    _cols, _set
+  ) USING COALESCE(_data -> 'profiles', '[]'::jsonb);
+  GET DIAGNOSTICS _n = ROW_COUNT;
+  _counts := _counts || jsonb_build_object('profiles', _n);
+
+  -- Roles: take the backup's roles for those people, but never change the
+  -- caller's, so the admin running the restore can't lock themselves out.
+  IF _data ? 'user_roles' THEN
+    CREATE TEMP TABLE _restore_roles ON COMMIT DROP AS
+      SELECT * FROM jsonb_populate_recordset(NULL::public.user_roles, _data -> 'user_roles') r
+      WHERE r.user_id IN (SELECT id FROM auth.users) AND r.user_id IS DISTINCT FROM _caller;
+    DELETE FROM public.user_roles WHERE user_id IN (SELECT user_id FROM _restore_roles);
+    _cols := public._backup_columns('user_roles', _data -> 'user_roles');
+    EXECUTE format('INSERT INTO public.user_roles (%1$s) SELECT %1$s FROM _restore_roles ON CONFLICT DO NOTHING', _cols);
+    GET DIAGNOSTICS _n = ROW_COUNT;
+    _counts := _counts || jsonb_build_object('user_roles', _n);
+  END IF;
+
+  PERFORM public._assert_references_intact();
+  RETURN _counts;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.restore_workshop_data(jsonb, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.restore_workshop_data(jsonb, uuid) TO service_role;

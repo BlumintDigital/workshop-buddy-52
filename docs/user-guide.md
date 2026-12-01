@@ -233,7 +233,7 @@ Each code shows its uses and status: **Active**, **Disabled**, **Expired** or **
 **Reports** needs the **Reports and costs** permission. Admins and managers have it. It has three tabs:
 
 - **Profit and loss** — every project, with what was charged against what it cost. Pick the **Received from** dates; filter by **Projects** (All, Still open, Finished, Cancelled) and **Outcome** (Profit, Loss, At risk, On track, Not priced); **Group by** client, stage, month received or person; and choose the **Columns**. The columns include:
-  - **Charged** — once a project is invoiced, what its invoices come to before tax, after discounts and including any extra lines, in your base currency. Until then, its accepted quotes. **Paid** counts part payments too. **Quoted, not accepted**, **Invoiced** and **Paid** sit alongside.
+  - **Charged** — what the client is charged before tax, after discounts and including any extra lines, in your base currency. While a project is open, it's its accepted quotes, or what's been invoiced if that's more. Once it's finished, it's its invoices. **Paid** counts part payments too. **Quoted, not accepted**, **Invoiced** and **Paid** sit alongside.
   - **Materials** — parts issued, less returns, at cost. **Parts still needed** shows what's requested but not yet issued.
   - **Labour** — hours × each person's hourly cost. **Estimated hours** and **Hours** compare plan with reality.
   - **Shipping**, **Overhead** (your Settings percentage), **Total cost**, **Profit** and **Margin**.
@@ -345,7 +345,7 @@ Things to know:
 
 Each card shows whether the project is **paid**, **invoiced but unpaid**, **not invoiced yet**, or a walk-in to bill directly. Handing over something that isn't paid for asks **Why is it leaving before payment?**; the reason is kept as a team note and in the project activity.
 
-**Take payment** — if the customer pays at the counter, press **Take payment** in the hand-over box. Enter the amount (it starts at what's owed), how they paid and an optional reference, then **Record payment**. A part payment is fine; the rest stays owed. If a project has more than one invoice, the oldest is paid first. You need the **Billing** permission, or **Shipping** with **Take payment**. The client's collection or delivery date also appears in the calendar and follows any change they make.
+**Take payment** — if the customer pays at the counter, press **Take payment** in the hand-over box. Enter the amount (it starts at what's owed), how they paid and an optional reference, then **Record payment**. A part payment is fine; the rest stays owed. If a project has more than one invoice, the oldest is paid first. A portal client's invoice must be sent before it can be paid. You need the **Billing** permission, or **Shipping** with **Take payment**. The client's collection or delivery date also appears in the calendar and follows any change they make.
 
 ### 5.7 Invoices
 
@@ -360,7 +360,7 @@ Each card shows whether the project is **paid**, **invoiced but unpaid**, **not 
 - **Send to client** — marks it sent and notifies the client in the app, by email, and by push if they've turned it on. **Resend to client** sends it again.
 - **Remind client** — sends a reminder with the total.
 - **Record payment** records money received: the amount, the date it was paid, how (card, cash, bank transfer, cheque or other) and an optional reference. Record part of the total if that's all they paid; the invoice shows **Part paid** and what's left. It becomes **Paid** once its payments cover the total, dated the day the last payment arrived. Each invoice lists its payments. If the client has already pressed **I've paid**, the button shows **Confirm payment received** instead. Marking an invoice **Paid** from the status menu records whatever was still owed as one payment.
-- **Void** a payment that was entered by mistake or bounced, and say why. It stays in the list, struck through, and no longer counts; a paid invoice goes back to **Sent**. Moving a paid invoice back to unpaid from the status menu voids all its payments. An invoice with payments on it can't be cancelled until they're voided. If an accounting system is connected, remove the payment there too.
+- **Void** a payment that was entered by mistake or bounced, and say why. It stays in the list, struck through, and no longer counts; a paid invoice goes back to **Sent**. Moving a paid invoice back to unpaid from the status menu only works when it was marked paid without a recorded payment; otherwise void the wrong payments in its list. An invoice with payments on it can't be cancelled or deleted until they're voided (voided payments still block deleting: cancel it instead). If an accounting system is connected, remove the payment there too; until that system shows a different payment, Shoplane won't mark the invoice paid from it again.
 - **PDF** downloads the invoice; each PDF is saved as a version you can download again later.
 - **Mark as** changes the status from the list. Admins can **Delete** an invoice; this can't be undone.
 - Statuses: **Draft** (the client can't see it), **Sent**, **Paid**, **Overdue** (past its due date and unpaid) and **Cancelled**.

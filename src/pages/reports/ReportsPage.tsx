@@ -57,7 +57,7 @@ const COLUMNS: { key: keyof Row; label: string; kind: Kind; hint?: string }[] = 
   { key: "status", label: "Stage", kind: "text" },
   { key: "received_at", label: "Received", kind: "date" },
   { key: "finished_at", label: "Finished", kind: "date" },
-  { key: "charged", label: "Charged", kind: "money", hint: "Invoices before tax, after discounts. Accepted quotes until invoiced." },
+  { key: "charged", label: "Charged", kind: "money", hint: "Before tax, after discounts. Open: accepted quotes or more if invoiced. Finished: the invoices." },
   { key: "quoted_pending", label: "Quoted, not accepted", kind: "money" },
   { key: "invoiced", label: "Invoiced", kind: "money" },
   { key: "paid", label: "Paid", kind: "money" },
@@ -398,7 +398,7 @@ function ProfitAndLoss() {
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Charged is what the project's invoices come to before tax, after discounts and including any extra lines, in your base currency. Until a project is invoiced, it's the accepted quote. Costs are materials issued at cost, hours at each person's hourly cost, shipping and the overhead % set in Settings. At risk means the parts still needed would turn the project into a loss.
+        Charged is before tax, after discounts and including any extra lines, in your base currency: the accepted quote (or more, if more's been invoiced) while a project is open, and its invoices once it's finished. Costs are materials issued at cost, hours at each person's hourly cost, shipping and the overhead % set in Settings. At risk means the parts still needed would turn the project into a loss.
       </p>
 
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
