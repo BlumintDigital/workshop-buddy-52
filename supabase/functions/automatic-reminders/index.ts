@@ -79,7 +79,12 @@ serve(async (req) => {
         if (!step) continue;
         const job = q.jobs;
         const title = `${job.ref} · ${q.title || job.title}`;
-        if (job.client_id) {
+        // Only clients who can sign in get the portal link. Clients registered at the counter
+        // (portal off) get a quote link, the same as walk-ins.
+        const { data: portal } = job.client_id
+          ? await db.from("profiles").select("is_active").eq("id", job.client_id).maybeSingle()
+          : { data: null };
+        if (job.client_id && portal?.is_active) {
           due.push({ recipe: "quote_reminder", subjectId: q.id, step, label: title, toUserId: job.client_id,
             email: async () => quoteReminderEmail({ title, sentAt: q.sent_at, link: `${site}/projects/${q.job_id}` }) });
           continue;
@@ -87,7 +92,8 @@ serve(async (req) => {
         // No portal login: email whoever the quote link went to, with a fresh link to the same quote.
         const { data: lastLink } = await db.from("quote_links").select("sent_to").eq("quote_id", q.id)
           .not("sent_to", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-        const to = lastLink?.sent_to || job.contact_email;
+        const to = lastLink?.sent_to || job.contact_email
+          || (job.client_id ? (await db.auth.admin.getUserById(job.client_id)).data?.user?.email : null);
         if (!to) continue;
         due.push({ recipe: "quote_reminder", subjectId: q.id, step, label: title, to,
           email: async () => quoteReminderEmail({ title, sentAt: q.sent_at, link: `${site}/q/${await newQuoteLink(db, q, to)}` }) });

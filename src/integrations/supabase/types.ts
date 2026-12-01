@@ -268,6 +268,7 @@ export type Database = {
         Row: {
           appointment_date: string;
           appointment_time: string;
+          asset_id: string | null;
           client_id: string;
           created_at: string;
           description: string | null;
@@ -275,6 +276,7 @@ export type Database = {
           id: string;
           job_id: string | null;
           notes: string | null;
+          request_id: string | null;
           status: string;
           title: string;
           type: string;
@@ -283,6 +285,7 @@ export type Database = {
         Insert: {
           appointment_date: string;
           appointment_time: string;
+          asset_id?: string | null;
           client_id: string;
           created_at?: string;
           description?: string | null;
@@ -290,6 +293,7 @@ export type Database = {
           id?: string;
           job_id?: string | null;
           notes?: string | null;
+          request_id?: string | null;
           status?: string;
           title: string;
           type?: string;
@@ -298,6 +302,7 @@ export type Database = {
         Update: {
           appointment_date?: string;
           appointment_time?: string;
+          asset_id?: string | null;
           client_id?: string;
           created_at?: string;
           description?: string | null;
@@ -305,6 +310,7 @@ export type Database = {
           id?: string;
           job_id?: string | null;
           notes?: string | null;
+          request_id?: string | null;
           status?: string;
           title?: string;
           type?: string;
@@ -1430,6 +1436,10 @@ export type Database = {
           actual_hours: number | null;
           asset_id: string | null;
           assigned_staff_id: string | null;
+          authorised_at: string | null;
+          authorised_by: string | null;
+          authorised_limit: number | null;
+          authorised_via: string | null;
           client_id: string | null;
           condition_notes: string | null;
           contact_email: string | null;
@@ -1459,6 +1469,10 @@ export type Database = {
           actual_hours?: number | null;
           asset_id?: string | null;
           assigned_staff_id?: string | null;
+          authorised_at?: string | null;
+          authorised_by?: string | null;
+          authorised_limit?: number | null;
+          authorised_via?: string | null;
           client_id?: string | null;
           condition_notes?: string | null;
           contact_email?: string | null;
@@ -1488,6 +1502,10 @@ export type Database = {
           actual_hours?: number | null;
           asset_id?: string | null;
           assigned_staff_id?: string | null;
+          authorised_at?: string | null;
+          authorised_by?: string | null;
+          authorised_limit?: number | null;
+          authorised_via?: string | null;
           client_id?: string | null;
           condition_notes?: string | null;
           contact_email?: string | null;
@@ -1888,6 +1906,7 @@ export type Database = {
           sent_at: string | null;
           status: string;
           subtotal: number;
+          tax_rate: number | null;
           title: string;
           updated_at: string;
           valid_until: string | null;
@@ -1911,6 +1930,7 @@ export type Database = {
           sent_at?: string | null;
           status?: string;
           subtotal?: number;
+          tax_rate?: number | null;
           title?: string;
           updated_at?: string;
           valid_until?: string | null;
@@ -1934,6 +1954,7 @@ export type Database = {
           sent_at?: string | null;
           status?: string;
           subtotal?: number;
+          tax_rate?: number | null;
           title?: string;
           updated_at?: string;
           valid_until?: string | null;
@@ -2926,6 +2947,14 @@ export type Database = {
         };
         Returns: Database["public"]["Enums"]["app_role"];
       };
+      book_appointment: {
+        Args: { _asset_id?: string; _date: string; _description?: string; _time: string; _title: string; _type: string };
+        Returns: string;
+      };
+      book_request_dropoff: {
+        Args: { _date: string; _request_id: string; _time: string };
+        Returns: string;
+      };
       approve_project_without_quote: { Args: { _job_id: string }; Returns: string };
       assert_verified_session: {
         Args: Record<PropertyKey, never>;
@@ -3286,6 +3315,14 @@ export type Database = {
         Args: { _lines: Json; _po_id: string };
         Returns: string;
       };
+      reception_recent_contacts: {
+        Args: Record<PropertyKey, never>;
+        Returns: { email: string | null; last_seen: string; name: string | null; phone: string | null }[];
+      };
+      record_project_authorisation: {
+        Args: { _agreed_by: string; _job_id: string; _limit?: number | null; _via: string };
+        Returns: undefined;
+      };
       reception_clients: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -3296,6 +3333,12 @@ export type Database = {
           phone: string;
           portal: boolean;
         }[];
+      };
+      appointment_client_name: { Args: { _appointment_id: string }; Returns: string };
+      taken_appointment_slots: { Args: { _date: string }; Returns: string[] };
+      update_project_intake: {
+        Args: { _job_id: string; _p: Json; _update_asset?: boolean };
+        Returns: undefined;
       };
       redeem_signup_code: {
         Args: { _code: string };
@@ -3351,6 +3394,10 @@ export type Database = {
           id: string;
           status: string;
         }[];
+      };
+      save_project_quote: {
+        Args: { _fields: Json; _job_id: string; _kind: string; _lines: Json; _quote_id: string | null };
+        Returns: string;
       };
       send_project_quote: { Args: { _quote_id: string }; Returns: string };
       session_verified: { Args: Record<PropertyKey, never>; Returns: boolean };

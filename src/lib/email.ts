@@ -105,6 +105,26 @@ export function appointmentConfirmedEmailHtml(title: string, date: string, time:
   });
 }
 
+export function appointmentCancelledEmailHtml(title: string, date: string, time: string): string {
+  return wrapEmail({
+    preheader: `Cancelled: ${title} on ${date} at ${time}.`,
+    eyebrow: "Booking cancelled",
+    headline: "Your booking has been cancelled",
+    bodyHtml: `<strong>${escapeHtml(title)}</strong> on ${escapeHtml(date)} at ${escapeHtml(time)} has been cancelled by the workshop. If you still need it, book another time in the portal or call us.`,
+  });
+}
+
+/** Emails the client when the workshop confirms or cancels their booking. Other changes send nothing. */
+export function emailAppointmentStatus(a: { client_id: string; title: string; appointment_date: string; appointment_time: string }, status: string) {
+  if (status !== "confirmed" && status !== "cancelled") return;
+  const time = a.appointment_time.slice(0, 5);
+  void sendEmail({
+    to_user_id: a.client_id,
+    subject: status === "confirmed" ? `Booking confirmed: ${a.title}` : `Booking cancelled: ${a.title}`,
+    html: status === "confirmed" ? appointmentConfirmedEmailHtml(a.title, a.appointment_date, time) : appointmentCancelledEmailHtml(a.title, a.appointment_date, time),
+  });
+}
+
 export function invoiceSentEmailHtml(invoiceNumber: string, total: number, currency: string, invoiceLink: string): string {
   const amount = `${escapeHtml(currency)} ${total.toFixed(2)}`;
   return wrapEmail({
@@ -118,14 +138,15 @@ export function invoiceSentEmailHtml(invoiceNumber: string, total: number, curre
   });
 }
 
-export function requestApprovedEmailHtml(requestTitle: string, jobLink: string): string {
+/** Sent when reception accepts a portal request and books the drop-off. */
+export function requestApprovedEmailHtml(requestTitle: string, date: string, time: string, link: string): string {
   return wrapEmail({
-    preheader: `Approved: "${requestTitle}" — we've opened a project.`,
-    eyebrow: "Request approved",
-    headline: "Good news — your request was approved",
-    bodyHtml: `Your request <strong>${escapeHtml(requestTitle)}</strong> has been approved and we've opened a project to track the work. Follow progress, message us, and view related quotes or invoices right from the portal.`,
-    ctaLabel: "View project in portal",
-    ctaUrl: jobLink,
+    preheader: `Accepted: "${requestTitle}". Bring it in on ${date} at ${time}.`,
+    eyebrow: "Request accepted",
+    headline: "We can take it. Please bring it in",
+    bodyHtml: `We've accepted your request <strong>${escapeHtml(requestTitle)}</strong>.<br/><br/>Please bring it to the workshop on <strong>${escapeHtml(date)}</strong> at <strong>${escapeHtml(time)}</strong>. If that doesn't suit you, call us and we'll find another time.`,
+    ctaLabel: "View the booking",
+    ctaUrl: link,
   });
 }
 

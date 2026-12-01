@@ -27,6 +27,8 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { useFeature } from "@/hooks/useFeatureFlags";
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import { todayIso } from "@/lib/dashboardQueries";
+import { quoteExpired, quoteTotals } from "@/lib/quotes";
+import { AcceptQuoteDialog } from "@/components/project/ClientQuotes";
 
 type Quote = {
   id: string;
@@ -35,10 +37,12 @@ type Quote = {
   number: number;
   title: string;
   subtotal: number;
+  tax_rate: number | null;
   currency: string | null;
   valid_until: string | null;
   sent_at: string | null;
   jobs: { ref: string; title: string } | null;
+  project_quote_items: { description: string; quantity: number; unit_price: number; position: number }[];
 };
 type Order = { id: string; ref: string; title: string; status: string; due_date: string | null; updated_at: string };
 type Invoice = {
@@ -67,6 +71,7 @@ export default function ClientDashboard() {
 
   const [deciding, setDeciding] = useState<string | null>(null);
   const [declineFor, setDeclineFor] = useState<Quote | null>(null);
+  const [acceptFor, setAcceptFor] = useState<Quote | null>(null);
   const [declineReason, setDeclineReason] = useState("");
 
   // Evaluate the "finish your profile" prompt only on a fresh profile read, so
@@ -108,7 +113,7 @@ export default function ClientDashboard() {
       const [quotesRes, ordersRes, invoicesRes, apptsRes] = await Promise.all([
         supabase
           .from("project_quotes")
-          .select("id, job_id, kind, number, title, subtotal, currency, valid_until, sent_at, jobs(ref, title)")
+          .select("id, job_id, kind, number, title, subtotal, tax_rate, currency, valid_until, sent_at, jobs(ref, title), project_quote_items(description, quantity, unit_price, position)")
           .eq("status", "sent")
           .order("sent_at", { ascending: true }),
         supabase
@@ -227,7 +232,7 @@ export default function ClientDashboard() {
         ) : (
           <>
             {quotes.map((q) => {
-              const expired = !!q.valid_until && q.valid_until < today;
+              const expired = quoteExpired(q.valid_until, today);
               const label = `${q.jobs?.ref ?? ""}-${q.kind === "quote" ? "Q" : "CR"}${q.number}`;
               return (
                 <section key={q.id} aria-label={`${q.kind === "quote" ? "Quote" : "Change"}: ${q.jobs?.title ?? q.title}`} className="space-y-3 rounded-lg border border-warning/40 bg-card p-4">
@@ -242,15 +247,19 @@ export default function ClientDashboard() {
                     </p>
                   </div>
                   <p className="text-2xl font-semibold tabular-nums">
-                    {format(Number(q.subtotal), q.currency || undefined)} <span className="text-sm font-normal text-muted-foreground">before tax</span>
+                    {format(quoteTotals(Number(q.subtotal), q.tax_rate).total, q.currency || undefined)}{" "}
+                    <span className="text-sm font-normal text-muted-foreground">{Number(q.tax_rate) > 0 ? "including tax" : "total"}</span>
                   </p>
-                  <div className="grid grid-cols-2 gap-2">
+                  {expired && <p className="text-sm font-medium text-destructive">This quote has expired. Ask the workshop for an updated quote.</p>}
+                  <div className={expired ? "grid grid-cols-1 gap-2" : "grid grid-cols-2 gap-2"}>
                     <Button variant="outline" className="h-12" disabled={!!deciding} onClick={() => setDeclineFor(q)}>
                       Decline
                     </Button>
-                    <Button className="h-12" disabled={!!deciding} onClick={() => decide(q, true)}>
-                      {deciding === q.id ? "Accepting…" : q.kind === "quote" ? "Accept quote" : "Accept change"}
-                    </Button>
+                    {!expired && (
+                      <Button className="h-12" disabled={!!deciding} onClick={() => setAcceptFor(q)}>
+                        {deciding === q.id ? "Accepting…" : q.kind === "quote" ? "Accept quote" : "Accept change"}
+                      </Button>
+                    )}
                   </div>
                   <Link to={`/projects/${q.job_id}`} className="inline-block text-sm font-medium text-primary hover:underline">
                     See the lines and details
@@ -326,6 +335,28 @@ export default function ClientDashboard() {
 
         {!isLoading && <NotificationsPanel />}
       </div>
+
+      {acceptFor && (
+        <AcceptQuoteDialog
+          label={`${acceptFor.jobs?.ref ?? ""}-${acceptFor.kind === "quote" ? "Q" : "CR"}${acceptFor.number}`}
+          quote={{
+            kind: acceptFor.kind,
+            subtotal: Number(acceptFor.subtotal),
+            tax_rate: acceptFor.tax_rate,
+            items: [...(acceptFor.project_quote_items ?? [])]
+              .sort((a, b) => a.position - b.position)
+              .map((i) => ({ description: i.description, quantity: Number(i.quantity), unit_price: Number(i.unit_price) })),
+          }}
+          format={(n) => format(n, acceptFor.currency || undefined)}
+          busy={!!deciding}
+          onClose={() => setAcceptFor(null)}
+          onConfirm={() => {
+            const q = acceptFor;
+            setAcceptFor(null);
+            void decide(q, true);
+          }}
+        />
+      )}
 
       <AlertDialog open={!!declineFor} onOpenChange={(open) => !open && setDeclineFor(null)}>
         <AlertDialogContent>
