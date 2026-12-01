@@ -223,6 +223,24 @@ serve(async (req) => {
       const crew: string[] = j?.callout_crew ?? [];
       allowed = !!j && j.is_callout && !["shipped", "cancelled"].includes(j.status)
         && (crew.includes(user.id) || ["admin", "manager"].includes(roleRow?.role ?? ""));
+      // One email per "On my way" (callout_on_my_way allows one every 15 minutes): claim the
+      // latest event's email, so repeat calls send nothing.
+      if (allowed) {
+        const since = new Date(Date.now() - 15 * 60_000).toISOString();
+        const { data: ev } = await supabase.from("project_events").select("id, data")
+          .eq("job_id", String(body.job_id)).eq("kind", "on_my_way").gte("created_at", since)
+          .order("created_at", { ascending: false }).limit(1).maybeSingle();
+        const e = ev as { id: number; data: Record<string, unknown> } | null;
+        const claimed = e && !e.data?.emailed
+          ? (await supabase.from("project_events").update({ data: { ...e.data, emailed: true } })
+            .eq("id", e.id).is("data->emailed", null).select("id")).data?.length
+          : 0;
+        if (!claimed) {
+          return new Response(JSON.stringify({ ok: true, skipped: "already_sent" }), {
+            status: 200, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+      }
       if (allowed) {
         recipientId = j.client_id ?? undefined;
         to = j.client_id ? undefined : (j.contact_email || undefined);

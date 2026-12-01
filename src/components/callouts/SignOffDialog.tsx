@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useCurrency } from "@/hooks/useCurrency";
 import { storeProjectFile } from "@/lib/attachments";
+import { billingState, fetchHandoverPayment, type BillingStatus, type HandoverPayment } from "@/lib/billing";
+import { TakePayment } from "@/components/shipping/TakePayment";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -12,49 +15,87 @@ import { SignaturePad } from "./SignaturePad";
 
 /**
  * The customer signs on site to say the work is done. Saves the signature as a project file,
- * then finishes the callout (sign_off_callout): no shipping queue, the draft invoice is made.
+ * then sign_off_callout finishes the work (the draft invoice is made). If the workshop wants
+ * payment before hand-over and it isn't paid, the callout waits at Ready: take payment here,
+ * or give a reason, then finish. sign_off_callout checks the same rule.
  */
 export function SignOffDialog({
   jobId,
+  walkIn,
+  signed = false,
   open,
   onOpenChange,
   onSignedOff,
 }: {
   jobId: string;
+  walkIn: boolean;
+  /** The customer has already signed; only payment was outstanding. */
+  signed?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSignedOff: () => void;
 }) {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const { format } = useCurrency();
+  const [isSigned, setIsSigned] = useState(signed);
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [policy, setPolicy] = useState<HandoverPayment | null>(null);
+  const [bill, setBill] = useState<BillingStatus | undefined>();
+  const [paidVersion, setPaidVersion] = useState(0);
+
+  useEffect(() => {
+    void fetchHandoverPayment().then(setPolicy);
+  }, []);
+  useEffect(() => {
+    if (!isSigned) return;
+    void supabase.rpc("callout_billing_status", { _job_id: jobId }).then(({ data }) => setBill(data?.[0] as BillingStatus | undefined));
+  }, [jobId, isSigned, paidVersion]);
+
+  const pay = isSigned && policy ? billingState(bill, walkIn, policy) : null;
+  const due = !!pay && !pay.paid && policy !== "off";
+  const override = due && !!pay?.blocked && role === "admin";
+  const refused = due && !!pay?.blocked && !override;
+  const needsReason = due && (!!pay?.needsReason || override);
+
+  const close = () => {
+    onOpenChange(false);
+    // Signed in this dialog but not finished: the callout moved on, so the page reloads.
+    if (isSigned && !signed) onSignedOff();
+  };
 
   const submit = async () => {
-    if (!user || !signature) return;
-    if (name.trim().length < 2) {
-      toast.error("Add the customer's name.");
-      return;
-    }
+    if (!user) return;
+    if (!isSigned && (!signature || name.trim().length < 2)) return toast.error("Add the customer's name and signature.");
+    if (needsReason && !reason.trim()) return toast.error("Say why it's closed before it's paid for");
     setSaving(true);
     try {
-      const blob = await (await fetch(signature)).blob();
-      const file = new File([blob], "signature.png", { type: "image/png" });
-      const stored = await storeProjectFile(jobId, "delivery", file, user.id);
-      if ("error" in stored) throw new Error(stored.error);
-      const { error } = await supabase.rpc("sign_off_callout", {
+      let path = "";
+      if (!isSigned) {
+        const blob = await (await fetch(signature!)).blob();
+        const stored = await storeProjectFile(jobId, "delivery", new File([blob], "signature.png", { type: "image/png" }), user.id);
+        if ("error" in stored) throw new Error(stored.error);
+        path = stored.path;
+      }
+      const { data, error } = await supabase.rpc("sign_off_callout", {
         _job_id: jobId,
         _name: name.trim(),
-        _signature_path: stored.path,
+        _signature_path: path,
         _note: note.trim() || undefined,
+        _reason: needsReason ? reason.trim() : undefined,
       });
       if (error) throw error;
-      toast.success("Signed off. The draft invoice is ready for billing.");
+      if (data === "payment_due") {
+        if (!isSigned) toast.info("Signed. This callout needs payment before it's closed.");
+        setIsSigned(true);
+        setPaidVersion((v) => v + 1);
+        return;
+      }
+      toast.success("Signed off. The invoice is ready for billing.");
       onOpenChange(false);
-      setName("");
-      setNote("");
-      setSignature(null);
       onSignedOff();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't sign off. Try again.");
@@ -64,32 +105,79 @@ export function SignOffDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : !saving && close())}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Sign off on site</DialogTitle>
-          <DialogDescription>Ask the customer to check the work, then sign.</DialogDescription>
+          <DialogTitle>{isSigned ? "Finish sign-off" : "Sign off on site"}</DialogTitle>
+          <DialogDescription>
+            {isSigned ? "The customer has signed. Take payment, then finish." : "Ask the customer to check the work, then sign."}
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="signoff-name">Customer name</Label>
-            <Input id="signoff-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="signoff-signature">Signature</Label>
-            {open && <SignaturePad id="signoff-signature" label="Customer signature" onChange={setSignature} />}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="signoff-note">Note (optional)</Label>
-            <Textarea id="signoff-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={3} placeholder="Anything the customer mentioned" />
-          </div>
+          {!isSigned && policy && policy !== "off" && (
+            <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+              {policy === "block"
+                ? "This workshop needs payment before a callout is closed. After the customer signs, take payment here."
+                : "After the customer signs, take payment here, or say why it's unpaid."}
+            </p>
+          )}
+          {due && pay && (
+            <div role="alert" className="space-y-2 rounded-lg border border-warning/30 bg-warning-soft p-3">
+              <p className="text-sm font-medium text-foreground">
+                {pay.label.replace(/\.$/, "")}
+                {bill?.invoice_number ? ` · ${bill.invoice_number}` : ""}
+                {Number(bill?.outstanding) > 0 ? ` · ${format(Number(bill?.outstanding), bill?.currency ?? undefined)} still owed` : ""}
+                {pay.blocked
+                  ? `. This workshop needs payment before a callout is closed. ${override ? "As an admin, you can close it if you say why." : "Take payment, or ask an admin."}`
+                  : needsReason
+                    ? ". It hasn't been paid for yet."
+                    : ""}
+              </p>
+              <TakePayment key={paidVersion} jobId={jobId} onPaid={() => setPaidVersion((v) => v + 1)} />
+              {needsReason && (
+                <>
+                  <Label htmlFor="signoff-unpaid-reason" className="text-sm">
+                    Why is it closed before payment?
+                  </Label>
+                  <Textarea
+                    id="signoff-unpaid-reason"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    rows={2}
+                    maxLength={2000}
+                    placeholder="e.g. Account customer, pays monthly."
+                  />
+                </>
+              )}
+            </div>
+          )}
+          {!isSigned && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="signoff-name">Customer name</Label>
+                <Input id="signoff-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="signoff-signature">Signature</Label>
+                {open && <SignaturePad id="signoff-signature" label="Customer signature" onChange={setSignature} />}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="signoff-note">Note (optional)</Label>
+                <Textarea id="signoff-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={3} placeholder="Anything the customer mentioned" />
+              </div>
+            </>
+          )}
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
+          <Button type="button" variant="outline" onClick={close} disabled={saving}>
+            {isSigned ? "Close" : "Cancel"}
           </Button>
-          <Button type="button" onClick={submit} disabled={saving || !signature || name.trim().length < 2}>
-            {saving ? "Signing off…" : "Sign off"}
+          <Button
+            type="button"
+            onClick={submit}
+            disabled={saving || (isSigned ? !pay || refused || (needsReason && !reason.trim()) : !signature || name.trim().length < 2)}
+          >
+            {saving ? "Saving…" : isSigned ? "Finish" : "Sign off"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -34,6 +34,7 @@ type Callout = {
   visit_to: string | null;
   contact_name: string | null;
   contact_phone: string | null;
+  client_id: string | null;
 };
 
 /**
@@ -59,7 +60,7 @@ export default function MyCallouts() {
       const [jobsRes, tasksRes, timerRes] = await Promise.all([
         supabase
           .from("jobs")
-          .select("id, ref, title, description, status, site_address, visit_date, visit_from, visit_to, contact_name, contact_phone")
+          .select("id, ref, title, description, status, site_address, visit_date, visit_from, visit_to, contact_name, contact_phone, client_id")
           .eq("is_callout", true)
           .contains("callout_crew", [user.id])
           .neq("status", "cancelled")
@@ -201,6 +202,8 @@ export default function MyCallouts() {
       {signing && (
         <SignOffDialog
           jobId={signing.id}
+          walkIn={!signing.client_id}
+          signed={signing.status === "completed"}
           open
           onOpenChange={(o) => !o && setSigning(null)}
           onSignedOff={() => {
@@ -276,7 +279,7 @@ function CalloutCard({
             </a>
           </Button>
         )}
-        {!finished && (
+        {!finished && c.status !== "completed" && (
           <Button variant="outline" className="h-12" onClick={onMyWay} disabled={busy === `way-${c.id}`}>
             <Navigation aria-hidden />
             {busy === `way-${c.id}` ? "Sending…" : "On my way"}
@@ -291,7 +294,7 @@ function CalloutCard({
         {canSignOff(c.status) && (
           <Button className="h-12" onClick={onSignOff}>
             <PenLine aria-hidden />
-            Sign off on site
+            {c.status === "completed" ? "Finish sign-off" : "Sign off on site"}
           </Button>
         )}
         <Button asChild variant="ghost" className="h-12">

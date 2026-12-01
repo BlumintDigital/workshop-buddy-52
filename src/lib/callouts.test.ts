@@ -61,11 +61,12 @@ describe("fieldWorkerMayOpen", () => {
 });
 
 describe("canSignOff", () => {
-  it("allows approved and under-way callouts only", () => {
+  it("allows approved, under-way and signed-but-unpaid callouts only", () => {
     expect(canSignOff("pending")).toBe(true);
     expect(canSignOff("in_progress")).toBe(true);
     expect(canSignOff("review")).toBe(true);
-    for (const s of ["received", "evaluation", "quote", "completed", "shipped", "cancelled"]) expect(canSignOff(s)).toBe(false);
+    expect(canSignOff("completed")).toBe(true);
+    for (const s of ["received", "evaluation", "quote", "shipped", "cancelled"]) expect(canSignOff(s)).toBe(false);
   });
 });
 

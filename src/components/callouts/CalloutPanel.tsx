@@ -17,6 +17,7 @@ type CalloutProject = {
   visit_to: string | null;
   callout_crew: string[];
   contact_phone: string | null;
+  client_id: string | null;
 };
 
 type SignOff = { name: string; note: string | null; signature_path: string; at: string };
@@ -107,7 +108,7 @@ export function CalloutPanel({ project, canSign, onChanged }: { project: Callout
           )}
         </div>
 
-        {signOff ? (
+        {signOff && (
           <section aria-label="Sign-off" className="space-y-1 rounded-md border bg-success-soft/40 p-3">
             <p className="font-medium">
               Signed off by {signOff.name} on {formatDate(signOff.at)}
@@ -115,17 +116,17 @@ export function CalloutPanel({ project, canSign, onChanged }: { project: Callout
             {signOff.note && <p className="text-muted-foreground">{signOff.note}</p>}
             {signature && <img src={signature} alt={`Signature of ${signOff.name}`} className="h-24 w-auto rounded border bg-white" />}
           </section>
-        ) : (
-          canSign &&
-          canSignOff(project.status) && (
-            <Button size="sm" onClick={() => setSigning(true)}>
-              <PenLine aria-hidden />
-              Sign off on site
-            </Button>
-          )
+        )}
+        {canSign && canSignOff(project.status) && (
+          <Button size="sm" onClick={() => setSigning(true)}>
+            <PenLine aria-hidden />
+            {project.status === "completed" ? "Finish sign-off" : "Sign off on site"}
+          </Button>
         )}
       </CardContent>
-      {signing && <SignOffDialog jobId={project.id} open onOpenChange={setSigning} onSignedOff={onChanged} />}
+      {signing && (
+        <SignOffDialog jobId={project.id} walkIn={!project.client_id} signed={project.status === "completed"} open onOpenChange={setSigning} onSignedOff={onChanged} />
+      )}
     </Card>
   );
 }

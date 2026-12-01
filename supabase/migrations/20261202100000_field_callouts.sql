@@ -18,6 +18,10 @@
 --   handoff_task             20261118100000_stage_integrity.sql    callouts don't go to quality check
 --   handover_balance         20261201500000_invoice_payments.sql   field workers on the callout, with Take payment
 --   record_handover_payment  20261201500000_invoice_payments.sql   the same, for callouts instead of the shipping queue
+--   has_permission           20261008100000_security_hardening.sql field workers hold only take_payment and field_work
+--   team_performance         20261005100000_journey_links.sql      refuses field workers
+--   goal_summary             20261001100000_projects_phase_g.sql   refuses field workers
+--   project_people           20261024100000_project_people.sql     the project-lead branch doesn't apply to field workers
 
 -- ---------------------------------------------------------------- 1. Field workers
 
@@ -41,6 +45,32 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.is_field_worker(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_field_worker(uuid) TO authenticated, service_role;
+
+-- As in 20261008100000_security_hardening.sql, plus: a field worker holds no permission but
+-- take_payment and field_work, whatever their teams grant (team grants would otherwise open
+-- reception, planning and the rest to them).
+CREATE OR REPLACE FUNCTION public.has_permission(_user_id uuid, _permission text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT CASE
+    WHEN _user_id IS NULL THEN false
+    WHEN _user_id = auth.uid() AND NOT public.session_verified() THEN false
+    WHEN public.has_role(_user_id, 'admin'::public.app_role) THEN true
+    WHEN public.has_role(_user_id, 'client'::public.app_role) THEN false
+    WHEN public.has_role(_user_id, 'manager'::public.app_role) THEN true
+    WHEN _permission NOT IN ('take_payment', 'field_work') AND public.is_field_worker(_user_id) THEN false
+    ELSE EXISTS (SELECT 1 FROM public.user_permissions up WHERE up.user_id = _user_id AND up.permission = _permission)
+      OR EXISTS (
+        SELECT 1 FROM public.department_members m
+        JOIN public.department_permissions dp ON dp.department_id = m.department_id
+        WHERE m.user_id = _user_id AND dp.permission = _permission
+      )
+  END;
+$$;
 
 -- ---------------------------------------------------------------- 2. Callouts on projects
 
@@ -70,28 +100,47 @@ REVOKE ALL ON FUNCTION public.is_callout_crew(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_callout_crew(uuid, uuid) TO authenticated, service_role;
 
 -- A project can't become a callout later (or stop being one), and field workers can't
--- change where, when or who. The office changes those.
+-- change where, when or who. The office changes those. Only field workers go on a callout,
+-- and a field worker can't lead a workshop project (they couldn't see it).
 CREATE OR REPLACE FUNCTION public.jobs_guard_callout()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
+DECLARE
+  _w uuid;
 BEGIN
-  IF NEW.is_callout IS DISTINCT FROM OLD.is_callout THEN
-    RAISE EXCEPTION 'A project can''t be turned into a callout or back' USING ERRCODE = '22023';
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.is_callout IS DISTINCT FROM OLD.is_callout THEN
+      RAISE EXCEPTION 'A project can''t be turned into a callout or back' USING ERRCODE = '22023';
+    END IF;
+    IF (NEW.callout_crew IS DISTINCT FROM OLD.callout_crew OR NEW.site_address IS DISTINCT FROM OLD.site_address
+        OR NEW.visit_date IS DISTINCT FROM OLD.visit_date OR NEW.visit_from IS DISTINCT FROM OLD.visit_from
+        OR NEW.visit_to IS DISTINCT FROM OLD.visit_to) AND public.is_field_worker(auth.uid()) THEN
+      RAISE EXCEPTION 'Only the office can change the visit or who''s going' USING ERRCODE = '42501';
+    END IF;
   END IF;
-  IF public.is_field_worker(auth.uid()) AND (
-       NEW.callout_crew IS DISTINCT FROM OLD.callout_crew OR NEW.site_address IS DISTINCT FROM OLD.site_address
-       OR NEW.visit_date IS DISTINCT FROM OLD.visit_date OR NEW.visit_from IS DISTINCT FROM OLD.visit_from
-       OR NEW.visit_to IS DISTINCT FROM OLD.visit_to) THEN
-    RAISE EXCEPTION 'Only the office can change the visit or who''s going' USING ERRCODE = '42501';
+  IF TG_OP = 'INSERT' OR NEW.callout_crew IS DISTINCT FROM OLD.callout_crew THEN
+    IF NOT NEW.is_callout AND cardinality(NEW.callout_crew) > 0 THEN
+      RAISE EXCEPTION 'Only a callout has people going on it' USING ERRCODE = '22023';
+    END IF;
+    FOREACH _w IN ARRAY NEW.callout_crew LOOP
+      IF NOT public.is_field_worker(_w) THEN
+        RAISE EXCEPTION 'Only field workers can go on a callout' USING ERRCODE = '22023';
+      END IF;
+    END LOOP;
+  END IF;
+  IF NEW.assigned_staff_id IS NOT NULL AND NOT NEW.is_callout
+     AND (TG_OP = 'INSERT' OR NEW.assigned_staff_id IS DISTINCT FROM OLD.assigned_staff_id)
+     AND public.is_field_worker(NEW.assigned_staff_id) THEN
+    RAISE EXCEPTION 'A field worker can''t lead a workshop project' USING ERRCODE = '22023';
   END IF;
   RETURN NEW;
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.jobs_guard_callout() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS jobs_guard_callout ON public.jobs;
-CREATE TRIGGER jobs_guard_callout BEFORE UPDATE ON public.jobs
+CREATE TRIGGER jobs_guard_callout BEFORE INSERT OR UPDATE ON public.jobs
   FOR EACH ROW EXECUTE FUNCTION public.jobs_guard_callout();
 
 -- Field workers only work on callouts they're going on, so a planner can't give them a
@@ -102,7 +151,8 @@ LANGUAGE plpgsql
 SET search_path = public
 AS $$
 BEGIN
-  IF NEW.assigned_to IS NOT NULL AND NEW.assigned_to IS DISTINCT FROM OLD.assigned_to
+  IF NEW.assigned_to IS NOT NULL
+     AND (TG_OP = 'INSERT' OR NEW.assigned_to IS DISTINCT FROM OLD.assigned_to OR NEW.job_id IS DISTINCT FROM OLD.job_id)
      AND public.is_field_worker(NEW.assigned_to) AND NOT public.is_callout_crew(NEW.assigned_to, NEW.job_id) THEN
     RAISE EXCEPTION 'Field workers only take tasks on callouts they''re going on' USING ERRCODE = '22023';
   END IF;
@@ -169,6 +219,9 @@ BEGIN
       ('invoices', 'public.is_callout_crew((SELECT auth.uid()), job_id)'),
       ('inventory_transactions', 'public.is_callout_crew((SELECT auth.uid()), job_id)'),
       ('appointments', 'public.is_callout_crew((SELECT auth.uid()), job_id)'),
+      ('job_updates', 'public.is_callout_crew((SELECT auth.uid()), job_id)'),
+      -- Team names stay readable (task screens show them); who's in which team, only their own.
+      ('department_members', 'user_id = (SELECT auth.uid())'),
       ('job_task_notes', 'public.is_callout_crew((SELECT auth.uid()), (SELECT t.job_id FROM public.job_tasks t WHERE t.id = task_id))'),
       ('stock_request_items', 'public.is_callout_crew((SELECT auth.uid()), (SELECT r.job_id FROM public.stock_requests r WHERE r.id = request_id))'),
       -- The rest of the business: none of it.
@@ -186,7 +239,11 @@ BEGIN
       ('asset_reminders', 'false'),
       ('labour_rates', 'false'),
       ('accounting_links', 'false'),
-      ('accounting_queue', 'false')
+      ('accounting_queue', 'false'),
+      -- Stock (costs, suppliers): the parts picker uses stock_picker() instead.
+      ('inventory_items', 'false'),
+      ('monthly_revenue_goals', 'false'),
+      ('department_permissions', 'false')
     ) AS v(tbl, allow)
   LOOP
     CONTINUE WHEN to_regclass('public.' || _t.tbl) IS NULL;
@@ -219,6 +276,119 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.field_workers() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.field_workers() TO authenticated;
+
+-- The parts picker: name, unit and how many are in stock, nothing about cost or supplier.
+-- For anyone on the team (field workers can't read inventory_items).
+CREATE OR REPLACE FUNCTION public.stock_picker()
+RETURNS TABLE (id uuid, name text, unit text, quantity numeric)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  PERFORM public.assert_verified_session();
+  IF auth.uid() IS NULL OR public.has_role(auth.uid(), 'client'::public.app_role) THEN RETURN; END IF;
+  RETURN QUERY SELECT i.id, i.name::text, i.unit::text, i.quantity::numeric FROM public.inventory_items i ORDER BY i.name;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.stock_picker() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.stock_picker() TO authenticated;
+
+-- As in 20261005100000_journey_links.sql, plus: not for field workers.
+CREATE OR REPLACE FUNCTION public.team_performance(_from timestamptz, _to timestamptz)
+RETURNS TABLE (user_id uuid, full_name text, role text, hours numeric, handoffs bigint, task_value numeric, projects bigint, labour_cost numeric)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+  WITH people AS (
+    SELECT r.user_id, r.role::text AS role, p.full_name
+    FROM public.user_roles r JOIN public.profiles p ON p.id = r.user_id
+    WHERE r.role IN ('staff', 'manager') AND p.is_active AND NOT COALESCE(p.is_super_admin, false)
+  ),
+  hrs AS (
+    SELECT e.user_id, sum(e.hours) AS hours, count(DISTINCT e.job_id) AS projects
+    FROM public.time_entries e WHERE e.work_date >= _from::date AND e.work_date <= _to::date GROUP BY e.user_id
+  ),
+  hand AS (
+    SELECT h.from_user AS user_id, count(*) AS n FROM public.task_handoffs h WHERE h.created_at >= _from AND h.created_at <= _to GROUP BY h.from_user
+  ),
+  val AS (
+    SELECT COALESCE(t.completed_by, t.assigned_to) AS user_id, sum(public.task_share_value(t.id)) AS v
+    FROM public.job_tasks t
+    WHERE t.status = 'completed' AND COALESCE(t.completed_at, t.updated_at) >= _from AND COALESCE(t.completed_at, t.updated_at) <= _to
+    GROUP BY 1
+  )
+  SELECT p.user_id, p.full_name, p.role,
+         COALESCE(h.hours, 0), COALESCE(hd.n, 0), COALESCE(v.v, 0), COALESCE(h.projects, 0),
+         CASE WHEN public.has_permission(auth.uid(), 'reports') THEN round(COALESCE(h.hours, 0) * COALESCE(lr.hourly_cost, 0), 2) END
+  FROM people p
+  LEFT JOIN hrs h ON h.user_id = p.user_id
+  LEFT JOIN hand hd ON hd.user_id = p.user_id
+  LEFT JOIN val v ON v.user_id = p.user_id
+  LEFT JOIN public.labour_rates lr ON lr.user_id = p.user_id
+  WHERE auth.uid() IS NOT NULL AND NOT public.has_role(auth.uid(), 'client'::public.app_role)
+    AND NOT public.is_field_worker(auth.uid())
+  ORDER BY COALESCE(v.v, 0) DESC, COALESCE(h.hours, 0) DESC;
+$$;
+REVOKE ALL ON FUNCTION public.team_performance(timestamptz, timestamptz) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.team_performance(timestamptz, timestamptz) TO authenticated;
+
+-- As in 20261001100000_projects_phase_g.sql, plus: not for field workers.
+CREATE OR REPLACE FUNCTION public.goal_summary(_from timestamptz, _to timestamptz)
+RETURNS TABLE (delivered_value numeric, projects_finished bigint, projects_shipped bigint, hours_logged numeric, handoffs bigint)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+  WITH finished AS (
+    SELECT DISTINCT e.job_id FROM public.project_events e
+    WHERE e.kind = 'status' AND e.data->>'to' = 'completed' AND e.created_at >= _from AND e.created_at <= _to
+  )
+  SELECT
+    COALESCE((SELECT sum(q.subtotal) FROM public.project_quotes q WHERE q.status = 'accepted' AND q.job_id IN (SELECT job_id FROM finished)), 0),
+    (SELECT count(*) FROM finished),
+    (SELECT count(*) FROM public.shipments s WHERE s.shipped_at >= _from AND s.shipped_at <= _to),
+    COALESCE((SELECT sum(hours) FROM public.time_entries WHERE work_date >= _from::date AND work_date <= _to::date), 0),
+    (SELECT count(*) FROM public.task_handoffs WHERE created_at >= _from AND created_at <= _to)
+  WHERE auth.uid() IS NOT NULL AND NOT public.has_role(auth.uid(), 'client'::public.app_role)
+    AND NOT public.is_field_worker(auth.uid());
+$$;
+REVOKE ALL ON FUNCTION public.goal_summary(timestamptz, timestamptz) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.goal_summary(timestamptz, timestamptz) TO authenticated;
+
+-- As in 20261024100000_project_people.sql, plus: being the project lead doesn't count for a
+-- field worker (they see only their callouts, through can_view_job).
+CREATE OR REPLACE FUNCTION public.project_people(_job_id uuid)
+RETURNS TABLE (person text, id uuid, full_name text, company_name text, phone text, email text, portal boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+BEGIN
+  PERFORM public.assert_verified_session();
+
+  RETURN QUERY
+  WITH visible AS (
+    SELECT j.client_id, j.assigned_staff_id, j.received_by FROM public.jobs j
+    WHERE j.id = _job_id
+      AND auth.uid() IS NOT NULL
+      -- Same as the jobs SELECT policies.
+      AND (public.has_role(auth.uid(), 'admin'::public.app_role)
+        OR public.has_role(auth.uid(), 'manager'::public.app_role)
+        OR (j.assigned_staff_id = auth.uid() AND NOT public.is_field_worker(auth.uid()))
+        OR j.client_id = auth.uid()
+        OR (public.has_role(auth.uid(), 'staff'::public.app_role) AND public.can_view_job(auth.uid(), j.id)))
+  )
+  SELECT 'client'::text, p.id, p.full_name, p.company_name, p.phone, u.email::text, p.is_active
+  FROM visible v JOIN public.profiles p ON p.id = v.client_id
+  LEFT JOIN auth.users u ON u.id = p.id
+  UNION ALL
+  SELECT 'lead'::text, p.id, p.full_name, NULL::text, NULL::text, NULL::text, NULL::boolean
+  FROM visible v JOIN public.profiles p ON p.id = v.assigned_staff_id
+  UNION ALL
+  SELECT 'received_by'::text, p.id, p.full_name, NULL::text, NULL::text, NULL::text, NULL::boolean
+  FROM visible v JOIN public.profiles p ON p.id = v.received_by;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.project_people(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.project_people(uuid) TO authenticated;
 
 -- ---------------------------------------------------------------- 4. Booking a callout
 
@@ -274,6 +444,15 @@ BEGIN
   FOREACH _w IN ARRAY _crew LOOP
     IF NOT public.is_field_worker(_w) THEN RAISE EXCEPTION 'Only field workers can go on a callout' USING ERRCODE = '22023'; END IF;
   END LOOP;
+
+  -- A double press books it once: the same booking by the same person within two minutes
+  -- returns the callout already made. The lock makes two presses at once wait for each other.
+  PERFORM pg_advisory_xact_lock(hashtext('create_callout:' || _uid::text || ':' || _title || ':' || _address || ':' || _date::text));
+  SELECT j.id INTO _id FROM public.jobs j
+  WHERE j.is_callout AND j.received_by = _uid AND j.title = _title AND j.site_address = _address
+    AND j.visit_date = _date AND j.created_at > now() - interval '2 minutes'
+  ORDER BY j.created_at DESC LIMIT 1;
+  IF _id IS NOT NULL THEN RETURN _id; END IF;
 
   INSERT INTO public.jobs (
     title, description, priority, status, intake_type, client_id, due_date,
@@ -345,6 +524,13 @@ BEGIN
   IF NOT FOUND OR NOT _job.is_callout THEN RAISE EXCEPTION 'Callout not found' USING ERRCODE = 'P0002'; END IF;
   IF NOT (_uid = ANY (_job.callout_crew)) THEN RAISE EXCEPTION 'Only someone going on this callout can say they''re on the way' USING ERRCODE = '42501'; END IF;
   IF _job.status IN ('shipped', 'cancelled') THEN RAISE EXCEPTION 'This callout is finished' USING ERRCODE = '22023'; END IF;
+  -- Once per 15 minutes per callout, so the customer isn't told over and over. The row lock
+  -- makes two presses at once take turns.
+  PERFORM 1 FROM public.jobs WHERE id = _job_id FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM public.project_events e WHERE e.job_id = _job_id AND e.kind = 'on_my_way'
+             AND e.created_at > now() - interval '15 minutes') THEN
+    RAISE EXCEPTION 'The customer has already been told you''re on your way' USING ERRCODE = '22023';
+  END IF;
   PERFORM public.add_project_event(_job_id, 'on_my_way', '{}'::jsonb, true);
   IF _job.client_id IS NOT NULL THEN
     PERFORM public.notify_users(ARRAY[_job.client_id], 'On the way: ' || _job.ref,
@@ -471,11 +657,72 @@ CREATE POLICY "Field workers add callout sign-off files" ON public.job_attachmen
     AND public.is_callout_crew((SELECT auth.uid()), job_id)
   );
 
+-- A project's payment status across its invoices, as project_billing_status works it out
+-- (20261201500000_invoice_payments.sql), without its Shipping/Billing check. Internal: for
+-- sign_off_callout and callout_billing_status, which do their own checks.
+CREATE OR REPLACE FUNCTION public._job_payment_state(_job_id uuid)
+RETURNS TABLE (
+  job_id uuid, invoice_id uuid, invoice_number text, status text, total numeric, currency text,
+  client_marked_paid boolean, invoice_count integer, open_count integer, outstanding numeric
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT x.j, h.id, h.invoice_number,
+         CASE WHEN h.status = 'paid' AND COALESCE(a.billed, 0) < public.project_agreed_subtotal(x.j) - 0.005 THEN 'part_invoiced' ELSE h.status END,
+         h.total, h.currency,
+         COALESCE(a.client_says_paid, false), COALESCE(a.n_all, 0)::integer, COALESCE(a.n_open, 0)::integer, COALESCE(a.owed, 0)::numeric
+  FROM (SELECT _job_id AS j) AS x
+  LEFT JOIN LATERAL (
+    SELECT v.id, v.invoice_number, v.status, v.total, v.currency
+    FROM public.invoices v
+    WHERE v.job_id = x.j AND v.status <> 'cancelled'
+    ORDER BY (v.status <> 'paid') DESC, (v.status = 'overdue') DESC, (v.status = 'sent') DESC, v.created_at DESC
+    LIMIT 1
+  ) h ON true
+  LEFT JOIN LATERAL (
+    SELECT count(*) AS n_all,
+           count(*) FILTER (WHERE v.status <> 'paid') AS n_open,
+           sum(v.subtotal) AS billed,
+           sum(v.total - v.amount_paid) FILTER (WHERE (v.status IN ('sent', 'overdue') OR (v.status = 'draft' AND v.client_id IS NULL)) AND v.currency = h.currency) AS owed,
+           bool_and(v.client_marked_paid_at IS NOT NULL) FILTER (WHERE v.status <> 'paid') AS client_says_paid
+    FROM public.invoices v
+    WHERE v.job_id = x.j AND v.status <> 'cancelled'
+  ) a ON true;
+$$;
+REVOKE ALL ON FUNCTION public._job_payment_state(uuid) FROM PUBLIC, anon, authenticated;
+
+-- The sign-off screen's payment check, for the people going (who can't use project_billing_status).
+CREATE OR REPLACE FUNCTION public.callout_billing_status(_job_id uuid)
+RETURNS TABLE (
+  job_id uuid, invoice_id uuid, invoice_number text, status text, total numeric, currency text,
+  client_marked_paid boolean, invoice_count integer, open_count integer, outstanding numeric
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  PERFORM public.assert_verified_session();
+  IF NOT (public.is_callout_crew(auth.uid(), _job_id)
+          OR public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'manager'::public.app_role)) THEN
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT * FROM public._job_payment_state(_job_id);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.callout_billing_status(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.callout_billing_status(uuid) TO authenticated;
+
 -- The customer signs on site. The signature is a PNG the caller has already stored as a
--- project file (job-attachments, under the project's folder). Finishes the callout: open
--- tasks are closed, timers paused and logged, and the project goes to Ready (the automatic
--- draft invoice) and straight on to Shipped, as there's nothing to hand over.
-CREATE OR REPLACE FUNCTION public.sign_off_callout(_job_id uuid, _name text, _signature_path text, _note text DEFAULT NULL)
+-- project file (job-attachments, under the project's folder).
+--
+-- The first press records the signature and finishes the work: open tasks are closed, timers
+-- paused and logged, and the project goes to Ready, which makes the draft invoice. Then the
+-- workshop's "Payment before hand-over" rule applies, as in mark_shipped
+-- (20261201300000_shipping_handover_fixes.sql):
+--   off   the callout closes (Shipped).
+--   warn  it closes if it's paid or the client says so, or with _reason.
+--   block it closes only once it's paid; an admin can close it with _reason.
+-- If the rule isn't met yet it stays at Ready and this returns 'payment_due', so the person
+-- can take payment and press again (no new signature needed). Otherwise 'shipped'.
+DROP FUNCTION IF EXISTS public.sign_off_callout(uuid, text, text, text);
+CREATE OR REPLACE FUNCTION public.sign_off_callout(_job_id uuid, _name text, _signature_path text, _note text DEFAULT NULL, _reason text DEFAULT NULL)
 RETURNS text
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -486,6 +733,10 @@ DECLARE
   _job public.jobs%ROWTYPE;
   _who text := left(trim(COALESCE(_name, '')), 120);
   _why text := NULLIF(left(trim(COALESCE(_note, '')), 2000), '');
+  _unpaid text := NULLIF(trim(COALESCE(_reason, '')), '');
+  _policy text;
+  _pay record;
+  _override boolean := false;
 BEGIN
   PERFORM public.assert_verified_session();
   SELECT * INTO _job FROM public.jobs WHERE id = _job_id FOR UPDATE;
@@ -496,34 +747,57 @@ BEGIN
   END IF;
   -- A second press after it worked changes nothing.
   IF _job.status = 'shipped' THEN RETURN 'shipped'; END IF;
-  IF _job.status NOT IN ('pending', 'in_progress', 'review') THEN
+  IF _job.status NOT IN ('pending', 'in_progress', 'review', 'completed') THEN
     RAISE EXCEPTION 'This callout isn''t ready to sign off. It needs to be approved first' USING ERRCODE = '22023';
   END IF;
-  IF length(_who) < 2 THEN RAISE EXCEPTION 'Add the customer''s name' USING ERRCODE = '22023'; END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM public.job_attachments a
-    WHERE a.job_id = _job_id AND a.file_path = _signature_path AND a.uploaded_by = _uid
-      AND a.file_type = 'image/png' AND a.file_path LIKE _job_id::text || '/%'
-  ) THEN
-    RAISE EXCEPTION 'The signature didn''t save. Try again' USING ERRCODE = '22023';
+  IF length(_unpaid) > 2000 THEN RAISE EXCEPTION 'Keep the reason under 2000 characters' USING ERRCODE = '22023'; END IF;
+
+  -- Ready means the customer has already signed and only payment was outstanding.
+  IF _job.status <> 'completed' THEN
+    IF length(_who) < 2 THEN RAISE EXCEPTION 'Add the customer''s name' USING ERRCODE = '22023'; END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.job_attachments a
+      WHERE a.job_id = _job_id AND a.file_path = _signature_path AND a.uploaded_by = _uid
+        AND a.file_type = 'image/png' AND a.file_path LIKE _job_id::text || '/%'
+    ) THEN
+      RAISE EXCEPTION 'The signature didn''t save. Try again' USING ERRCODE = '22023';
+    END IF;
+
+    PERFORM public._stop_job_timers(_job_id, 'Timer (signed off)');
+    UPDATE public.job_tasks SET status = 'completed', completed_at = now(), completed_by = COALESCE(completed_by, _uid)
+      WHERE job_id = _job_id AND status <> 'completed';
+    PERFORM public.set_project_stage(_job_id, ARRAY['pending', 'in_progress', 'review'], 'completed');
+    PERFORM public.add_project_event(_job_id, 'signed_off',
+      jsonb_build_object('name', _who, 'note', _why, 'signature_path', _signature_path), true);
+    IF _job.client_id IS NOT NULL THEN
+      PERFORM public.notify_users(ARRAY[_job.client_id], 'Work signed off: ' || _job.ref,
+        _job.title || U&' \00B7 signed by ' || _who, '/projects/' || _job_id);
+    END IF;
   END IF;
 
-  PERFORM public._stop_job_timers(_job_id, 'Timer (signed off)');
-  UPDATE public.job_tasks SET status = 'completed', completed_at = now(), completed_by = COALESCE(completed_by, _uid)
-    WHERE job_id = _job_id AND status <> 'completed';
-  PERFORM public.set_project_stage(_job_id, ARRAY['pending', 'in_progress', 'review'], 'completed');
+  -- Payment before it's closed, as mark_shipped checks it (the draft invoice exists by now).
+  _policy := public.handover_payment_policy();
+  SELECT * INTO _pay FROM public._job_payment_state(_job_id);
+  IF _policy <> 'off' AND _pay.status IS DISTINCT FROM 'paid' THEN
+    IF _policy = 'block' AND NOT (_job.client_id IS NULL AND _pay.status IS NULL) THEN
+      IF _unpaid IS NULL OR NOT public.has_role(_uid, 'admin'::public.app_role) THEN RETURN 'payment_due'; END IF;
+      _override := true;
+    ELSIF _unpaid IS NULL AND NOT COALESCE(_pay.client_marked_paid, false) THEN
+      RETURN 'payment_due';
+    END IF;
+  END IF;
+
   PERFORM public.set_project_stage(_job_id, ARRAY['completed'], 'shipped');
-  PERFORM public.add_project_event(_job_id, 'signed_off',
-    jsonb_build_object('name', _who, 'note', _why, 'signature_path', _signature_path), true);
-  IF _job.client_id IS NOT NULL THEN
-    PERFORM public.notify_users(ARRAY[_job.client_id], 'Work signed off: ' || _job.ref,
-      _job.title || U&' \00B7 signed by ' || _who, '/projects/' || _job_id);
+  IF _unpaid IS NOT NULL AND _pay.status IS DISTINCT FROM 'paid' THEN
+    INSERT INTO public.job_comments (job_id, user_id, body, is_internal)
+    VALUES (_job_id, _uid, left('Signed off before payment' || CASE WHEN _override THEN ' (admin override)' ELSE '' END || ': ' || _unpaid, 2000), true);
+    PERFORM public.add_project_event(_job_id, 'unpaid_handover', jsonb_build_object('reason', _unpaid, 'override', _override));
   END IF;
   RETURN 'shipped';
 END;
 $$;
-REVOKE ALL ON FUNCTION public.sign_off_callout(uuid, text, text, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.sign_off_callout(uuid, text, text, text) TO authenticated;
+REVOKE ALL ON FUNCTION public.sign_off_callout(uuid, text, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.sign_off_callout(uuid, text, text, text, text) TO authenticated;
 
 -- ---------------------------------------------------------------- 7. Payment on site
 

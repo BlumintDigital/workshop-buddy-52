@@ -198,10 +198,9 @@ export function RequestDialog({ project, taskId, onClose, onDone }: { project: {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    // Name, unit and stock only: field workers can't read the stock table itself.
     void supabase
-      .from("inventory_items")
-      .select("id, name, unit, quantity")
-      .order("name")
+      .rpc("stock_picker")
       .then(({ data }) => setStock(((data ?? []) as StockOption[]).map((s) => ({ ...s, quantity: Number(s.quantity) }))));
   }, []);
 

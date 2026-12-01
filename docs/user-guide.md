@@ -543,12 +543,18 @@ The field workers are told straight away, and so is a portal client. Callouts sh
 
 - **Open in Maps** opens the site address in Google Maps.
 - **Call** rings the customer's number.
-- **On my way** tells the customer. A portal client sees it in the portal, and the customer gets an email if they have an email address and email is on in **Settings**.
+- **On my way** tells the customer. A portal client sees it in the portal, and the customer gets an email if they have an email address and email is on in **Settings**. It works once every 15 minutes per callout.
 - **Start** and **Pause** time your site visit, as on My day. The timer pauses itself at closing time too.
 - **Hand off**, **Add photo** and **Parts used** work as on My day. Parts used asks stores for parts from stock.
 - **Sign off on site** finishes the callout: the customer types their name, signs on the screen and can add a note. Your timer stops and logs your time.
 
-A callout never goes to **Shipping** or the quality check. When it's signed off it closes, and a draft invoice is made for billing as usual. The project page shows the signature, and its **Activity** shows the visit booking, **On the way** and the sign-off. Field workers with the **Take payment** permission can then take payment on site from **Signed off today**, when there's something to pay.
+A callout never goes to **Shipping** or the quality check. When it's signed, the draft invoice is made for billing as usual. Then the workshop's **Payment before hand-over** setting applies, as it does in Shipping:
+
+- **Off**: the callout closes.
+- **Warn**: it closes if it's paid or the client says they've paid. Otherwise take payment, or say why it's unpaid, then press **Finish**.
+- **Block**: it closes only once it's paid. An admin can close it unpaid by saying why.
+
+Until then the callout waits at **Signed off** with **Finish sign-off** on it, so nobody has to sign again. Field workers with the **Take payment** permission can take payment in the sign-off window, and later from **Signed off today**. The project page shows the signature, and its **Activity** shows the visit booking, **On the way** and the sign-off.
 
 ---
 

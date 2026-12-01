@@ -103,7 +103,13 @@ test.describe.serial("field callouts", () => {
     await page.mouse.up();
     await dialog.getByLabel("Note (optional)").fill("E2E: all working");
     await dialog.getByRole("button", { name: "Sign off", exact: true }).click();
-    await expect(page.getByText(/^Signed off\. The draft invoice/)).toBeVisible({ timeout: 15_000 });
+    // The test workshop asks for payment before hand-over (Warn): signed, then a reason closes it.
+    await expect(dialog.getByRole("heading", { name: "Finish sign-off" })).toBeVisible({ timeout: 15_000 });
+    await expect(dialog.getByRole("alert")).toContainText("hasn't been paid for yet");
+    await expect(dialog.getByRole("button", { name: "Finish", exact: true })).toBeDisabled();
+    await dialog.getByLabel("Why is it closed before payment?").fill("E2E: customer pays by bank transfer");
+    await dialog.getByRole("button", { name: "Finish", exact: true }).click();
+    await expect(page.getByText(/^Signed off\. The invoice is ready/)).toBeVisible({ timeout: 15_000 });
     await expect(card.getByText("Signed off")).toBeVisible({ timeout: 15_000 });
   });
 

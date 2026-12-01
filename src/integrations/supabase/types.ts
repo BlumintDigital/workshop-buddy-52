@@ -3252,8 +3252,27 @@ export type Database = {
       create_callout: { Args: { _p: Json }; Returns: string };
       callout_on_my_way: { Args: { _job_id: string }; Returns: undefined };
       sign_off_callout: {
-        Args: { _job_id: string; _name: string; _signature_path: string; _note?: string };
+        Args: { _job_id: string; _name: string; _signature_path: string; _note?: string; _reason?: string };
         Returns: string;
+      };
+      callout_billing_status: {
+        Args: { _job_id: string };
+        Returns: {
+          client_marked_paid: boolean;
+          currency: string;
+          invoice_count: number;
+          invoice_id: string;
+          invoice_number: string;
+          job_id: string;
+          open_count: number;
+          outstanding: number;
+          status: string;
+          total: number;
+        }[];
+      };
+      stock_picker: {
+        Args: Record<PropertyKey, never>;
+        Returns: { id: string; name: string; quantity: number; unit: string }[];
       };
       field_workers: { Args: Record<PropertyKey, never>; Returns: { full_name: string; id: string }[] };
       is_field_worker: { Args: { _uid: string }; Returns: boolean };

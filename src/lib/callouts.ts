@@ -37,8 +37,11 @@ export function fieldWorkerMayOpen(pathname: string): boolean {
   return ["/staff/callouts", "/help", "/report-issue", "/profile"].includes(pathname) || /^\/projects\/[^/]+$/.test(pathname);
 }
 
-/** Stages a callout can be signed off from: approved, under way, or (older data) in quality check. */
-export const SIGN_OFF_STAGES = ["pending", "in_progress", "review"] as const;
+/**
+ * Stages a callout can be signed off from: approved, under way, or (older data) in quality check.
+ * "completed" means the customer has signed but payment was due, so it's finished from there.
+ */
+export const SIGN_OFF_STAGES = ["pending", "in_progress", "review", "completed"] as const;
 
 export function canSignOff(status: string): boolean {
   return (SIGN_OFF_STAGES as readonly string[]).includes(status);
