@@ -26,6 +26,20 @@ export async function sendEmail(opts: {
   }
 }
 
+/**
+ * Tells a callout's customer someone is on the way. The server checks the sender is going,
+ * picks the recipient and writes the email. "no_email" when the customer has no email address.
+ */
+export async function sendOnMyWayEmail(jobId: string): Promise<EmailOutcome | "no_email"> {
+  try {
+    const { data, error } = await supabase.functions.invoke("send-email", { body: { mode: "on_my_way", job_id: jobId } });
+    if (!error && (data as { skipped?: string } | null)?.skipped === "no_recipient") return "no_email";
+    return emailOutcome(data, error);
+  } catch {
+    return "failed";
+  }
+}
+
 /** Reads the send-email reply. An error, or a 200 with ok:false, means it didn't send. */
 export function emailOutcome(data: unknown, error: unknown): EmailOutcome {
   if (error) return "failed";

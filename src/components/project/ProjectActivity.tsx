@@ -17,13 +17,16 @@ type EventRow = {
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 
 /** One line per event. Unknown kinds still render, so new event types never break the page. */
-function describe(e: EventRow, names: Record<string, string>): { label: string; sub?: string; tone: "status" | "people" | "neutral" | "good" | "warn" } {
+function describe(e: EventRow, names: Record<string, string>, callout = false): { label: string; sub?: string; tone: "status" | "people" | "neutral" | "good" | "warn" } {
   const d = e.data ?? {};
   const who = (id: unknown) => (str(id) ? names[id as string] || "someone" : null);
   switch (e.kind) {
     case "created":
-      return { label: "Project received", tone: "neutral" };
+      return { label: callout ? "Callout booked" : "Project received", tone: "neutral" };
     case "status":
+      // A callout finishes at sign-off; it never waits to ship.
+      if (callout && d.to === "completed") return { label: "Work finished on site", tone: "status" };
+      if (callout && d.to === "shipped") return { label: "Closed after sign-off", tone: "status" };
       return { label: projectStatusLabel(str(d.to)), sub: str(d.from) ? `from ${projectStatusLabel(str(d.from))}` : undefined, tone: "status" };
     case "assigned": {
       const to = who(d.to);
@@ -78,6 +81,12 @@ function describe(e: EventRow, names: Record<string, string>): { label: string; 
       };
     case "unpaid_handover":
       return { label: "Handed over before payment", sub: str(d.reason) ?? undefined, tone: "warn" };
+    case "callout_booked":
+      return { label: "Visit booked", sub: [str(d.date), str(d.from)?.slice(0, 5)].filter(Boolean).join(" ") || undefined, tone: "neutral" };
+    case "on_my_way":
+      return { label: "On the way to the site", tone: "people" };
+    case "signed_off":
+      return { label: `Signed off on site by ${str(d.name) ?? "the customer"}`, sub: str(d.note) ?? undefined, tone: "good" };
     default:
       return { label: e.kind.replace(/_/g, " "), tone: "neutral" };
   }
@@ -106,7 +115,7 @@ function duration(ms: number): string {
  * handoffs, parts, quotes and shipping. Written by the database, so it can't be
  * edited or forgotten. Team members only; clients see the stage tracker instead.
  */
-export default function ProjectActivity({ jobId, createdAt, refreshKey }: { jobId: string; createdAt: string; refreshKey?: unknown }) {
+export default function ProjectActivity({ jobId, createdAt, refreshKey, callout }: { jobId: string; createdAt: string; refreshKey?: unknown; callout?: boolean }) {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -157,7 +166,7 @@ export default function ProjectActivity({ jobId, createdAt, refreshKey }: { jobI
           <>
             <ol>
               {events.map((e, i) => {
-                const { label, sub, tone } = describe(e, names);
+                const { label, sub, tone } = describe(e, names, callout);
                 const at = new Date(e.created_at);
                 const gap = i > 0 ? at.getTime() - new Date(events[i - 1].created_at).getTime() : null;
                 return (

@@ -13,6 +13,7 @@ import {
   Home,
   Inbox,
   KeyRound,
+  MapPin,
   MessageSquare,
   Network,
   Package,
@@ -66,7 +67,14 @@ const HELP: NavGroup = {
 const TODAY_ADMIN: NavItem = { title: "Today", url: "/admin/dashboard", icon: Home, exact: true };
 const TODAY_MANAGER: NavItem = { title: "Today", url: "/manager/dashboard", icon: Home, exact: true };
 
-export const NAV_GROUPS: Record<AppRole, NavGroup[]> = {
+/** A role, or "field": a staff member who works as a field worker (see is_field_worker). */
+export type NavKey = AppRole | "field";
+
+export function navKey(role: AppRole, fieldWorker: boolean): NavKey {
+  return role === "staff" && fieldWorker ? "field" : role;
+}
+
+export const NAV_GROUPS: Record<NavKey, NavGroup[]> = {
   admin: [
     {
       items: [
@@ -142,6 +150,11 @@ export const NAV_GROUPS: Record<AppRole, NavGroup[]> = {
     },
     HELP,
   ],
+  // Field workers see their callouts and nothing else of the business.
+  field: [
+    { items: [{ title: "My callouts", short: "Callouts", url: "/staff/callouts", icon: MapPin, exact: true }] },
+    HELP,
+  ],
   client: [
     {
       items: [
@@ -157,7 +170,8 @@ export const NAV_GROUPS: Record<AppRole, NavGroup[]> = {
 };
 
 /** Up to four destinations for the phone tab bar; "More" (the full menu) is always added after them. */
-export const TAB_BAR_URLS: Record<AppRole, string[]> = {
+export const TAB_BAR_URLS: Record<NavKey, string[]> = {
+  field: ["/staff/callouts"],
   admin: ["/admin/dashboard", "/admin/projects", "/reception", "/admin/invoices"],
   manager: ["/manager/dashboard", "/manager/projects", "/reception", "/manager/invoices"],
   staff: ["/staff/dashboard", "/staff/projects", "/staff/schedule", "/inventory"],
@@ -173,7 +187,7 @@ export function isItemActive(item: NavItem, pathname: string): boolean {
   return !item.exact && pathname.startsWith(`${item.url}/`);
 }
 
-export function tabBarItems(role: AppRole, flags: Partial<Record<FeatureKey, boolean>>, can?: (p: Permission) => boolean): NavItem[] {
+export function tabBarItems(role: NavKey, flags: Partial<Record<FeatureKey, boolean>>, can?: (p: Permission) => boolean): NavItem[] {
   const all = NAV_GROUPS[role].flatMap((g) => g.items);
   return TAB_BAR_URLS[role]
     .map((url) => all.find((i) => i.url === url))

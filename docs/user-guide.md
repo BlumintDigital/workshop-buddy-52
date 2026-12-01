@@ -143,7 +143,7 @@ New admins also see a setup checklist on Today, including **Turn on email**: ema
 
 **Users** lists every account in the workspace: admins, managers, staff and clients. Filter by role with the tabs, or search by name or email. Each person shows a status: **Active**, **Invite sent**, **Not invited** or **Deactivated**.
 
-- **New user** — enter their full name, email, role (Admin, Manager, Staff or Client) and optionally phone. They're emailed an invite to set their password. No invite code is needed.
+- **New user** — enter their full name, email, role (Admin, Manager, Staff, Field worker or Client) and optionally phone. A field worker is a staff member who only sees the callouts they're going on (6.5). They're emailed an invite to set their password. No invite code is needed.
 - **Change role** — pick a new role from their row.
 - **Resend invite** — sends the set-your-password email again, for example if it expired.
 - **Delete user** — removes the account permanently. If they have projects or other records, deleting fails; deactivate them instead so their history stays.
@@ -513,6 +513,31 @@ If a link is missing, ask an admin to add you to the right team in **Teams and a
 ### 6.4 Schedule
 
 **Schedule** shows your appointments in **Upcoming** and **Past** tabs.
+
+### 6.5 Callouts and field workers {roles: admin,manager,staff}
+
+A **callout** is a job done at the customer's site instead of in the workshop. It has a site address, a visit date and time, and the **field workers** who are going.
+
+**Booking a callout.** Admins, managers and anyone with Reception press **New callout** at the top of **Reception**. Choose the customer (a client or a one-off customer), say what the job is, add the phone number to call on the day, the site address, the date and time, and who's going. Then choose the price:
+
+- **Quote first** — the callout waits in **Evaluation** until a quote is approved, like any quoted project.
+- **Fixed price** — agreed up front. The draft invoice uses this price.
+- **Quote on site** — go straight to the visit and price the work there.
+
+The field workers are told straight away, and so is a portal client. Callouts show on the **Calendar** on their visit day with who's going; use **Callouts** under **Show** to hide or show them.
+
+**Field workers.** An admin makes someone a field worker in **Users**: pick **Field worker** as their role. A field worker sees only the callouts they're going on and their tasks there. They don't see the project list, Inventory, Shipping, Reports or Settings.
+
+**My callouts** is a field worker's home page, built for a phone. It lists earlier callouts not yet signed off, today's visits and upcoming ones. For each callout:
+
+- **Open in Maps** opens the site address in Google Maps.
+- **Call** rings the customer's number.
+- **On my way** tells the customer. A portal client sees it in the portal, and the customer gets an email if they have an email address and email is on in **Settings**.
+- **Start** and **Pause** time your site visit, as on My day. The timer pauses itself at closing time too.
+- **Hand off**, **Add photo** and **Parts used** work as on My day. Parts used asks stores for parts from stock.
+- **Sign off on site** finishes the callout: the customer types their name, signs on the screen and can add a note. Your timer stops and logs your time.
+
+A callout never goes to **Shipping** or the quality check. When it's signed off it closes, and a draft invoice is made for billing as usual. The project page shows the signature, and its **Activity** shows the visit booking, **On the way** and the sign-off. Field workers with the **Take payment** permission can then take payment on site from **Signed off today**, when there's something to pay.
 
 ---
 

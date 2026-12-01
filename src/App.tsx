@@ -64,6 +64,7 @@ const ManagerCalendar = lazy(() => import("@/pages/manager/ManagerCalendar"));
 // Staff pages
 const StaffDashboard = lazy(() => import("@/pages/staff/StaffDashboard"));
 const StaffJobs = lazy(() => import("@/pages/staff/StaffJobs"));
+const MyCallouts = lazy(() => import("@/pages/staff/MyCallouts"));
 const StaffSchedule = lazy(() => import("@/pages/staff/StaffSchedule"));
 
 // Client pages
@@ -185,6 +186,7 @@ function AppRoutes() {
         {/* Staff routes */}
         <Route path="/staff/dashboard" element={<ProtectedRoute allowedRoles={["staff"]}><StaffDashboard /></ProtectedRoute>} />
         <Route path="/staff/projects" element={<ProtectedRoute allowedRoles={["staff"]}><StaffJobs /></ProtectedRoute>} />
+        <Route path="/staff/callouts" element={<ProtectedRoute allowedRoles={["staff"]}><MyCallouts /></ProtectedRoute>} />
         {/* The board moved whole projects between statuses; work now flows through task handoffs. */}
         <Route path="/staff/kanban" element={<Navigate to="/staff/dashboard" replace />} />
         <Route path="/staff/schedule" element={<ProtectedRoute allowedRoles={["staff"]}><FeatureRoute feature="appointments"><StaffSchedule /></FeatureRoute></ProtectedRoute>} />

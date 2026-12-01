@@ -25,6 +25,8 @@ export function usePermissions() {
     permissions: list,
     loading: query.isLoading && !!user && role !== "client",
     has: (p: Permission) => role === "admin" || list.includes(p),
+    /** A staff member who works on callouts only (the "Field worker" role). */
+    isFieldWorker: role === "staff" && list.includes("field_work"),
     refresh: () => query.refetch(),
   };
 }

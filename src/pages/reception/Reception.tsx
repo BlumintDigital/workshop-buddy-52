@@ -11,6 +11,7 @@ import { JobStatusPill, StatusPill } from "@/components/dashboard/StatusPill";
 import { EmptyState } from "@/components/list/EmptyState";
 import { useIndustry } from "@/lib/industry";
 import IntakeForm, { clientLabel, type IntakePrefill, type ReceptionClient } from "@/components/project/IntakeForm";
+import { NewCalloutDialog } from "@/components/callouts/NewCalloutDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -184,7 +185,11 @@ export default function Reception() {
   return (
     <DashboardLayout>
       <div className="mx-auto min-w-0 max-w-5xl space-y-4">
-        <PageBar title="Reception" subtitle="Log machines as they arrive and handle requests from the client portal." />
+        <PageBar
+          title="Reception"
+          subtitle="Log machines as they arrive and handle requests from the client portal."
+          actions={<NewCalloutDialog clients={clients} personFirst={personFirst} />}
+        />
 
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>

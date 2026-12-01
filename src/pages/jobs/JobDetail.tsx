@@ -24,6 +24,8 @@ import ProjectConversation from "@/components/project/ProjectConversation";
 import ProjectTasks from "@/components/project/ProjectTasks";
 import ProjectParts from "@/components/project/ProjectParts";
 import ShipmentPanel from "@/components/shipping/ShipmentPanel";
+import { CalloutPanel } from "@/components/callouts/CalloutPanel";
+import { CalloutStatusPill } from "@/components/callouts/CalloutStatusPill";
 import { usePermissions } from "@/hooks/usePermissions";
 import { FeatureGate } from "@/hooks/useFeatureFlags";
 import ProjectActivity from "@/components/project/ProjectActivity";
@@ -345,7 +347,7 @@ export default function JobDetail() {
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded bg-primary-soft px-2 py-0.5 font-mono text-sm font-medium text-primary">{job.ref}</span>
-              <JobStatusPill status={job.status} />
+              {job.is_callout ? <CalloutStatusPill status={job.status} /> : <JobStatusPill status={job.status} />}
             </div>
             <h1 className="text-2xl font-semibold tracking-tight">{job.title}</h1>
             <p className="max-w-prose whitespace-pre-line text-sm text-muted-foreground">{job.description || "No description"}</p>
@@ -490,7 +492,15 @@ export default function JobDetail() {
         {/* ── Right sidebar ── */}
         <div className="space-y-6">
 
-        <FeatureGate feature="shipping"><ShipmentPanel project={job} canShip={has("shipping")} onChanged={reloadJob} /></FeatureGate>
+        {job.is_callout ? (
+          <CalloutPanel
+            project={job}
+            canSign={role === "admin" || role === "manager" || (job.callout_crew ?? []).includes(user?.id)}
+            onChanged={reloadJob}
+          />
+        ) : (
+          <FeatureGate feature="shipping"><ShipmentPanel project={job} canShip={has("shipping")} onChanged={reloadJob} /></FeatureGate>
+        )}
 
         <IntakeDetails project={job} receivedBy={receivedBy} canEdit={canQuote} onChanged={reloadJob} />
 
@@ -517,7 +527,7 @@ export default function JobDetail() {
           emptyText="No files yet."
         />
 
-        <ProjectActivity jobId={job.id} createdAt={job.created_at} refreshKey={job.status} />
+        <ProjectActivity jobId={job.id} createdAt={job.created_at} refreshKey={job.status} callout={job.is_callout} />
 
         </div>{/* end right column */}
         </div>{/* end grid */}

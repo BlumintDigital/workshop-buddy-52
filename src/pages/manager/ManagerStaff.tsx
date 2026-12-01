@@ -8,6 +8,7 @@ import { DataList, type Column } from "@/components/list/DataList";
 import { EmptyState } from "@/components/list/EmptyState";
 import { formatDate, plural } from "@/lib/format";
 import { toast } from "sonner";
+import { fetchFieldWorkerIds } from "@/lib/fieldWorkers";
 
 type StaffRow = {
   user_id: string;
@@ -23,12 +24,14 @@ export default function ManagerStaff() {
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [fieldWorkers, setFieldWorkers] = useState<Set<string>>(new Set());
 
   const fetchStaff = async () => {
     setIsLoading(true);
     const { data: roles } = await supabase.from("user_roles").select("user_id, role").in("role", ["staff", "manager"]);
     const { data: profiles } = await supabase.from("profiles").select("id, full_name, created_at, is_super_admin");
     const { data: memberships } = await supabase.from("department_members").select("user_id, is_lead, departments(name)");
+    setFieldWorkers(await fetchFieldWorkerIds());
     const teamsOf = (id: string) =>
       (memberships ?? [])
         .filter((m) => m.user_id === id)
@@ -64,7 +67,7 @@ export default function ManagerStaff() {
     .filter((s) => !q || (s.full_name ?? "").toLowerCase().includes(q))
     .sort((a, b) => (a.full_name ?? "").localeCompare(b.full_name ?? ""));
   const managers = staff.filter((s) => s.role === "manager").length;
-  const roleLabel = (role: string) => (role === "manager" ? "Manager" : "Technician");
+  const roleLabel = (role: string, id: string) => (role === "manager" ? "Manager" : fieldWorkers.has(id) ? "Field worker" : "Technician");
 
   const columns: Column<StaffRow>[] = [
     { key: "name", header: "Name", cell: (s) => s.full_name },
@@ -79,7 +82,7 @@ export default function ManagerStaff() {
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="manager">Manager</SelectItem>
-        <SelectItem value="staff">Technician</SelectItem>
+        <SelectItem value="staff">{roleLabel("staff", s.user_id)}</SelectItem>
       </SelectContent>
     </Select>
   );
@@ -112,7 +115,7 @@ export default function ManagerStaff() {
           actions={roleSelect}
           mobile={{
             title: (s) => s.full_name,
-            meta: (s) => `${roleLabel(s.role)} · ${s.teams.length ? s.teams.join(", ") : "no team yet"}`,
+            meta: (s) => `${roleLabel(s.role, s.user_id)} ·${s.teams.length ? s.teams.join(", ") : "no team yet"}`,
           }}
           empty={
             q || filter !== "all" ? (

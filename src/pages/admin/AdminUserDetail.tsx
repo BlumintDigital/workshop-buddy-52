@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { StatCard } from "@/components/dashboard/StatsCards";
 import { toast } from "sonner";
 import { useBreadcrumbLabel } from "@/lib/breadcrumbs";
+import { roleLabel } from "@/lib/fieldWorkers";
 import {
   ArrowLeft, Briefcase, Calendar, UserX, UserCheck,
   CheckCircle2, Clock, DollarSign, Timer, Building2, Phone, MapPin, User, Receipt,
@@ -79,6 +80,7 @@ export default function AdminUserDetail() {
   const [profile, setProfile] = useState<Profile | null>(null);
   useBreadcrumbLabel(`/admin/users/${userId}`, profile?.full_name || null);
   const [role, setRole] = useState<string>("");
+  const [fieldWorker, setFieldWorker] = useState(false);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -91,10 +93,12 @@ export default function AdminUserDetail() {
     const load = async () => {
       setIsLoading(true);
 
-      const [{ data: profileData }, { data: roleData }] = await Promise.all([
+      const [{ data: profileData }, { data: roleData }, { data: fieldRow }] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
         supabase.from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
+        supabase.from("user_permissions").select("user_id").eq("user_id", userId).eq("permission", "field_work").maybeSingle(),
       ]);
+      setFieldWorker(!!fieldRow);
 
       setProfile(profileData as Profile);
       const resolvedRole = roleData?.role || "";
@@ -220,7 +224,7 @@ export default function AdminUserDetail() {
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{profile?.full_name || "User"}</h1>
             <div className="flex items-center gap-2 mt-1">
-              <Badge variant="secondary" className="capitalize">{role}</Badge>
+              <Badge variant="secondary">{roleLabel(role || null, fieldWorker)}</Badge>
               {profile?.is_active === false && <Badge variant="destructive">Inactive</Badge>}
             </div>
           </div>

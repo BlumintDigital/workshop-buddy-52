@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { formatDate } from "@/lib/format";
@@ -18,6 +18,7 @@ import { ListControls, type FilterOption } from "@/components/list/ListControls"
 import { DataList, type Column } from "@/components/list/DataList";
 import { EmptyState } from "@/components/list/EmptyState";
 import { useAuth } from "@/hooks/useAuth";
+import { FIELD_WORKER, fetchFieldWorkerIds, roleLabel, setFieldWorker } from "@/lib/fieldWorkers";
 
 type UserRow = {
   user_id: string;
@@ -38,6 +39,8 @@ export default function AdminUsers() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [deleting, setDeleting] = useState<UserRow | null>(null);
+  const [fieldWorkers, setFieldWorkers] = useState<Set<string>>(new Set());
+  const roleOf = useCallback((u: UserRow) => (u.role === "staff" && fieldWorkers.has(u.user_id) ? FIELD_WORKER : u.role), [fieldWorkers]);
   const { role: callerRole, user: currentUser } = useAuth();
 
   // Create user dialog
@@ -48,10 +51,12 @@ export default function AdminUsers() {
 
   const fetchUsers = async () => {
     setIsLoading(true);
-    const [{ data: roles }, { data: profiles }] = await Promise.all([
+    const [{ data: roles }, { data: profiles }, fw] = await Promise.all([
       supabase.from("user_roles").select("user_id, role").limit(500),
       supabase.from("profiles").select("id, full_name, created_at, is_super_admin, is_active, invited_at, invite_accepted_at, last_sign_in_at").limit(500),
+      fetchFieldWorkerIds(),
     ]);
+    setFieldWorkers(fw);
     if (profiles) {
       const merged: UserRow[] = profiles
         .filter((p) => !(p as any).is_super_admin)
@@ -78,10 +83,10 @@ export default function AdminUsers() {
   const filtered = useMemo(() => {
     return users.filter((u) => {
       const matchesSearch = !search || (u.full_name || "").toLowerCase().includes(search.toLowerCase());
-      const matchesRole = roleFilter === "all" || (roleFilter === "none" ? u.role === null : u.role === roleFilter);
+      const matchesRole = roleFilter === "all" || (roleFilter === "none" ? u.role === null : roleOf(u) === roleFilter);
       return matchesSearch && matchesRole;
     });
-  }, [users, search, roleFilter]);
+  }, [users, search, roleFilter, roleOf]);
 
   const handleDelete = async (userId: string, name: string) => {
     const { data, error } = await supabase.functions.invoke("admin-delete-user", {
@@ -97,15 +102,33 @@ export default function AdminUsers() {
     toast.success(`${name} deleted`);
   };
 
-  const changeRole = async (userId: string, newRole: string) => {
-    const { data, error } = await supabase.functions.invoke("admin-set-user-role", {
-      body: { user_id: userId, role: newRole },
-    });
-    if (error || (data as any)?.error) {
-      toast.error((data as any)?.error || error?.message || "Failed to update role");
-      return;
+  // A field worker is a staff member with the field_work permission.
+  const changeRole = async (u: UserRow, choice: string) => {
+    const newRole = choice === FIELD_WORKER ? "staff" : choice;
+    if (u.role !== newRole) {
+      const { data, error } = await supabase.functions.invoke("admin-set-user-role", {
+        body: { user_id: u.user_id, role: newRole },
+      });
+      if (error || (data as any)?.error) {
+        toast.error((data as any)?.error || error?.message || "Failed to update role");
+        return;
+      }
+      setUsers((prev) => prev.map((x) => (x.user_id === u.user_id ? { ...x, role: newRole } : x)));
     }
-    setUsers((prev) => prev.map((u) => (u.user_id === userId ? { ...u, role: newRole } : u)));
+    const field = choice === FIELD_WORKER;
+    if (field !== fieldWorkers.has(u.user_id)) {
+      const problem = await setFieldWorker(u.user_id, field, currentUser?.id);
+      if (problem) {
+        toast.error(`Couldn't change field worker: ${problem}`);
+        return;
+      }
+      setFieldWorkers((prev) => {
+        const next = new Set(prev);
+        if (field) next.add(u.user_id);
+        else next.delete(u.user_id);
+        return next;
+      });
+    }
     toast.success("Role updated");
   };
 
@@ -115,9 +138,14 @@ export default function AdminUsers() {
     if (!full_name) { toast.error("Full name is required"); return; }
     if (!EMAIL_RE.test(email)) { toast.error("Enter a valid email"); return; }
     setCreating(true);
+    const field = form.role === FIELD_WORKER;
     const { data, error } = await supabase.functions.invoke("admin-create-user", {
-      body: { full_name, email, role: form.role, phone: form.phone.trim() || undefined },
+      body: { full_name, email, role: field ? "staff" : form.role, phone: form.phone.trim() || undefined },
     });
+    if (!error && !(data as any)?.error && field && (data as any)?.user_id) {
+      const problem = await setFieldWorker((data as any).user_id, true, currentUser?.id);
+      if (problem) toast.error(`${full_name} was added as staff, but not as a field worker: ${problem}`);
+    }
     setCreating(false);
     if (error || (data as any)?.error) {
       toast.error((data as any)?.error || error?.message || "Failed to create user");
@@ -157,7 +185,7 @@ export default function AdminUsers() {
   const canAssignAdmin = callerRole === "admin";
 
   const roleCounts = users.reduce<Record<string, number>>((acc, u) => {
-    const key = u.role ?? "none";
+    const key = roleOf(u) ?? "none";
     acc[key] = (acc[key] ?? 0) + 1;
     return acc;
   }, {});
@@ -167,6 +195,7 @@ export default function AdminUsers() {
     { value: "admin", label: "Admins", count: roleCounts.admin },
     { value: "manager", label: "Managers", count: roleCounts.manager },
     { value: "staff", label: "Staff", count: roleCounts.staff },
+    ...(roleCounts[FIELD_WORKER] ? [{ value: FIELD_WORKER, label: "Field workers", count: roleCounts[FIELD_WORKER] }] : []),
     { value: "client", label: "Clients", count: roleCounts.client },
     ...(roleCounts.none ? [{ value: "none", label: "No role", count: roleCounts.none }] : []),
   ];
@@ -181,7 +210,7 @@ export default function AdminUsers() {
 
   const columns: Column<UserRow>[] = [
     { key: "name", header: "Name", cell: (u) => u.full_name || "Unknown" },
-    { key: "role", header: "Role", cell: (u) => <span className="capitalize">{u.role ?? "No role"}</span> },
+    { key: "role", header: "Role", cell: (u) => roleLabel(u.role, fieldWorkers.has(u.user_id)) },
     { key: "status", header: "Account", cell: accountPill },
     { key: "last", header: "Last sign-in", cell: (u) => formatDate(u.last_sign_in_at), hideBelow: "lg" },
     { key: "joined", header: "Added", cell: (u) => formatDate(u.created_at), hideBelow: "md" },
@@ -217,6 +246,7 @@ export default function AdminUsers() {
                       {canAssignAdmin && <SelectItem value="admin">Admin</SelectItem>}
                       <SelectItem value="manager">Manager</SelectItem>
                       <SelectItem value="staff">Staff</SelectItem>
+                      {canAssignAdmin && <SelectItem value={FIELD_WORKER}>Field worker</SelectItem>}
                       <SelectItem value="client">Client</SelectItem>
                     </SelectContent>
                   </Select>
@@ -258,7 +288,7 @@ export default function AdminUsers() {
           mobile={{
             title: (u) => u.full_name || "Unknown",
             trailing: accountPill,
-            meta: (u) => [u.role ? u.role[0].toUpperCase() + u.role.slice(1) : "No role", u.last_sign_in_at && `Last in ${formatDate(u.last_sign_in_at)}`].filter(Boolean).join(" · "),
+            meta: (u) => [roleLabel(u.role, fieldWorkers.has(u.user_id)), u.last_sign_in_at && `Last in ${formatDate(u.last_sign_in_at)}`].filter(Boolean).join(" · "),
           }}
           actions={(u) => {
             const isSelf = u.user_id === currentUser?.id;
@@ -275,10 +305,10 @@ export default function AdminUsers() {
                     {isSelf ? "You can't change your own role" : "Role"}
                   </DropdownMenuLabel>
                   {!isSelf &&
-                    ROLES.filter((r) => r !== "admin" || canAssignAdmin).map((r) => (
-                      <DropdownMenuItem key={r} className="min-h-[40px] capitalize" disabled={u.role === r} onClick={() => changeRole(u.user_id, r)}>
-                        {u.role === r ? <Check className="mr-2 h-4 w-4" /> : <span className="mr-2 w-4" />}
-                        {r}
+                    ROLES.filter((r) => (r.value !== "admin" && r.value !== FIELD_WORKER) || canAssignAdmin).map((r) => (
+                      <DropdownMenuItem key={r.value} className="min-h-[40px]" disabled={roleOf(u) === r.value} onClick={() => changeRole(u, r.value)}>
+                        {roleOf(u) === r.value ? <Check className="mr-2 h-4 w-4" /> : <span className="mr-2 w-4" />}
+                        {r.label}
                       </DropdownMenuItem>
                     ))}
                   {status !== "accepted" && (
@@ -337,5 +367,12 @@ export default function AdminUsers() {
   );
 }
 
-const ROLES = ["admin", "manager", "staff", "client"] as const;
+// Only admins can make someone a field worker (it's a permission, which admins manage).
+const ROLES = [
+  { value: "admin", label: "Admin" },
+  { value: "manager", label: "Manager" },
+  { value: "staff", label: "Staff" },
+  { value: FIELD_WORKER, label: "Field worker" },
+  { value: "client", label: "Client" },
+] as const;
 

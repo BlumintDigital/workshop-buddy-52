@@ -1563,6 +1563,12 @@ export type Database = {
           estimated_hours: number | null;
           id: string;
           intake_type: string;
+          is_callout: boolean;
+          site_address: string | null;
+          visit_date: string | null;
+          visit_from: string | null;
+          visit_to: string | null;
+          callout_crew: string[];
           make_model: string | null;
           meter_reading: number | null;
           priority: string;
@@ -1596,6 +1602,12 @@ export type Database = {
           estimated_hours?: number | null;
           id?: string;
           intake_type?: string;
+          is_callout?: boolean;
+          site_address?: string | null;
+          visit_date?: string | null;
+          visit_from?: string | null;
+          visit_to?: string | null;
+          callout_crew?: string[];
           make_model?: string | null;
           meter_reading?: number | null;
           priority?: string;
@@ -1629,6 +1641,12 @@ export type Database = {
           estimated_hours?: number | null;
           id?: string;
           intake_type?: string;
+          is_callout?: boolean;
+          site_address?: string | null;
+          visit_date?: string | null;
+          visit_from?: string | null;
+          visit_to?: string | null;
+          callout_crew?: string[];
           make_model?: string | null;
           meter_reading?: number | null;
           priority?: string;
@@ -3211,6 +3229,15 @@ export type Database = {
         };
       };
       create_project: { Args: { _p: Json }; Returns: string };
+      create_callout: { Args: { _p: Json }; Returns: string };
+      callout_on_my_way: { Args: { _job_id: string }; Returns: undefined };
+      sign_off_callout: {
+        Args: { _job_id: string; _name: string; _signature_path: string; _note?: string };
+        Returns: string;
+      };
+      field_workers: { Args: Record<PropertyKey, never>; Returns: { full_name: string; id: string }[] };
+      is_field_worker: { Args: { _uid: string }; Returns: boolean };
+      is_callout_crew: { Args: { _job_id: string; _uid: string }; Returns: boolean };
       create_quote_link: {
         Args: { _quote_id: string; _sent_to?: string };
         Returns: string;

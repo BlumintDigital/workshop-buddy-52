@@ -9,7 +9,7 @@ import { login, type RoleKey } from "./helpers/auth";
 const PAGES: Record<RoleKey, string[]> = {
   ADMIN: ["/admin/dashboard", "/admin/projects", "/admin/invoices", "/admin/inventory", "/admin/settings"],
   MANAGER: ["/manager/dashboard"],
-  STAFF: ["/staff/dashboard"],
+  STAFF: ["/staff/dashboard", "/staff/callouts"],
   CLIENT: ["/client/dashboard"],
 };
 

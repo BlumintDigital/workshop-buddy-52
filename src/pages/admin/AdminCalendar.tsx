@@ -17,12 +17,14 @@ type CalendarEvent = {
   title: string;
   date: string;
   time?: string;
-  type: "appointment" | "job";
+  type: "appointment" | "job" | "callout";
   status: string;
   priority?: string;
   staffName?: string;
   clientName?: string;
   estimatedHours?: number | null;
+  /** Callouts: the field workers going. */
+  crewNames?: string[];
 };
 
 /** Priority is shown as a small dot (not a coloured side stripe) so the pill stays calm. */
@@ -54,7 +56,7 @@ export default function AdminCalendar() {
   const [currentWeekDate, setCurrentWeekDate] = useState(new Date());
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [showTypes, setShowTypes] = useState<string[]>(["appointment", "job"]);
+  const [showTypes, setShowTypes] = useState<string[]>(["appointment", "job", "callout"]);
   const [statusFilter, setStatusFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [draggedEventId, setDraggedEventId] = useState<string | null>(null);
@@ -112,12 +114,12 @@ export default function AdminCalendar() {
     const fetchEvents = async () => {
       const [apptRes, jobRes] = await Promise.all([
         supabase.from("appointments").select("id, title, appointment_date, appointment_time, status, type, client_id").gte("appointment_date", dateRange.start).lte("appointment_date", dateRange.end),
-        supabase.from("jobs").select("id, title, due_date, status, priority, estimated_hours, assigned_staff_id, client_id").gte("due_date", dateRange.start).lte("due_date", dateRange.end),
+        supabase.from("jobs").select("id, title, due_date, status, priority, estimated_hours, assigned_staff_id, client_id, is_callout, visit_date, visit_from, visit_to, callout_crew").gte("due_date", dateRange.start).lte("due_date", dateRange.end),
       ]);
       const jobs = jobRes.data || [];
       const appts = apptRes.data || [];
       const profileIds = new Set<string>();
-      jobs.forEach((j) => { if (j.assigned_staff_id) profileIds.add(j.assigned_staff_id); if (j.client_id) profileIds.add(j.client_id); });
+      jobs.forEach((j) => { if (j.assigned_staff_id) profileIds.add(j.assigned_staff_id); if (j.client_id) profileIds.add(j.client_id); (j.callout_crew ?? []).forEach((id) => profileIds.add(id)); });
       appts.forEach((a) => { if (a.client_id) profileIds.add(a.client_id); });
       let profileMap: Record<string, string> = {};
       if (profileIds.size > 0) {
@@ -129,10 +131,12 @@ export default function AdminCalendar() {
         clientName: profileMap[a.client_id] || undefined,
       }));
       const jobEvents: CalendarEvent[] = jobs.map((j) => ({
-        id: j.id, title: j.title, date: j.due_date!, type: "job", status: j.status,
+        id: j.id, title: j.title, date: (j.is_callout && j.visit_date) || j.due_date!, type: j.is_callout ? "callout" : "job", status: j.status,
         priority: j.priority, estimatedHours: j.estimated_hours,
         staffName: j.assigned_staff_id ? profileMap[j.assigned_staff_id] : undefined,
         clientName: j.client_id ? profileMap[j.client_id] : undefined,
+        time: j.is_callout && j.visit_from ? `${j.visit_from.slice(0, 5)}${j.visit_to ? `–${j.visit_to.slice(0, 5)}` : ""}` : undefined,
+        crewNames: j.is_callout ? (j.callout_crew ?? []).map((id) => profileMap[id] || "Field worker") : undefined,
       }));
       setEvents([...apptEvents, ...jobEvents]);
     };
@@ -142,7 +146,7 @@ export default function AdminCalendar() {
   const filteredEvents = useMemo(() => {
     return events.filter((e) => {
       if (!showTypes.includes(e.type)) return false;
-      if (e.type === "job") {
+      if (e.type !== "appointment") {
         if (statusFilter !== "all" && e.status !== statusFilter) return false;
         if (priorityFilter !== "all" && e.priority !== priorityFilter) return false;
       }
@@ -189,10 +193,12 @@ export default function AdminCalendar() {
         "flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-xs leading-tight",
         ev.type === "appointment"
           ? "bg-info-soft text-info"
+          : ev.type === "callout"
+          ? "bg-primary-soft text-primary"
           : "cursor-grab bg-secondary text-secondary-foreground active:cursor-grabbing",
         draggedEventId === ev.id && "opacity-50"
       )}
-      title={ev.type === "job" ? `${ev.title} (${ev.priority || "medium"} priority)` : ev.title}
+      title={ev.type === "job" ? `${ev.title} (${ev.priority || "medium"} priority)` : ev.type === "callout" ? `Callout: ${ev.title}${ev.crewNames?.length ? ` · ${ev.crewNames.join(", ")}` : ""}` : ev.title}
     >
       {ev.type === "job" && (
         <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", priorityDot[ev.priority || "medium"])} />
@@ -301,6 +307,7 @@ export default function AdminCalendar() {
               <ToggleGroup type="multiple" value={showTypes} onValueChange={(v) => v.length && setShowTypes(v)} size="sm">
                 <ToggleGroupItem value="appointment" className="text-xs">Appointments</ToggleGroupItem>
                 <ToggleGroupItem value="job" className="text-xs">Projects</ToggleGroupItem>
+                <ToggleGroupItem value="callout" className="text-xs">Callouts</ToggleGroupItem>
               </ToggleGroup>
             </div>
             <div className="flex items-center gap-2">
@@ -384,6 +391,7 @@ export default function AdminCalendar() {
                             {ev.time && <span>{ev.time}</span>}
                             {ev.clientName && <span>Client: {ev.clientName}</span>}
                             {ev.staffName && <span>Staff: {ev.staffName}</span>}
+                            {ev.crewNames && <span>Going: {ev.crewNames.join(", ") || "nobody yet"}</span>}
                             {ev.estimatedHours != null && <span>{ev.estimatedHours}h est.</span>}
                           </div>
                         </div>
@@ -399,6 +407,11 @@ export default function AdminCalendar() {
                           <Badge variant="outline" className="text-xs capitalize">{ev.type}</Badge>
                         </div>
                       </div>
+                      {ev.type === "callout" && (
+                        <Link to={`/projects/${ev.id}`} className="text-xs text-primary hover:underline mt-2 inline-block">
+                          Open callout →
+                        </Link>
+                      )}
                       {ev.type === "job" && (
                         <Link to="/admin/projects" className="text-xs text-primary hover:underline mt-2 inline-block">
                           View Details →

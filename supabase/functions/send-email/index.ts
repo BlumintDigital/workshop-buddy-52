@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkRateLimit } from "../_shared/rate-limit.ts";
 import { buildCorsHeaders } from "../_shared/mfa-cors.ts";
 import { MFA_REQUIRED, isServiceCall, sessionVerified } from "../_shared/session.ts";
+import { wrapEmail } from "../_shared/emailLayout.ts";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -211,7 +212,40 @@ serve(async (req) => {
     // Staff who deal with clients (shipping, reception, project planning) may also email a
     // client (by user id only, never a typed address), so status updates reach the client.
     let allowed = internal || (!!roleRow && ["admin", "manager"].includes(roleRow.role));
-    if (!allowed && roleRow?.role === "staff" && !to && to_user_id) {
+    let recipientId: string | undefined = to_user_id;
+    // on_my_way: someone going on a callout tells the customer. The server picks the
+    // recipient (the portal client, or the walk-in's email) and writes the email.
+    if (mode === "on_my_way") {
+      const { data: job } = await supabase.from("jobs")
+        .select("ref, title, is_callout, callout_crew, client_id, contact_email, contact_name, visit_from, visit_to, status")
+        .eq("id", String(body.job_id ?? "")).maybeSingle();
+      const j = job as any;
+      const crew: string[] = j?.callout_crew ?? [];
+      allowed = !!j && j.is_callout && !["shipped", "cancelled"].includes(j.status)
+        && (crew.includes(user.id) || ["admin", "manager"].includes(roleRow?.role ?? ""));
+      if (allowed) {
+        recipientId = j.client_id ?? undefined;
+        to = j.client_id ? undefined : (j.contact_email || undefined);
+        if (!recipientId && !to) {
+          return new Response(JSON.stringify({ ok: true, skipped: "no_recipient" }), {
+            status: 200, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+        const { data: me } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+        const who = (me as any)?.full_name?.trim() || "Our team";
+        const visit = j.visit_from
+          ? ` We planned to arrive between ${String(j.visit_from).slice(0, 5)}${j.visit_to ? ` and ${String(j.visit_to).slice(0, 5)}` : ""}.`
+          : "";
+        const hello = j.contact_name && !j.client_id ? `Hello ${j.contact_name}, ` : "";
+        subject = `On our way: ${j.ref}`;
+        html = wrapEmail({
+          preheader: `${who} is on the way to you.`,
+          eyebrow: j.ref,
+          headline: "We're on our way",
+          bodyHtml: `<p>${escapeHtml(`${hello}${who} is on the way to you for ${j.title}.${visit}`)}</p>`,
+        });
+      }
+    } else if (!allowed && roleRow?.role === "staff" && !to && to_user_id) {
       const [{ data: target }, ...perms] = await Promise.all([
         supabase.from("user_roles").select("role").eq("user_id", to_user_id).maybeSingle(),
         ...["shipping", "reception", "planning"].map((p) => supabase.rpc("has_permission", { _user_id: user.id, _permission: p })),
@@ -267,9 +301,9 @@ serve(async (req) => {
     if (fromName) from = `${fromName} <${from}>`;
 
     // Resolve email from user_id when the caller doesn't have the address directly
-    if (!to && to_user_id) {
+    if (!to && recipientId) {
       const { data: { user: targetUser }, error: lookupError } =
-        await supabase.auth.admin.getUserById(to_user_id);
+        await supabase.auth.admin.getUserById(recipientId);
       if (lookupError || !targetUser?.email) {
         return new Response(JSON.stringify({ error: "Could not resolve recipient email" }), {
           status: 400, headers: { ...cors, "Content-Type": "application/json" },
