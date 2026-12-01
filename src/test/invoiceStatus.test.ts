@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isUnpaying, nextInvoiceStatuses } from "@/lib/invoiceStatus";
-import { invoiceSentEmailHtml, paymentReceivedEmailHtml } from "@/lib/email";
+import { invoiceSentEmailHtml } from "@/lib/email";
+import { paymentReceiptEmail } from "../../supabase/functions/_shared/receipt.ts";
 
 describe("nextInvoiceStatuses", () => {
   it("never offers a way back to draft", () => {
@@ -32,7 +33,9 @@ describe("isUnpaying", () => {
 
 describe("payment emails", () => {
   it("the receipt says it's paid, not that there's a new invoice", () => {
-    const html = paymentReceivedEmailHtml("INV-1", 120, "GBP", "1 Dec 2026", "https://x/invoices/1");
+    const { subject, html } = paymentReceiptEmail({ number: "INV-1", total: 120, currency: "GBP", paidOn: "1 Dec 2026", link: "https://x/invoices/1" });
+    expect(subject).toBe("Payment received: INV-1");
+    expect(html).toContain("GBP 120.00");
     expect(html).toContain("payment received");
     expect(html).toContain("nothing more to pay");
     expect(html).not.toContain("new invoice");

@@ -357,14 +357,14 @@ Each card shows whether the project is **paid**, **invoiced but unpaid**, **not 
 - **Due date** — leave it empty and it's set from your payment terms when you send the invoice.
 - **Discount** — none, a percentage or a fixed amount, with a reason.
 - **Payment Link** — paste any payment page address (for example a Stripe payment link). The client sees a **Pay Now** button once the invoice is sent. Without a link, the **Payment Instructions** (for example your bank details) are shown instead. New invoices start with the **How to pay** text from Settings. Both are printed on the PDF until the invoice is paid.
-- **Save Changes** saves the lines and totals together. If the save fails, nothing changes. Lines, tax and discount can only be changed on a draft.
-- **Send to client** — marks it sent and notifies the client in the app, by email, and by push if they've turned it on. **Resend to client** sends it again.
+- **Save Changes** saves the lines and totals together. If the save fails, nothing changes. Lines, tax and discount can only be changed on a draft. Once sent, only the payment link and payment instructions can change.
+- **Send to client** — marks it sent and notifies the client in the app, by email, and by push if they've turned it on. **Resend to client** sends it again. Save your changes first: you can't send with unsaved edits.
 - **Remind client** — sends a reminder with the total.
-- **Mark payment received** records payment and emails the client a receipt. If the client has already pressed **I've paid**, it shows **Confirm payment received** instead.
+- **Mark payment received** records payment. If the client has already pressed **I've paid**, it shows **Confirm payment received** instead. Whenever an invoice becomes paid (here, from the list, or from your accounting system), the client is emailed a receipt. **History** shows whether it was sent.
 - **PDF** downloads the invoice; each PDF is saved as a version you can download again later. It shows your VAT number if you've set one.
 - **Status** — an invoice moves forward only: Draft → Sent → Overdue → Paid, or Cancelled. Nothing goes back to Draft, and Cancelled is final. **Mark as** in the list offers the quick moves. Send a draft, or mark a paid invoice as not paid, from the invoice itself.
-- **Not paid** — to move a paid invoice back to unpaid, choose its status on the invoice and say why. If an accounting system is connected, remove the payment there too, or it will be marked paid again.
-- **History** — every status change, who made it, when, and the reason.
+- **Not paid** — to move a paid invoice back to unpaid, choose its status on the invoice and say why. If an accounting system is connected, Shoplane removes the payment there too. Check the sync log to make sure it's gone.
+- **History** — every status change, who made it (or **System**, or your accounting system), when, and the reason. It also shows what happened to the receipt email.
 - **Delete** — admins can delete a draft. A sent invoice can't be deleted; cancel it instead. Cancelling also voids it in a connected accounting system.
 - Statuses: **Draft** (the client can't see it), **Sent**, **Paid**, **Overdue** (past its due date and unpaid) and **Cancelled**.
 - With an accounting system connected (4.6), sent invoices and payments sync automatically. Each invoice shows where it stands in the connected system, with **Sync now** if it didn't get there.
@@ -605,7 +605,7 @@ A team requests parts on the project → inventory issues them from stock, or or
 
 ### 8.5 Invoice lifecycle {roles: admin,manager}
 
-Draft (made at quality-check pass, from a project, or by hand) → Sent → Paid, or Overdue if it passes its due date unpaid. Sending sets the due date from your payment terms if it's empty. A client can press I've paid, which you then confirm, and they get a receipt. Nothing goes back to Draft; a sent invoice is cancelled, not deleted; un-paying needs a reason. Each change is kept in the invoice's History. Shipping can see the status, so nothing leaves unpaid without a recorded reason.
+Draft (made at quality-check pass, from a project, or by hand) → Sent → Paid, or Overdue if it passes its due date unpaid. Sending sets the due date from your payment terms if it's empty. A client can press I've paid, which you then confirm. The client gets a receipt whenever an invoice becomes paid. Nothing goes back to Draft; a sent invoice is cancelled, not deleted; un-paying needs a reason. Each change is kept in the invoice's History. Shipping can see the status, so nothing leaves unpaid without a recorded reason.
 
 ### 8.6 Your invoices {roles: client}
 

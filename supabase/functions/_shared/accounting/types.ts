@@ -154,6 +154,8 @@ export interface AccountingProvider {
   sendInvoice?(ctx: ProviderContext, invoice: ExternalRef, email: string | null): Promise<void>;
   voidInvoice(ctx: ProviderContext, invoice: ExternalRef): Promise<void>;
   recordPayment(ctx: ProviderContext, invoice: ExternalRef, amount: number, paidAt: string, currency: string): Promise<ExternalRef>;
+  /** Reverses a payment Shoplane recorded there, when the invoice is marked not paid in Shoplane. */
+  voidPayment(ctx: ProviderContext, payment: ExternalRef, invoice: ExternalRef): Promise<void>;
   getInvoiceStatus(ctx: ProviderContext, invoice: ExternalRef): Promise<RemoteInvoiceStatus>;
   /** For a payment the other system told us about: which invoices it paid. */
   getPaymentInvoices?(ctx: ProviderContext, paymentId: string): Promise<string[]>;

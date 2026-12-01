@@ -1091,8 +1091,10 @@ export type Database = {
           from_status: string | null;
           id: number;
           invoice_id: string;
+          kind: string;
           reason: string | null;
-          to_status: string;
+          source: string | null;
+          to_status: string | null;
         };
         Insert: {
           actor_id?: string | null;
@@ -1100,8 +1102,10 @@ export type Database = {
           from_status?: string | null;
           id?: never;
           invoice_id: string;
+          kind?: string;
           reason?: string | null;
-          to_status: string;
+          source?: string | null;
+          to_status?: string | null;
         };
         Update: {
           actor_id?: string | null;
@@ -1109,8 +1113,10 @@ export type Database = {
           from_status?: string | null;
           id?: never;
           invoice_id?: string;
+          kind?: string;
           reason?: string | null;
-          to_status?: string;
+          source?: string | null;
+          to_status?: string | null;
         };
         Relationships: [
           {
@@ -1137,6 +1143,7 @@ export type Database = {
           fx_rate: number;
           id: string;
           invoice_number: string;
+          is_demo: boolean;
           job_id: string | null;
           notes: string | null;
           paid_at: string | null;
@@ -1163,6 +1170,7 @@ export type Database = {
           fx_rate?: number;
           id?: string;
           invoice_number: string;
+          is_demo?: boolean;
           job_id?: string | null;
           notes?: string | null;
           paid_at?: string | null;
@@ -1189,6 +1197,7 @@ export type Database = {
           fx_rate?: number;
           id?: string;
           invoice_number?: string;
+          is_demo?: boolean;
           job_id?: string | null;
           notes?: string | null;
           paid_at?: string | null;
@@ -2992,6 +3001,7 @@ export type Database = {
         Returns: boolean;
       };
       can_bill: { Args: { _uid: string }; Returns: boolean };
+      clear_demo_invoices: { Args: Record<PropertyKey, never>; Returns: number };
       can_manage_assets: { Args: { _uid: string }; Returns: boolean };
       can_quote: { Args: { _user_id: string }; Returns: boolean };
       can_run_job: { Args: { _user_id: string }; Returns: boolean };
@@ -3398,7 +3408,7 @@ export type Database = {
           status: string;
         }[];
       };
-      save_invoice: { Args: { _invoice_id: string; _header: Json; _items: Json }; Returns: undefined };
+      save_invoice: { Args: { _invoice_id: string; _header: Json; _items?: Json | null }; Returns: undefined };
       send_project_quote: { Args: { _quote_id: string }; Returns: string };
       session_verified: { Args: Record<PropertyKey, never>; Returns: boolean };
       set_invoice_status: { Args: { _invoice_id: string; _status: string; _reason?: string | null }; Returns: undefined };

@@ -1,4 +1,4 @@
--- Invoice correctness (back-office audit BO7, BO9, BO11, BO13).
+-- Invoice correctness (back-office audit BO7, BO9, BO11, BO12, BO13).
 --
 -- 1. Payment terms: a workshop setting, and a due date filled in when an
 --    invoice is sent without one (BO7).
@@ -6,9 +6,11 @@
 --    how-to-pay text; signed-in users can read the VAT number and default tax
 --    rate so the invoice form and PDF can use them (BO11).
 -- 3. Status changes follow a fixed path and leave a trail in invoice_events.
---    Un-paying needs a reason. Only drafts can be deleted; sent invoices are
---    cancelled instead, which voids them in the accounting system (BO9).
--- 4. save_invoice: replaces an invoice's lines and recomputes its totals in one
+--    Un-paying needs a reason and takes the payment back out of the connected
+--    accounting system. Sent invoices can't be deleted or edited directly;
+--    they change only through the functions below (BO9).
+-- 4. A receipt email goes to the client whenever an invoice becomes paid (BO12).
+-- 5. save_invoice: replaces a draft's lines and recomputes its totals in one
 --    transaction, so a failed save can't leave an invoice with no lines (BO13).
 
 -- ─── 1 and 2. Workshop settings ─────────────────────────────────────────────
@@ -55,8 +57,14 @@ CREATE VIEW public.workshop_settings_public WITH (security_invoker = true) AS
   SELECT * FROM public.get_public_workshop_settings();
 GRANT SELECT ON public.workshop_settings_public TO anon, authenticated;
 
+-- Sample invoices (Settings → demo data) are marked when they're made, so
+-- clearing them can never reach a real invoice.
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS is_demo boolean NOT NULL DEFAULT false;
+UPDATE public.invoices SET is_demo = true WHERE invoice_number LIKE 'DEMO-%' AND NOT is_demo;
+
 -- New invoices get the workshop's how-to-pay text. An invoice sent with no due
 -- date gets one from the payment terms, counted from the day it's sent.
+-- is_demo is set when an invoice is made and never changes.
 CREATE OR REPLACE FUNCTION public.invoice_fill_defaults()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -67,6 +75,7 @@ DECLARE
   _terms integer;
   _how_to_pay text;
 BEGIN
+  IF TG_OP = 'UPDATE' THEN NEW.is_demo := OLD.is_demo; END IF;
   SELECT payment_terms_days, NULLIF(trim(default_payment_instructions), '')
     INTO _terms, _how_to_pay
     FROM public.workshop_settings WHERE id = 1;
@@ -82,23 +91,42 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.invoice_fill_defaults() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS invoice_fill_defaults ON public.invoices;
-CREATE TRIGGER invoice_fill_defaults BEFORE INSERT OR UPDATE OF status ON public.invoices
+CREATE TRIGGER invoice_fill_defaults BEFORE INSERT OR UPDATE ON public.invoices
   FOR EACH ROW EXECUTE FUNCTION public.invoice_fill_defaults();
+
+-- Sent invoices that never got a due date: due from when they were made, plus
+-- the terms. Not echoed to the accounting system, which keeps its own date.
+DO $$
+DECLARE _p text := public.accounting_active_provider();
+BEGIN
+  IF _p IS NOT NULL THEN PERFORM set_config('app.accounting_source', _p, true); END IF;
+  UPDATE public.invoices i
+    SET due_date = (i.created_at AT TIME ZONE 'Europe/London')::date
+                   + COALESCE((SELECT payment_terms_days FROM public.workshop_settings WHERE id = 1), 30)
+    WHERE i.status IN ('sent', 'overdue') AND i.due_date IS NULL;
+  PERFORM set_config('app.accounting_source', '', true);
+END $$;
 
 -- ─── 3. Status changes and their trail ──────────────────────────────────────
 
+-- kind 'status': a status change. kind 'receipt': what happened to the receipt email.
+-- source: the accounting system, when the change came from there.
+-- actor_id has no foreign key, like project_events, so a backup restores even
+-- when the person who acted has since left.
 CREATE TABLE IF NOT EXISTS public.invoice_events (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   invoice_id uuid NOT NULL REFERENCES public.invoices(id) ON DELETE CASCADE,
+  kind text NOT NULL DEFAULT 'status' CHECK (kind IN ('status', 'receipt')),
   from_status text,
-  to_status text NOT NULL,
+  to_status text,
   reason text,
-  actor_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  source text,
+  actor_id uuid,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS invoice_events_invoice_idx ON public.invoice_events (invoice_id, created_at);
 
--- Billing reads the trail. Only the status trigger writes it.
+-- Billing reads the trail. Only the triggers and the receipt function write it.
 ALTER TABLE public.invoice_events ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.invoice_events FROM anon, authenticated;
 GRANT SELECT ON public.invoice_events TO authenticated;
@@ -110,6 +138,25 @@ CREATE POLICY "Billing reads invoice history" ON public.invoice_events
 DROP POLICY IF EXISTS "Session must have passed 2FA" ON public.invoice_events;
 CREATE POLICY "Session must have passed 2FA" ON public.invoice_events AS RESTRICTIVE FOR ALL TO authenticated
   USING ((SELECT public.session_verified())) WITH CHECK ((SELECT public.session_verified()));
+
+-- Reset, backup and restore cover the history. Same list as before, with
+-- invoice_events after invoices (parents before children).
+CREATE OR REPLACE FUNCTION public.workshop_data_tables()
+RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path = public AS $$
+  SELECT ARRAY[
+    'suppliers', 'inventory_items',
+    'client_requests', 'request_quote_items',
+    'jobs', 'project_ref_counters',
+    'job_tasks', 'job_task_notes', 'job_comments', 'job_attachments', 'job_ratings',
+    'project_events', 'project_quotes', 'project_quote_items',
+    'task_handoffs', 'time_entries', 'shipments',
+    'stock_requests', 'stock_request_items', 'purchase_orders', 'purchase_order_items',
+    'invoices', 'invoice_events', 'invoice_items', 'invoice_pdf_versions', 'inventory_transactions',
+    'appointments', 'notifications', 'bug_reports',
+    'accounting_links', 'accounting_queue'
+  ]::text[]
+$$;
+REVOKE ALL ON FUNCTION public.workshop_data_tables() FROM PUBLIC, anon, authenticated;
 
 -- The moves an invoice can make. Keep in step with nextInvoiceStatuses in
 -- src/lib/invoiceStatus.ts. Nothing goes back to draft, and cancelled is final.
@@ -130,9 +177,14 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.invoice_status_move_allowed(text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.invoice_status_move_allowed(text, text) TO authenticated;
 
+-- The accounting queue learns one more job: take back a payment.
+ALTER TABLE public.accounting_queue DROP CONSTRAINT IF EXISTS accounting_queue_action_check;
+ALTER TABLE public.accounting_queue ADD CONSTRAINT accounting_queue_action_check
+  CHECK (action IN ('upsert', 'void', 'payment', 'pull', 'unpay'));
+
 -- Every status change: check the move, keep paid_at honest, write the trail.
--- Un-paying needs a reason (set by set_invoice_status) and forgets the payment
--- recorded in the accounting system, so a later payment is sent again.
+-- Un-paying needs a reason (set by set_invoice_status). It drops a payment not
+-- yet sent to the accounting system, and queues removal of one already there.
 CREATE OR REPLACE FUNCTION public.invoice_status_guard()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -142,6 +194,7 @@ AS $$
 DECLARE
   _reason text := NULLIF(trim(COALESCE(current_setting('app.invoice_status_reason', true), '')), '');
   _source text := NULLIF(current_setting('app.accounting_source', true), '');
+  _p text;
 BEGIN
   IF NEW.status IS NOT DISTINCT FROM OLD.status THEN RETURN NEW; END IF;
   IF NOT public.invoice_status_move_allowed(OLD.status, NEW.status) THEN
@@ -152,14 +205,19 @@ BEGIN
       RAISE EXCEPTION 'Say why this invoice is no longer paid' USING ERRCODE = '22023';
     END IF;
     NEW.paid_at := NULL;
-    DELETE FROM public.accounting_links WHERE entity_type = 'payment' AND local_id = NEW.id;
+    _p := public.accounting_active_provider();
+    IF _p IS NOT NULL THEN
+      DELETE FROM public.accounting_queue
+        WHERE provider = _p AND entity_type = 'invoice' AND local_id = NEW.id AND action = 'payment' AND status = 'queued';
+      IF EXISTS (SELECT 1 FROM public.accounting_links WHERE provider = _p AND entity_type = 'payment' AND local_id = NEW.id) THEN
+        PERFORM public.accounting_enqueue(_p, 'invoice', NEW.id, NULL, 'unpay');
+      END IF;
+    END IF;
   END IF;
   IF NEW.status = 'paid' AND NEW.paid_at IS NULL THEN NEW.paid_at := now(); END IF;
 
-  INSERT INTO public.invoice_events (invoice_id, from_status, to_status, reason, actor_id)
-  VALUES (NEW.id, OLD.status, NEW.status,
-          left(COALESCE(_reason, CASE WHEN _source IS NOT NULL THEN 'Recorded in ' || _source END), 1000),
-          auth.uid());
+  INSERT INTO public.invoice_events (invoice_id, kind, from_status, to_status, reason, source, actor_id)
+  VALUES (NEW.id, 'status', OLD.status, NEW.status, left(_reason, 1000), _source, auth.uid());
   RETURN NEW;
 END;
 $$;
@@ -168,6 +226,30 @@ REVOKE EXECUTE ON FUNCTION public.invoice_status_guard() FROM PUBLIC, anon, auth
 DROP TRIGGER IF EXISTS invoice_status_guard ON public.invoices;
 CREATE TRIGGER invoice_status_guard BEFORE UPDATE OF status ON public.invoices
   FOR EACH ROW EXECUTE FUNCTION public.invoice_status_guard();
+
+-- A payment seen in the accounting system doesn't re-pay an invoice while
+-- Shoplane is still taking its own payment back out of there (the job is
+-- waiting, running or gave up, and the payment is still linked).
+CREATE OR REPLACE FUNCTION public.accounting_mark_paid(_provider text, _invoice_id uuid, _paid_at timestamptz)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.accounting_queue
+    WHERE provider = _provider AND entity_type = 'invoice' AND local_id = _invoice_id
+      AND action = 'unpay' AND status IN ('queued', 'running', 'failed')
+  ) AND EXISTS (
+    SELECT 1 FROM public.accounting_links
+    WHERE provider = _provider AND entity_type = 'payment' AND local_id = _invoice_id
+  ) THEN
+    RETURN false;
+  END IF;
+  PERFORM set_config('app.accounting_source', _provider, true);
+  UPDATE public.invoices SET status = 'paid', paid_at = COALESCE(_paid_at, now()), updated_at = now()
+    WHERE id = _invoice_id AND status <> 'paid' AND status <> 'cancelled';
+  RETURN FOUND;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.accounting_mark_paid(text, uuid, timestamptz) FROM PUBLIC, anon, authenticated;
 
 -- Change an invoice's status, with a reason when one is needed.
 CREATE OR REPLACE FUNCTION public.set_invoice_status(_invoice_id uuid, _status text, _reason text DEFAULT NULL)
@@ -190,20 +272,105 @@ $$;
 REVOKE ALL ON FUNCTION public.set_invoice_status(uuid, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_invoice_status(uuid, text, text) TO authenticated;
 
--- Only drafts can be deleted (and the sample data, which Settings clears).
--- A sent invoice may be in the client's hands or the accounting system: cancel it.
+-- Once an invoice leaves draft, it and its lines change only through the
+-- functions here (which run as the owner). Through the API, only drafts can be
+-- edited or deleted, and only drafts can have their lines changed.
 DROP POLICY IF EXISTS "Only draft invoices can be deleted" ON public.invoices;
 CREATE POLICY "Only draft invoices can be deleted" ON public.invoices AS RESTRICTIVE FOR DELETE TO authenticated
-  USING (status = 'draft' OR invoice_number LIKE 'DEMO-%');
+  USING (status = 'draft');
+DROP POLICY IF EXISTS "Only draft invoices can be edited" ON public.invoices;
+CREATE POLICY "Only draft invoices can be edited" ON public.invoices AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING (status = 'draft') WITH CHECK (status = 'draft');
 
--- ─── 4. Saving an invoice in one go ─────────────────────────────────────────
+DROP POLICY IF EXISTS "Lines are added to drafts only" ON public.invoice_items;
+CREATE POLICY "Lines are added to drafts only" ON public.invoice_items AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (EXISTS (SELECT 1 FROM public.invoices i WHERE i.id = invoice_id AND (i.status = 'draft' OR i.is_demo)));
+DROP POLICY IF EXISTS "Lines change on drafts only" ON public.invoice_items;
+CREATE POLICY "Lines change on drafts only" ON public.invoice_items AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.invoices i WHERE i.id = invoice_id AND i.status = 'draft'))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.invoices i WHERE i.id = invoice_id AND i.status = 'draft'));
+DROP POLICY IF EXISTS "Lines are removed from drafts only" ON public.invoice_items;
+CREATE POLICY "Lines are removed from drafts only" ON public.invoice_items AS RESTRICTIVE FOR DELETE TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.invoices i WHERE i.id = invoice_id AND i.status = 'draft'));
 
--- _header: due_date, tax_rate, notes, discount_type, discount_value,
--- discount_reason, stripe_payment_url, payment_instructions.
--- _items: [{description, quantity, unit_price}].
--- A draft gets everything, with its lines replaced and totals worked out here.
--- A sent invoice only takes the payment link and how-to-pay text.
-CREATE OR REPLACE FUNCTION public.save_invoice(_invoice_id uuid, _header jsonb, _items jsonb)
+-- Settings → demo data: clears the sample invoices, whatever their status.
+CREATE OR REPLACE FUNCTION public.clear_demo_invoices()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE _n integer;
+BEGIN
+  PERFORM public.assert_verified_session();
+  IF NOT public.has_role(auth.uid(), 'admin') THEN
+    RAISE EXCEPTION 'Only an admin can clear the sample data' USING ERRCODE = '42501';
+  END IF;
+  DELETE FROM public.invoices WHERE is_demo;
+  GET DIAGNOSTICS _n = ROW_COUNT;
+  RETURN _n;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.clear_demo_invoices() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.clear_demo_invoices() TO authenticated;
+
+-- ─── 4. Receipt email ───────────────────────────────────────────────────────
+
+-- When an invoice becomes paid, however that happened, ask the payment-receipt
+-- function to email the client. It uses the same Vault config as automatic
+-- reminders; without it, the history says the receipt wasn't sent.
+CREATE OR REPLACE FUNCTION public.invoice_paid_receipt()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  _url text;
+  _secret text;
+BEGIN
+  IF to_regclass('vault.decrypted_secrets') IS NOT NULL AND to_regnamespace('net') IS NOT NULL THEN
+    -- Dynamic SQL so this still compiles and runs where Vault or pg_net are absent.
+    EXECUTE $q$SELECT max(decrypted_secret) FILTER (WHERE name = 'shoplane_project_url'),
+                      max(decrypted_secret) FILTER (WHERE name = 'shoplane_automation_secret')
+               FROM vault.decrypted_secrets
+               WHERE name IN ('shoplane_project_url', 'shoplane_automation_secret')$q$
+      INTO _url, _secret;
+  END IF;
+  IF COALESCE(_url, '') = '' OR COALESCE(_secret, '') = '' THEN
+    INSERT INTO public.invoice_events (invoice_id, kind, reason)
+    VALUES (NEW.id, 'receipt', 'Receipt not sent: automatic emails aren''t set up.');
+    RETURN NULL;
+  END IF;
+  EXECUTE 'SELECT net.http_post(url := $1, headers := $2, body := $3, timeout_milliseconds := 30000)'
+    USING rtrim(_url, '/') || '/functions/v1/payment-receipt',
+          jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || _secret),
+          jsonb_build_object('invoice_id', NEW.id);
+  RETURN NULL;
+EXCEPTION WHEN OTHERS THEN
+  -- A receipt must never stop a payment being recorded.
+  INSERT INTO public.invoice_events (invoice_id, kind, reason)
+  VALUES (NEW.id, 'receipt', left('Receipt not sent: ' || SQLERRM, 1000));
+  RETURN NULL;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.invoice_paid_receipt() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS invoice_paid_receipt ON public.invoices;
+CREATE TRIGGER invoice_paid_receipt AFTER UPDATE OF status ON public.invoices
+  FOR EACH ROW WHEN (NEW.status = 'paid' AND OLD.status IS DISTINCT FROM 'paid' AND NEW.client_id IS NOT NULL AND NOT NEW.is_demo)
+  EXECUTE FUNCTION public.invoice_paid_receipt();
+
+-- ─── 5. Saving an invoice in one go ─────────────────────────────────────────
+
+-- A draft: _header holds due_date, tax_rate, notes, discount_type,
+-- discount_value, discount_reason, stripe_payment_url, payment_instructions,
+-- and _items its lines [{description, quantity, unit_price}]. The lines are
+-- replaced and the totals worked out here.
+-- Once sent: only stripe_payment_url and payment_instructions can change, and
+-- _items must be null. Anything else is refused rather than dropped.
+DROP FUNCTION IF EXISTS public.save_invoice(uuid, jsonb, jsonb);
+CREATE FUNCTION public.save_invoice(_invoice_id uuid, _header jsonb, _items jsonb DEFAULT NULL)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -224,6 +391,14 @@ BEGIN
   END IF;
   SELECT status INTO _status FROM public.invoices WHERE id = _invoice_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Invoice not found' USING ERRCODE = 'P0002'; END IF;
+
+  IF _status <> 'draft' AND (_items IS NOT NULL OR EXISTS (
+    SELECT 1 FROM jsonb_object_keys(COALESCE(_header, '{}'::jsonb)) k
+    WHERE k NOT IN ('stripe_payment_url', 'payment_instructions')
+  )) THEN
+    RAISE EXCEPTION 'This invoice has been sent, so only its payment link and how-to-pay text can change'
+      USING ERRCODE = '22023';
+  END IF;
 
   UPDATE public.invoices SET
     stripe_payment_url = NULLIF(trim(_header->>'stripe_payment_url'), ''),

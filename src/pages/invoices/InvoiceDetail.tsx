@@ -22,8 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { toast } from "sonner";
 import { friendlyErrorMessage, friendlyErrorMessageSync } from "@/lib/friendlyError";
-import { sendEmail, invoiceSentEmailHtml, paymentReceivedEmailHtml } from "@/lib/email";
-import { formatDate } from "@/lib/format";
+import { sendEmail, invoiceSentEmailHtml } from "@/lib/email";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useCurrency } from "@/hooks/useCurrency";
 import InvoicePdfVersions from "@/components/invoices/InvoicePdfVersions";
@@ -158,38 +157,55 @@ export default function InvoiceDetail() {
 
   const handleSave = async () => {
     if (!invoice) return;
-    if (items.every((i) => !i.description.trim())) { toast.error("Add at least one line item"); return; }
-    if (discount.type === "percent" && discount.value > 100) { toast.error("A percentage discount can't be more than 100%"); return; }
+    const draft = invoice.status === "draft";
+    if (draft && items.every((i) => !i.description.trim())) { toast.error("Add at least one line item"); return; }
+    if (draft && discount.type === "percent" && discount.value > 100) { toast.error("A percentage discount can't be more than 100%"); return; }
     setSaving(true);
 
+    const payment = {
+      stripe_payment_url: invoice.stripe_payment_url || null,
+      payment_instructions: invoice.payment_instructions || null,
+    };
     const discountCols = discountColumns(subtotal, discount);
     // One transaction on the server: the lines are replaced and the totals worked out together.
-    const { error } = await supabase.rpc("save_invoice", {
-      _invoice_id: invoice.id,
-      _header: {
-        due_date: invoice.due_date || null,
-        tax_rate: invoice.tax_rate ?? 0,
-        notes: invoice.notes || null,
-        discount_type: discountCols.discount_type,
-        discount_value: discountCols.discount_value,
-        discount_reason: discountCols.discount_reason,
-        stripe_payment_url: invoice.stripe_payment_url || null,
-        payment_instructions: invoice.payment_instructions || null,
-      },
-      _items: items
-        .filter((i) => i.description.trim())
-        .map((i) => ({ description: i.description, quantity: i.quantity, unit_price: i.unit_price })),
-    });
+    // Once sent, only the payment link and how-to-pay text can change.
+    const { error } = await supabase.rpc("save_invoice", draft
+      ? {
+          _invoice_id: invoice.id,
+          _header: {
+            due_date: invoice.due_date || null,
+            tax_rate: invoice.tax_rate ?? 0,
+            notes: invoice.notes || null,
+            discount_type: discountCols.discount_type,
+            discount_value: discountCols.discount_value,
+            discount_reason: discountCols.discount_reason,
+            ...payment,
+          },
+          _items: items
+            .filter((i) => i.description.trim())
+            .map((i) => ({ description: i.description, quantity: i.quantity, unit_price: i.unit_price })),
+        }
+      : { _invoice_id: invoice.id, _header: payment, _items: null });
     if (error) {
       toast.error(friendlyErrorMessageSync(error, "Couldn't save the invoice. Nothing was changed."));
       setSaving(false);
       return;
     }
 
+    // Show what the server stored, not what the form guessed.
+    const [{ data: fresh }, { data: lineItems }] = await Promise.all([
+      supabase.from("invoices").select("*").eq("id", invoice.id).single(),
+      supabase.from("invoice_items").select("*").eq("invoice_id", invoice.id).order("id"),
+    ]);
+    const savedInvoice = fresh ?? invoice;
+    const savedItems = lineItems
+      ? lineItems.map((i) => ({ id: i.id, description: i.description, quantity: Number(i.quantity), unit_price: Number(i.unit_price) }))
+      : items;
+    setInvoice(savedInvoice);
+    setItems(savedItems);
+    setSavedSnapshot(editableSnapshot(savedInvoice, savedItems));
     toast.success("Invoice saved");
     setSaving(false);
-    setInvoice({ ...invoice, subtotal, tax_amount: taxAmount, total, ...discountCols });
-    setSavedSnapshot(editableSnapshot(invoice, items));
   };
 
   const handleDelete = async () => {
@@ -278,7 +294,7 @@ export default function InvoiceDetail() {
   };
 
   // Who changed the status, when and why.
-  const [history, setHistory] = useState<{ id: number; from_status: string | null; to_status: string; reason: string | null; actor: string; created_at: string }[]>([]);
+  const [history, setHistory] = useState<{ id: number; kind: string; from_status: string | null; to_status: string | null; reason: string | null; actor: string; created_at: string }[]>([]);
   const loadHistory = useCallback(async () => {
     if (!id || !canManage) return;
     const { data } = await supabase.from("invoice_events").select("*").eq("invoice_id", id).order("created_at", { ascending: false });
@@ -287,7 +303,12 @@ export default function InvoiceDetail() {
       ? await supabase.from("profiles").select("id, full_name").in("id", actorIds)
       : { data: [] as { id: string; full_name: string | null }[] };
     const names = new Map((people ?? []).map((p) => [p.id, p.full_name || "Someone"]));
-    setHistory((data ?? []).map((e) => ({ ...e, actor: e.actor_id ? names.get(e.actor_id) ?? "Someone" : "Accounting sync" })));
+    setHistory((data ?? []).map((e) => ({
+      ...e,
+      actor: e.actor_id ? names.get(e.actor_id) ?? "Someone"
+        : e.source ? PROVIDER_LABEL[e.source as keyof typeof PROVIDER_LABEL] ?? e.source
+        : "System",
+    })));
   }, [id, canManage]);
   useEffect(() => void loadHistory(), [loadHistory]);
 
@@ -308,6 +329,7 @@ export default function InvoiceDetail() {
   // Explicit Send/Resend to client: marks status `sent`, then notifies via in-app + email (+ push best-effort).
   const sendInvoiceToClient = async () => {
     if (!invoice?.client_id) { toast.error("This invoice has no client to send to."); return; }
+    if (isDirty) { toast.error("Save your changes first, so the client gets the invoice you see."); return; }
     if (sending) return;
     setSending(true);
     try {
@@ -316,7 +338,7 @@ export default function InvoiceDetail() {
       // The connected accounting system emails it when it's set to; Shoplane still notifies in the app.
       await notifyClient(
         `Invoice ${invoice.invoice_number}`,
-        `Total: ${fmt(total, invoice.currency)} — view and pay online.`,
+        `Total: ${fmt(Number(invoice.total) || 0, invoice.currency)} — view and pay online.`,
         accounting?.send_from === "provider",
       );
       pushToAccounting();
@@ -347,20 +369,9 @@ export default function InvoiceDetail() {
     setConfirmingPaid(true);
     try {
       if (!(await changeStatus("paid"))) return;
-      toast.success("Marked as paid.");
-      if (invoice.client_id) {
-        sendEmail({
-          to_user_id: invoice.client_id,
-          subject: `Payment received: ${invoice.invoice_number}`,
-          html: paymentReceivedEmailHtml(
-            invoice.invoice_number,
-            total,
-            invoice.currency ?? "USD",
-            formatDate(new Date().toISOString()),
-            `${window.location.origin}/invoices/${invoice.id}`,
-          ),
-        }).catch(() => {});
-      }
+      // The server emails the receipt and writes the outcome to History.
+      toast.success(invoice.client_id ? "Marked as paid. The client's receipt shows in History." : "Marked as paid.");
+      if (invoice.client_id) setTimeout(() => void loadHistory(), 8000);
     } finally {
       setConfirmingPaid(false);
     }
@@ -439,7 +450,7 @@ export default function InvoiceDetail() {
                 onClick={() =>
                   void notifyClient(
                     `Invoice ${invoice.invoice_number} reminder`,
-                    `Total: ${fmt(total, invoice.currency)} — view and pay online.`,
+                    `Total: ${fmt(Number(invoice.total) || 0, invoice.currency)} — view and pay online.`,
                   )
                 }
               >
@@ -766,7 +777,7 @@ export default function InvoiceDetail() {
             <CardContent className="space-y-2 text-sm">
               {history.map((e) => (
                 <div key={e.id}>
-                  <span className="font-medium">{e.from_status ?? "new"} → {e.to_status}</span>
+                  <span className="font-medium">{e.kind === "receipt" ? "Receipt email" : `${e.from_status ?? "new"} → ${e.to_status}`}</span>
                   <span className="text-muted-foreground"> · {e.actor} · {new Date(e.created_at).toLocaleString()}</span>
                   {e.reason && <p className="text-muted-foreground">{e.reason}</p>}
                 </div>
@@ -781,7 +792,7 @@ export default function InvoiceDetail() {
               <AlertDialogTitle>Mark {invoice.invoice_number} as not paid?</AlertDialogTitle>
               <AlertDialogDescription>
                 Say why. The reason is kept in the invoice history.
-                {accounting && ` Also remove the payment in ${PROVIDER_LABEL[accounting.provider]}, or it will be marked paid again.`}
+                {accounting && ` We'll also remove the payment in ${PROVIDER_LABEL[accounting.provider]}. Check the sync log to make sure it's gone, or the invoice may be marked paid again.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <Label htmlFor="f-unpay-reason" className="sr-only">Reason</Label>

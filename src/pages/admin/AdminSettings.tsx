@@ -260,7 +260,8 @@ export default function AdminSettings() {
       phone: settings.phone || null,
       address: settings.address || null,
       default_tax_rate: parseFloat(settings.default_tax_rate) || 0,
-      payment_terms_days: Math.min(365, Math.max(0, Math.round(Number(settings.payment_terms_days) || 0))),
+      // Blank means the usual 30 days; 0 (due on receipt) is kept.
+      payment_terms_days: String(settings.payment_terms_days).trim() === "" ? 30 : Math.min(365, Math.max(0, Math.round(Number(settings.payment_terms_days) || 0))),
       vat_number: settings.vat_number.trim() || null,
       default_payment_instructions: settings.default_payment_instructions.trim() || null,
       monthly_goal: parseFloat(settings.monthly_goal) || null,
@@ -397,7 +398,7 @@ export default function AdminSettings() {
     // 3. Clear any existing demo-tagged data so re-runs are idempotent
     await supabase.from("jobs").delete().like("title", "[DEMO]%");
     await supabase.from("appointments").delete().like("title", "[DEMO]%");
-    await supabase.from("invoices").delete().like("invoice_number", "DEMO-%");
+    await supabase.rpc("clear_demo_invoices");
 
     const today = new Date();
     const d = (offsetDays: number) => {
@@ -450,6 +451,7 @@ export default function AdminSettings() {
     const invoicesToInsert: any[] = [
       {
         invoice_number: "DEMO-001",
+        is_demo: true,
         client_id: clientId,
         job_id: completedJob?.id || null,
         status: "paid",
@@ -463,6 +465,7 @@ export default function AdminSettings() {
       },
       {
         invoice_number: "DEMO-002",
+        is_demo: true,
         client_id: clientId,
         job_id: null,
         status: "sent",
@@ -476,6 +479,7 @@ export default function AdminSettings() {
       },
       {
         invoice_number: "DEMO-003",
+        is_demo: true,
         client_id: clientId,
         job_id: null,
         status: "draft",

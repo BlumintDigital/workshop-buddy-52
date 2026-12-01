@@ -4,7 +4,7 @@
 -- only drafts can be deleted; new invoices get the workshop's how-to-pay text.
 
 begin;
-select plan(14);
+select plan(21);
 
 select public.provision_account('inv-admin@example.test', 'admin'),
        public.provision_account('inv-client@example.test', 'client');
@@ -17,6 +17,8 @@ update public.workshop_settings set payment_terms_days = 14, default_payment_ins
 
 insert into public.invoices (id, invoice_number, client_id, status)
 values ('00000000-0000-0000-0000-0000000f1001', 'INV-TEST-1', '00000000-0000-0000-0000-0000000f0002', 'draft');
+insert into public.invoices (id, invoice_number, client_id, status, is_demo)
+values ('00000000-0000-0000-0000-0000000f1002', 'DEMO-TEST-1', '00000000-0000-0000-0000-0000000f0002', 'sent', true);
 insert into public.invoice_items (invoice_id, description, quantity, unit_price, total)
 values ('00000000-0000-0000-0000-0000000f1001', 'Old line', 1, 10, 10);
 
@@ -57,14 +59,33 @@ select throws_ok($$ select public.set_invoice_status('00000000-0000-0000-0000-00
 select lives_ok($$ select public.set_invoice_status('00000000-0000-0000-0000-0000000f1001', 'sent', 'Transfer bounced') $$,
   'un-paying with a reason works');
 select results_eq(
-  $$ select from_status, to_status, reason from public.invoice_events where invoice_id = '00000000-0000-0000-0000-0000000f1001' order by id $$,
+  $$ select from_status, to_status, reason from public.invoice_events where invoice_id = '00000000-0000-0000-0000-0000000f1001' and kind = 'status' order by id $$,
   $$ values ('draft'::text, 'sent'::text, null::text), ('sent', 'paid', null), ('paid', 'sent', 'Transfer bounced') $$,
   'every status change is in the history, with the reason');
+
+-- Once sent, only the payment link and how-to-pay text change.
+select throws_ok($$ select public.save_invoice('00000000-0000-0000-0000-0000000f1001', '{"tax_rate": 0}', '[{"description": "Sneaky", "quantity": 1, "unit_price": 1}]') $$,
+  '22023', null, 'a sent invoice''s lines and totals can''t be saved');
+select lives_ok($$ select public.save_invoice('00000000-0000-0000-0000-0000000f1001', '{"payment_instructions": "Pay by card"}') $$,
+  'a sent invoice''s how-to-pay text can be saved');
+update public.invoices set total = 1, notes = 'changed' where id = '00000000-0000-0000-0000-0000000f1001';
+select throws_ok($$ insert into public.invoice_items (invoice_id, description, quantity, unit_price, total)
+  values ('00000000-0000-0000-0000-0000000f1001', 'Extra', 1, 1, 1) $$, '42501', null,
+  'lines can''t be added to a sent invoice through the API');
+
+select lives_ok($$ select public.clear_demo_invoices() $$, 'an admin can clear the sample invoices');
 
 delete from public.invoices where id = '00000000-0000-0000-0000-0000000f1001';
 reset role;
 select is((select count(*)::int from public.invoices where id = '00000000-0000-0000-0000-0000000f1001'), 1,
   'a sent invoice can''t be deleted');
+select results_eq(
+  $$ select total, notes, payment_instructions from public.invoices where id = '00000000-0000-0000-0000-0000000f1001' $$,
+  $$ values (216::numeric, 'Thanks'::text, 'Pay by card'::text) $$,
+  'a sent invoice can''t be edited directly through the API');
+select is((select count(*)::int from public.invoices where id = '00000000-0000-0000-0000-0000000f1002'), 0,
+  'clearing the sample invoices removes a sent sample invoice');
+select ok('invoice_events' = any(public.workshop_data_tables()), 'reset, backup and restore include the invoice history');
 
 select * from finish();
 rollback;
