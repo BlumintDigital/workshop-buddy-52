@@ -137,7 +137,7 @@ Admins have full access to every feature. Use this role for workshop owners and 
 - **Customise** — choose which cards you see and their order. Only you see your layout; **Reset to default** puts it back. Some cards are required and can't be hidden.
 - **Refresh** — reloads the figures.
 
-New admins also see a setup checklist on Today. It can be brought back from **Settings → General → Onboarding**.
+New admins also see a setup checklist on Today, including **Turn on email**: email is off until you turn it on, and until then clients get nothing by email. It can be brought back from **Settings → General → Onboarding**.
 
 ### 4.2 Users
 
@@ -163,6 +163,7 @@ New admins also see a setup checklist on Today. It can be brought back from **Se
   - **Shipping** — tell clients items are ready, record collections and courier shipments.
   - **Reports and costs** — reports, project profit and loss, and labour rates.
   - **Billing** — create, send and confirm invoices, the same as a manager.
+  - **Take payment** — take payment at the counter when handing over. Give it with **Shipping**.
 - **Edit access** for one person — tick extra permissions for just them. Permissions they already get from a team show ticked and greyed out.
 - **Hourly cost** — each person's labour cost per hour, used for project profit and loss and team reports. People without a rate show no labour cost. Hourly costs are private: only admins and people with Reports and costs see them.
 
@@ -205,7 +206,10 @@ Each code shows its uses and status: **Active**, **Disabled**, **Expired** or **
 
 - **General** — workshop name, **Type of workshop** (Industrial machine repair, Garage, Service fleet, or Marine & plant service; it sets the wording and the reception form for everyone, for example serial numbers and hours or registrations and mileage. You can switch between the types included in your plan; to add another, contact Shoplane), contact email, phone and address. These appear on invoices, PDFs, emails and the client portal. **Onboarding** brings back the admin setup checklist on Today.
 - **Billing**:
-  - **Default Tax Rate (%)** for new invoices.
+  - **Default Tax Rate (%)** — new invoices start at this rate.
+  - **Payment terms (days)** — an invoice sent with no due date is due this many days after it's sent (30 to start with).
+  - **VAT number** — printed on every invoice PDF. Leave it empty if you're not VAT registered.
+  - **How to pay** — for example your bank details. It's added to each new invoice and printed on the PDF. You can change it on any invoice.
   - **Project ID prefix** — 2 to 6 letters or numbers. EDL gives project IDs like EDL-202609-001 (prefix, year and month, then a number).
   - **Managers can approve purchases up to** — purchase orders above this amount need an admin.
   - **Overhead on project costs (%)** — added to materials, labour and shipping in profit and loss, to cover rent, power and tools.
@@ -216,9 +220,9 @@ Each code shows its uses and status: **Active**, **Disabled**, **Expired** or **
     - **Quote reminders**: a quote sent to the client and not yet accepted or declined. Reminds after the number of days you choose (3 by default), at most twice. Clients with a portal login get a link to the project; others get a fresh quote link to the address the quote was sent to.
     - **Overdue invoice reminders**: one email on each day you choose after the due date (7 and 21 by default), with a link to the invoice in the portal. Work is never paused or stopped automatically; that stays your decision.
     - **Collection reminders**: an item that's ready but where collection or delivery hasn't been arranged. Reminds after the days you choose (3 by default), at most twice, with a link to choose collection or delivery in the portal.
-  - Switching a reminder on never reaches back: only quotes sent, invoices falling due and items made ready after that moment count. Nothing is sent between 9pm and 8am UK time, and nothing is sent while email notifications are off under **Email**. Each reminder goes once; if a send fails it's shown as **Failed** and isn't retried. The last 20 reminders and the number that failed are listed under the switches.
+  - Switching a reminder on never reaches back: only quotes sent, invoices falling due and items made ready after that moment count. Nothing is sent between 9pm and 8am UK time, and nothing is sent while email notifications are off under **Email**. While email is off, a warning shows above the switches. Each reminder goes once; if a send fails it's shown as **Failed** and isn't retried. The last 20 reminders and the number that failed are listed under the switches.
 - **Branding** — your **Workshop Logo** (square, 512×512 px PNG recommended), a **Login Page Image** for the sign-in page, and **Brand Colors** (primary and accent). Colours preview live and apply to everyone once saved. If a colour is too light for white text, buttons use a darker shade so they stay readable. **Reset to default** restores Shoplane's colours.
-- **Email** — turn email notifications on or off, the **From Email Address** your emails come from, and the **Platform Support Email** that receives issue reports.
+- **Email** — turn email notifications on or off (they start off; while they're off, no email goes to anyone and Shoplane says so each time it would have sent one), the **From Email Address** your emails come from, and the **Platform Support Email** that receives issue reports.
 - **Integrations** — connect QuickBooks Online, Xero or any other finance system by webhook, when accounting sync is part of your plan. Sent invoices go there, and payments recorded there mark invoices paid in Shoplane. Choose the product or account and tax codes invoices post to, where payments go, who numbers invoices (**Keep Shoplane's numbers** or let the other system number them) and who emails them. **Test connection** checks it works, the **Sync log** shows every invoice sent with **Retry** for any that failed, and **Disconnect** stops syncing.
 - **Data**:
   - **Create Backup** — downloads all workshop data (projects, requests, quotes, tasks, time, stock, purchasing, shipping, invoices, teams and access, and settings) as a file to keep somewhere safe. Up to 5 backups an hour.
@@ -232,7 +236,7 @@ Each code shows its uses and status: **Active**, **Disabled**, **Expired** or **
 **Reports** needs the **Reports and costs** permission. Admins and managers have it. It has three tabs:
 
 - **Profit and loss** — every project, with what was charged against what it cost. Pick the **Received from** dates; filter by **Projects** (All, Still open, Finished, Cancelled) and **Outcome** (Profit, Loss, At risk, On track, Not priced); **Group by** client, stage, month received or person; and choose the **Columns**. The columns include:
-  - **Charged** — accepted quotes, less discounts. **Quoted, not accepted**, **Invoiced** and **Paid** sit alongside.
+  - **Charged** — what the client is charged before tax, after discounts and including any extra lines, in your base currency. While a project is open, it's its accepted quotes, or what's been invoiced if that's more. Once it's finished, it's its invoices. **Paid** counts part payments too. **Quoted, not accepted**, **Invoiced** and **Paid** sit alongside.
   - **Materials** — parts issued, less returns, at cost. **Parts still needed** shows what's requested but not yet issued.
   - **Labour** — hours × each person's hourly cost. **Estimated hours** and **Hours** compare plan with reality.
   - **Shipping**, **Overhead** (your Settings percentage), **Total cost**, **Profit** and **Margin**.
@@ -294,41 +298,50 @@ Things to know:
 - Every project starts at **Reception**. **New → Project** on Today, a day on the calendar, and **Log as a project** on an appointment all open the same intake form, filled in with what's already known. A project made from an appointment stays linked to it.
 - **Edit** changes the title, description, estimated hours, project lead, client, due date and priority. The **Project lead** is the person the client deals with; give out the work itself as tasks.
 - The **Status** menu can only move a project back a stage or cancel it, with a reason that's saved as a team note. Move forward with the buttons in the next step panel, so nothing skips its quote, quality check or handover.
-- **Close project** ends a project the client doesn't go ahead with. It keeps its ID and history, and your reason is kept as a team note. A cancelled project can be reopened at Received.
-- **Files** — upload drawings, photos and documents. Each file is **Team only** unless you mark it **Shared** with the client; files the client uploads show as **From client**.
+- **Close project** ends a project the client doesn't go ahead with. It keeps its ID and history, and your reason is kept as a team note. Any timer running on it is paused and its time so far is logged. Its tasks drop off My day, and can't be timed until it's reopened. A cancelled project can be reopened at Received.
+- **Files** — upload drawings, photos and documents. Each file is **Team only** unless you mark it **Shared** with the client; files the client uploads show as **From client**. Photos added on a task (on My day or at hand-off) show here too, labelled with the task. They stay with the team.
 - **Conversation** — two tabs. **Team notes** are only seen by your team, never the client: record findings, decisions and progress there. **Client messages** go to the client, who's notified. Notes written on tasks also appear in Team notes, marked with the task.
 - **Activity** — the full timeline: received, lead changes, handoffs, rework, parts requested and issued, quotes and change requests, quality check, the client being told it's ready, their collection or delivery choice, and anything handed over before payment.
 
 ### 5.3 Quotes and change requests
 
-- From a project in **Evaluation**, click **New quote**. Add lines (work or part, quantity and price), choose the currency, and optionally a discount (percentage or fixed, before tax, with a reason), a **Valid until** date and **Notes for the client**. Evaluation itself is free.
-- Save it as a draft, check it, then send it. The client accepts or declines in their portal. Accepting moves the project to **Approved**.
-- **Share link** — for a customer without a portal account (a walk-in or phone customer), share the sent quote by secure link. **Email it** to their address, or **Copy a link** to send by WhatsApp or text. They open it, see the lines and total, type their name and press **Approve** or **Decline**; no account needed. You're notified straight away, the project moves on, and the activity shows who decided by link. The link works until the quote's valid-until date (or 30 days), can only be used once, and making a new one stops the old one.
+- From a project in **Evaluation**, click **New quote**. Add lines (work or part, quantity and price), choose the currency, and optionally a **Valid until** date and **Notes for the client**. Quotes have no discount; add one on the invoice. Evaluation itself is free.
+- Save it as a draft, check it, then press **Send to client**. Shoplane emails the client a link to the quote, using the email on the project (one-off customers) or the client's own email. The message says who it went to. If there's no email, or emails are off, it says so: press **Share link** in the message to copy the link and send it yourself. The client can accept or decline from the link, or in their portal if they use it. Accepting moves the project to **Approved**.
+- Tax is added at your workshop's default tax rate. The client sees the subtotal, the tax and the total they'll be invoiced, in the portal, on the link page and in the email. The rate is fixed when the quote is sent.
+- **PDF** downloads the quote as a PDF, in the same layout as an invoice. Clients can download it from the portal too, for example to raise a purchase order.
+- After the **Valid until** date, the client can't accept the quote in the portal or by link. They're asked to get an updated quote. You can still record an acceptance you've agreed.
+- If the client declines, the next step panel shows the quote and their reason. Send a new quote, call the client, or close the project and arrange to return the item.
+- **Share link** — share a sent quote by secure link again, or with someone else. **Email it** (leave the address blank to use the email on file), or **Copy a link** to send by WhatsApp or text. They open it, see the lines and total, type their name and press **Approve** or **Decline**; no account needed. You're notified straight away, the project moves on, and the activity shows who decided by link. The link works until the quote's valid-until date (or 30 days), can only be used once, and making a new one stops the old one.
 - If the client tells you their decision by phone or email, use **Record acceptance** or **Record decline** so the project moves on. **Withdraw** takes back a quote you no longer stand by.
-- If the client agreed without a written quote, **Approve without a quote** moves the project straight to Approved.
+- If the client agreed without a written quote, **Approve without a quote** moves the project straight to Approved. Any quote still waiting for the client is withdrawn and its link stops working.
 - **Plan the work** — when a quote or change request is accepted, people with Project planning see **Plan the work from it?** on the project. Press **Plan the work** and choose what each line becomes: **A task** (with a title, estimated hours and a team), **A part** (sent to stores as one parts request) or **Leave out**. Shoplane makes a best guess for each line, and nothing is made until you press **Add**. Each line can only be planned once. **Not now** hides the offer on your device.
 - If the work changes after it has started, add a **Change request**: say **Why it's needed**, add the lines and any **Extra days needed**. An admin signs it off (**Sign off and send**, or **Don't approve**), then the client accepts or declines it, and the agreed total updates.
 - A quote or change request shows its status: **Draft**, **Waiting for admin sign-off**, **Waiting for client**, **Accepted**, **Declined** or **Withdrawn**. **Agreed with client** shows the running total of everything accepted.
 
 ### 5.4 Planning, teams and quality check
 
-- If the project has an accepted quote, use **Plan the work** (see 5.3) to make the tasks from its lines. Otherwise, or for anything extra, click **Add task** for each piece of work, for example Machining, then Electrical. Give it a title, details, a **Team**, optionally a **Person**, a **Due** date and **Estimated hours**. Leave the person empty for anyone in the team to take.
+- If the project has an accepted quote, use **Plan the work** (see 5.3) to make the tasks from its lines. Otherwise, or for anything extra, click **Add task** for each piece of work, for example Machining, then Electrical. You can add tasks before the project is approved too, for example to strip and assess a machine before quoting. These show on My day marked **Assessment**. Give it a title, details, a **Team**, optionally a **Person**, a **Due** date and **Estimated hours**. Leave the person empty for anyone in the team to take.
 - A task goes to the team first. The team lead or a member clicks **Take it**, or a manager assigns someone.
-- The person clicks **Start**, then **Hand off** when it's done: what was done, hours spent and the next step. Handoffs show in the project activity and on Goals, and tell whoever is next.
-- **Log time** records hours on a task for any day, with a note. Hours must be between 0 and 24 a day.
+- The person clicks **Start**, then **Hand off** when it's done: what was done, hours spent and the next step. Handoffs show in the project activity and on Goals, and tell whoever is next. **Start** runs the same timer as My day, and shows **Pause** while it runs. A task that was paused shows **Resume**.
+- If someone else takes a team task a moment before you, **Take it** says so and the task stays theirs.
+- **Time** in a task's menu lists the time logged on it: who, which day, how long, and whether it came from the timer, the hand-off or was typed in. Add time for any day, with a note. Hours must be between 0 and 24 a day. While a timer is running on the task, the person timing it can't add typed time too, so nothing is counted twice. Planners can log time for someone else, under that person's name.
+- Correct or remove a time entry with the pencil or bin (press **Remove** to confirm). You can fix your own; planners, managers and admins can fix anyone's. Days must be in the last year and not in the future. A corrected timer entry is marked **corrected**. The task shows the hours logged next to its estimate.
+- If any photos fail to upload at hand-off, you're told how many. Add them again from the task or **Files**.
 - Each task's menu has **Edit task**, **Assign to someone in the team**, **Reopen task** and **Delete task**.
 - Give tasks estimated hours where you can: Goals uses them to share the quote's value between the tasks.
 - When every task is handed off, click **Start quality check**. Someone with the Quality check permission (usually the Management team) checks the finished work:
-  - **Pass quality check** — the project becomes **Ready to ship**, shipping is told, and a draft invoice is made (see 5.7).
-  - **Send back for rework** — tick the tasks that need rework and say **What needs fixing**. Each ticked task gets a rework task for the same team and person, marked **Rework**.
+  - **Pass quality check** — the project becomes **Ready to ship**, shipping is told, and a draft invoice is made (see 5.7). If the workshop has a checklist, tick every item first. If a task is still open (for example one added during the check), Pass lists it. Send the project back so it gets done, or tick **Close it without doing it**.
+  - **Send back for rework** — tick the tasks that need rework and say **What needs fixing**. Each ticked task gets a rework task for the same team and person, marked **Rework**. If tasks are still open, you can send it back without ticking any: the open tasks are the work.
+- If you worked on the project yourself (you were given a task on it, handed one off or logged time), the Pass window warns you. An admin can make it a rule that someone else must pass it.
+- Admins set the checklist and that rule in **Settings → General → Quality check**. The ticked checklist is kept in the project's activity.
 
 ### 5.5 Inventory
 
 **Inventory** has its own portal with five sections:
 
-- **Parts requests** — parts asked for by project teams. For each line, **Issue** it from stock (choose the stock item and quantity; stock goes down and the cost is added to the project), **Order** it (adds it to a draft purchase order for a supplier) or **Cancel** it. Lines show **To issue**, **On order**, **Issued** or **Cancelled**.
-- **Stock** — your items, with quantity, unit, cost, minimum level and location. **Add item** with name, SKU or part number, category, unit (pcs, m, kg, L), unit cost, opening stock, **Reorder when at or below**, usual order quantity, supplier, shelf location and notes. Use **Adjust stock** to change quantities so every change is recorded: **Add stock** (a delivery without a purchase order), **Remove stock** (damaged, lost or used in-house) or **Set the exact count** (stocktake), each with a reason. Filter by **Low stock** to see what needs reordering. Costs are averaged as new stock arrives.
-- **Purchases** — purchase orders to suppliers. **New purchase order**: choose the supplier and currency, add lines (stock items, or new and non-stock items) with quantities and unit costs, an expected delivery date and notes, and attach the **Supplier quote** so the approver can check the price. Then **Submit for approval**. Orders up to the manager limit in Settings can be approved by someone with Approve purchases; larger ones need an admin. The approver can **Approve** or **Reject** with a reason. Once approved, **Mark as ordered**, then **Receive goods**: enter what actually arrived, stock goes up, and parts ordered for a project are ready to issue. Orders show **Draft**, **Waiting for approval**, **Approved, not ordered**, **Rejected**, **On order**, **Received** or **Cancelled**.
+- **Parts requests** — parts asked for by project teams. For each line, **Issue** it from stock (choose the stock item and quantity; stock goes down and the cost is added to the project), **Order** it (adds it to a draft purchase order for a supplier) or **Cancel** it. A line on a draft order comes off the draft when cancelled; on an order that's been submitted, cancel the order first. A line can only be on one purchase order at a time; it then shows which one, for example **On PO-202611-003**, and the team sees **Being ordered**. Lines show **To issue**, **On order**, **Issued** or **Cancelled**. **Waiting** lists every open request, oldest first. **Done** shows the newest 100; **Show older requests** loads more.
+- **Stock** — your items, with quantity, unit, cost, minimum level and location. **Add item** with name, SKU or part number, category, unit (pcs, m, kg, L), unit cost, opening stock (part units are fine, such as 2.5 L), **Reorder when at or below**, usual order quantity, supplier, shelf location and notes. Use **Adjust stock** to change quantities so every change is recorded: **Add stock** (a delivery without a purchase order), **Remove stock** (damaged, lost or used in-house) or **Set the exact count** (stocktake), each with a reason. The change is made to the stock as it is at that moment, so parts issued while the dialog was open aren't lost. Filter by **Low stock** to see what needs reordering. Costs are averaged as new stock arrives. Each part issued to a project keeps the cost it had on the day, so a finished project's parts cost doesn't change when new stock arrives at a different price.
+- **Purchases** — purchase orders to suppliers. **New purchase order**: choose the supplier and currency, add lines (stock items, or new and non-stock items) with quantities and unit costs, an expected delivery date and notes, and attach the **Supplier quote** so the approver can check the price. Then **Submit for approval**. Orders up to the manager limit in Settings can be approved by someone with Approve purchases; larger ones need an admin. The approver can **Approve** or **Reject** with a reason. Nobody can approve an order they started or submitted, except an admin. Once approved, **Mark as ordered**, then **Receive goods**: enter what actually arrived and stock goes up. If you enter more than is still to come, tick **More arrived than ordered** to confirm it. Parts ordered for a project are issued straight to it, so nobody else takes them; untick the box to put them on the shelf instead. Parts for a project that's been closed or shipped go on the shelf. A part delivery keeps the line on order until the rest arrives. If the supplier can't deliver, **Cancel order** with a reason. Anything already received stays in stock, and parts still to come go back to **Parts requests**. Orders show **Draft**, **Waiting for approval**, **Approved, not ordered**, **Rejected**, **On order**, **Received** or **Cancelled**.
 - **Suppliers** — the companies you buy from: name, contact person, phone, email, address and notes such as account number, lead times and minimum order.
 - **Usage by project** — parts issued to each project and their cost, for any period.
 
@@ -336,29 +349,41 @@ Things to know:
 
 **Shipping** lists projects that have passed quality check, until they're collected or dispatched, in four tabs: **Ready**, **Waiting for client**, **Arranged** and **Shipped**.
 
-1. **Tell the client** it's ready, with an optional message (for example your opening hours). They get an email and an in-app notice.
+1. **Tell the client** it's ready, with an optional message (for example your opening hours). They get an in-app notice, and an email when email is on. If the email didn't go, Shoplane tells you.
 2. The client chooses **Collect it** (and who's collecting) or **Deliver it** (and the address) in their portal.
 3. **Hand over** records how it left:
    - **Collection** — who collected it, an optional ID check and phone number, and the vehicle and registration.
-   - **Delivery** — the courier, tracking number and an optional tracking link (starting with https://), plus the shipping cost.
+   - **Delivery** — the courier, tracking number and an optional tracking link (starting with https://), plus the shipping cost. Billing gets a note with the cost, so it can be charged to the client.
    - Add any documents; the client can see them on their project. The project becomes **Shipped**.
 
-Each card shows whether the project is **paid**, **invoiced but unpaid**, **not invoiced yet**, or a walk-in to bill directly. Handing over something that isn't paid for asks **Why is it leaving before payment?**; the reason is kept as a team note and in the project activity. The client's collection or delivery date also appears in the calendar and follows any change they make.
+Each card shows whether the project is **paid**, **invoiced but unpaid**, **not invoiced yet**, or a walk-in to bill directly. A project is paid only when every invoice on it is paid: with a paid deposit and an unpaid final invoice, the card says **1 of 2 invoices not paid**, and **Hand over** shows how much is still owed on sent invoices (less any part payments, plus a walk-in's draft). If every invoice is paid but together they come to less than the agreed price (for example only a deposit was invoiced), the card says **Not fully invoiced**. Handing over something that isn't paid for asks **Why is it leaving before payment?**; the reason is kept as a team note and in the project activity. The client's collection or delivery date also appears in the calendar and follows any change they make.
+
+**Take payment** — if the customer pays at the counter, press **Take payment** in the hand-over box. Enter the amount (it starts at what's owed), how they paid and an optional reference, then **Record payment**. A part payment is fine; the rest stays owed. If a project has more than one invoice, the oldest is paid first. A portal client's invoice must be sent before it can be paid. You need the **Billing** permission, or **Shipping** with **Take payment**.
+
+If a project is moved back for more work, or closed, it leaves Shipping straight away and shipping is told. Any collection or delivery booked for it is cancelled, and a client who was told it was ready, or had booked, is told. Closing a project also cancels the automatic draft invoice if nobody has changed it and no payment is recorded on it; billing is told about any other draft, so they can decide. **Shipped** shows the latest hand-overs first; **Show more** loads older ones.
 
 ### 5.7 Invoices
 
 **Invoices** lists all invoices with tabs for **Overdue**, **Drafts**, **Sent** and **Paid**, and search.
 
 - **Automatic drafts** — when a project passes its quality check, a draft invoice is made from the accepted quote and approved changes, and everyone who handles billing is told. Check it and send it.
+- **Walk-in customers** — a project with no portal account gets an invoice too, billed to the name and email Reception took. You can't send it in the portal, so download the **PDF** and give or email it to them. You can record its payment while it's still a draft.
 - **Create invoice** on a project also starts from the accepted quote. It warns if the lines differ from the agreed price, and if the project already has an invoice. If the project has no accepted quote, add the lines yourself.
-- **New invoice** starts one from scratch: choose the client, due date, tax rate, currency and notes, and add line items (description, quantity, unit price). A **Live Preview** updates as you type. For a currency other than your base currency, the exchange rate is filled in automatically, or enter it yourself.
+- **New invoice** starts one from scratch: choose the client, due date, tax rate, currency and notes, and add line items (description, quantity, unit price). The tax rate starts at your default from **Settings → Billing**. A **Live Preview** updates as you type. For a currency other than your base currency, the exchange rate is filled in automatically, or enter it yourself.
+- **Due date** — leave it empty and it's set from your payment terms when you send the invoice.
 - **Discount** — none, a percentage or a fixed amount, with a reason.
-- **Payment Link** — paste any payment page address (for example a Stripe payment link). The client sees a **Pay Now** button once the invoice is sent. Without a link, the **Payment Instructions** (for example your bank details) are shown instead.
-- **Send to client** — marks it sent and notifies the client in the app, by email, and by push if they've turned it on. **Resend to client** sends it again.
+- **Payment Link** — paste any payment page address (for example a Stripe payment link). The client sees a **Pay Now** button once the invoice is sent. Without a link, the **Payment Instructions** (for example your bank details) are shown instead. New invoices start with the **How to pay** text from Settings. Both are printed on the PDF until the invoice is paid.
+- **Save Changes** saves the lines and totals together. If the save fails, nothing changes. Lines, tax and discount can only be changed on a draft. Once sent, only the payment link and payment instructions can change.
+- **Send to client** — marks it sent and notifies the client in the app, by email, and by push if they've turned it on. If the email didn't go, for example because email is off, the message says so. **Resend to client** sends it again. Save your changes first: you can't send with unsaved edits.
 - **Remind client** — sends a reminder with the total.
-- **Mark payment received** records payment. If the client has already pressed **I've paid**, it shows **Confirm payment received** instead.
-- **PDF** downloads the invoice; each PDF is saved as a version you can download again later.
-- **Mark as** changes the status from the list. Admins can **Delete** an invoice; this can't be undone.
+- **Record payment** records money received: the amount, the date it was paid, how (card, cash, bank transfer, cheque or other) and an optional reference. Record part of the total if that's all they paid; the invoice shows **Part paid** and what's left. It becomes **Paid** once its payments cover the total, dated the day the last payment arrived. Each invoice lists its payments. If the client has already pressed **I've paid**, the button shows **Confirm payment received** instead. Marking an invoice **Paid** from the status menu records whatever was still owed as one payment.
+- **Receipt** — when an invoice becomes paid (its payments cover the total, or it's marked paid from the list or by your accounting system), the client is emailed a receipt. A part payment doesn't send one. **History** shows whether it was sent.
+- **Void** a payment that was entered by mistake or bounced, and say why. It stays in the list, struck through, and no longer counts; a paid invoice goes back to **Sent**, and **History** records the change with your reason. An invoice with payments on it can't be cancelled or deleted until they're voided (voided payments still block deleting: cancel it instead).
+- **PDF** downloads the invoice; each PDF is saved as a version you can download again later. It shows your VAT number if you've set one.
+- **Status** — an invoice moves forward only: Draft → Sent → Overdue → Paid, or Cancelled. Nothing goes back to Draft, and Cancelled is final. **Mark as** in the list offers the quick moves. Send a draft, or mark a paid invoice as not paid, from the invoice itself.
+- **Not paid** — to move a paid invoice back to unpaid, void its payments, or, if it was marked paid without a recorded payment, choose its status on the invoice and say why. If an accounting system is connected, Shoplane removes the payment it recorded there too; check the sync log to make sure it's gone. A payment made in the accounting system itself stays there: remove it there, and until that system shows a different payment, Shoplane won't mark the invoice paid from it again.
+- **History** — every status change, who made it (or **System**, or your accounting system), when, and the reason. It also shows what happened to the receipt email.
+- **Delete** — admins can delete a draft with no payments. A sent invoice can't be deleted; cancel it instead. Cancelling also voids it in a connected accounting system.
 - Statuses: **Draft** (the client can't see it), **Sent**, **Paid**, **Overdue** (past its due date and unpaid) and **Cancelled**.
 - With an accounting system connected (4.6), sent invoices and payments sync automatically. Each invoice shows where it stands in the connected system, with **Sync now** if it didn't get there.
 - **Today** shows drafts waiting to be sent and finished projects with no invoice.
@@ -373,14 +398,17 @@ Each card shows whether the project is **paid**, **invoiced but unpaid**, **not 
 **Reception** is where every project starts. It has two tabs.
 
 - **Log a machine** — record a machine as it arrives:
-  1. Choose a portal **Client**, or enter a walk-in or phone customer's **Name**, **Phone** and optional **Email**.
+  1. Choose a portal **Client**, or enter a walk-in or phone customer's **Name**, **Phone** and optional **Email** under **One-off**. One-off customers who've been in before can be found by name or phone in **Been in before?**, so you don't type them again.
   2. **Been in before?** Pick it from the client's assets shown under the client, or type its registration, serial or fleet number in the find box. Picking it fills in its details and adds this project to its service history.
   3. Describe **What's come in**, the **Make and model**, its **Registration** or **Serial number** (whichever your workshop uses), the current **reading** (running hours or mileage), the **Reported problem** in the customer's words, what it was **Received with**, and its **Condition on arrival**.
   4. **Add photos**. Arrival photos are locked once saved and the client can see them. Leave **Save to the customer's machines** (or vehicles, or equipment) ticked so a first-time item is added to the asset register with this project as its first visit.
-  5. Choose **What the customer wants**: **Evaluation** (assess it first, free), **Quote** (price it before work starts) or **Approved job** (work can begin). Set the **Priority** (Low, Normal, High, Urgent) and an optional **Wanted by** date.
+  5. Choose **What the customer wants**: **Evaluation** (assess it first, free), **Quote** (price it before work starts) or **Approved job** (work can begin). For an approved job, record **The client's go-ahead**: who agreed, how (in person, by phone or by email) and, if they set one, how much they agreed to spend. Set the **Priority** (Low, Normal, High, Urgent) and an optional **Wanted by** date.
   6. Save. The project is created with its permanent ID and its page opens. If it's linked to an asset, the project's **Intake** card has a **Service history** link.
-- **Client requests** — repair and quote requests sent from the client portal, with their priority and preferred date. **Receive item** when the machine arrives and it becomes a project. **Decline** with a reason; the client sees your reason in the portal and is notified.
+- **Client requests** — repair and quote requests sent from the client portal, with their priority and preferred date. **Accept and book drop-off** picks a date and time for the client to bring it in (you're warned if that time is already booked): they get an email and a notice, and the booking shows in **Due in today** on the day. **Receive item** when the machine arrives and it becomes a project. Requests start as a **Quote**, so a price is agreed before work begins. **Decline** with a reason; the client sees your reason in the portal and is notified.
+- **Due in today** lists today's bookings that haven't been logged yet. **Receive** opens the intake form filled in from the booking (and its request and asset, if any).
 - **Received this week** lists the latest machines with their stage, so the front desk can answer "where's my machine?" without leaving the page.
+
+**Correcting intake details.** On a project's **Intake** card, **Edit intake** corrects the customer's contact details (one-off customers), make and model, serial number, registration, reading, what it came with and its condition. Tick **Also correct** to fix the saved asset too. Arrival photos can't be changed. **Record go-ahead** saves who agreed to the work, how, and up to how much; it shows on the Intake card and the job card. Reception and Project planning can do both.
 
 Staff need the Reception permission to use this page.
 
@@ -410,8 +438,9 @@ Scanning a project's code with a phone opens that project in Shoplane, for anyon
 
 ### 5.10 Appointments and calendar
 
-- **Appointments** — every booking, in **Upcoming**, **Today** and **Past** tabs. **New appointment**: title, client, date, time, type, duration in minutes and notes. Change an appointment's status with **Mark as** (for example Confirmed, Completed or Cancelled), or **Edit** or **Delete** it. **Export to calendar** downloads the bookings for Outlook, Google or Apple Calendar.
-- **An appointment's page** — its details and notes. **Log as a project** turns it into a project at Reception, linked to the appointment.
+- **Appointments** — every booking, in **Upcoming**, **Today** and **Past** tabs. **New appointment**: title, client, date, time, type, duration in minutes and notes. An appointment you make is confirmed straight away and the client is emailed. Change an appointment's status with **Mark as** (for example Confirmed, Completed or Cancelled), or **Edit** or **Delete** it. Marking a booking **Confirmed** or **Cancelled** tells the client by email and in the portal. **Export to calendar** downloads the bookings for Outlook, Google or Apple Calendar. If you pick a time that's already booked, you're warned. You can still save it, for example when you have several bays.
+- **Client bookings** — when a client books in the portal, admins, managers and Reception are notified (if **New appointments** is on in Settings). Clients can only book a free slot, every half hour from 09:00 to 17:00. Each client can have up to 3 bookings waiting to be confirmed. Clients can't change or cancel a booking themselves: they contact you.
+- **An appointment's page** — its details, what the client said it's for, and notes. **Log as a project** turns it into a project at Reception, linked to the appointment. People with Reception or Project planning can open bookings and change their status. Only people with Reception can log them.
 - **Calendar** — projects by due date and appointments, by **Month** or **Week**. Show projects, appointments or both, and filter by status and priority. Figures at the top show projects due this month, appointments and overdue projects. Click a day to see its events, or **Create Job** to start a project due that day. Drag a project to another day to change its due date.
 - Collections and deliveries appear on the calendar by themselves once the client has chosen, and follow any change they make.
 
@@ -456,14 +485,14 @@ Staff focus on the tasks given to them and their teams.
 **My day** is your home page, built to use on a phone:
 
 - **Task in hand** — the task you're working on, with **Start**, **Pause**, **Hand off**, **Add photo**, **Request part** and **Open project**.
-- **My other tasks** — the rest of your tasks, marked **Urgent**, **High priority**, **Late** or **Rework**, with **Start**.
-- **Waiting in your teams** — tasks given to your teams that nobody has taken yet. **Take it** makes one yours.
+- **My other tasks** — the rest of your tasks, marked **Urgent**, **High priority**, **Late**, **Rework** or **Assessment** (a project still being assessed or quoted), with **Start**. A task you paused shows **Resume** and **Hand off**.
+- **Waiting in your teams** — tasks given to your teams that nobody has taken yet. **Take it** makes one yours. If a colleague took it first, you're told.
 - **Projects you lead** — projects where you're the person the client deals with.
 - **Today's bookings** — your appointments today.
 
-**Start** starts a timer on the task. The running time shows on the task and at the top of the page, and it keeps running if you reload or switch phones. **Pause** stops it and logs the time on the task, to the nearest minute. Only one timer runs at a time: starting another task pauses the first. **Hand off** stops the timer too and logs its time, so the hand-off form doesn't ask for hours. If the task is given to someone else, your timer on it stops and logs your time. Press **Pause** when you leave for the day; **Start** again in the morning to carry on. If you forget, the timer pauses itself at the workshop's closing time (18:00 unless an admin changes it in **Settings → General**) and logs your time only up to closing. My day tells you about it the next time you open it; if you worked later, add the extra time on the project. With no closing time set, My day reminds you after 10 hours that the timer is still running, and a timer left running logs at most 24 hours.
+**Start** starts a timer on the task. The running time shows on the task and at the top of the page, and it keeps running if you reload or switch phones. **Pause** stops it and logs the time on the task, to the nearest minute. Only one timer runs at a time: starting another task pauses the first. **Hand off** stops the timer too and logs its time, so the hand-off form doesn't ask for hours. If the task is given to someone else, your timer on it stops and logs your time. Press **Pause** when you leave for the day; **Start** again in the morning to carry on. If you forget, the timer pauses itself at the workshop's closing time (18:00 unless an admin changes it in **Settings → General**) and logs your time only up to closing. My day tells you about it the next time you open it; if you worked later, add the extra time under **Time** on the task. With no closing time set, My day reminds you after 10 hours that the timer is still running, and a timer left running logs at most 24 hours. If it logged too much, correct it under **Time** on the task. If your timer is on a task that's no longer in your list (for example its project was just closed), the timer at the top of the page has its own pause button.
 
-**Add photo** opens your phone's camera. The photo goes in the project's **Files**, for your team only. **Request part** asks stores for parts for the task, as on the project page.
+**Add photo** opens your phone's camera. The photo is saved on the task and shows in the project's **Files**, for your team only. **Request part** asks stores for parts for the task, as on the project page.
 
 My day updates by itself when a planner gives you a task or someone takes one from your team.
 
@@ -473,8 +502,8 @@ My day updates by itself when a planner gives you a task or someone takes one fr
 
 - **Start** your task, then **Hand off** to the next team with what you did, the hours and the next step.
 - **Take it** for a task waiting in your team.
-- **Log time** against a task for any day.
-- **Request parts** from inventory: pick from stock or describe a part stores doesn't keep, add how many, when it's needed by and a note for stores. You're told when they're ready. **Take back unused parts** returns spares to stock and takes them off the project's cost.
+- See and correct your time under **Time** in the task's menu, and add time for any day.
+- **Request parts** from inventory: pick from stock or describe a part stores doesn't keep, add how many, when it's needed by and a note for stores. You're told when they're ready. Asked for the wrong part? **Cancel** it while it still says **Waiting for stores** and none of it has been issued. **Take back unused parts** returns spares to stock and takes them off the project's cost.
 - Add **Team notes**, which only staff see, and reply to the client in **Client messages**.
 - Add photos and files, shared with the client or kept to the team.
 
@@ -506,7 +535,7 @@ The client portal is your window into the work the workshop is doing for you.
 
 **Your orders** is your home page:
 
-- **Quotes waiting for your decision**, with **See the lines and details**, accept, and **Decline** (with an optional reason, for example price or timing). **Keep quote** goes back without declining.
+- **Quotes waiting for your decision**, with the total including tax, **See the lines and details**, accept (you see every line and the total before you confirm), and **Decline** (with an optional reason, for example price or timing). **Keep quote** goes back without declining.
 - **In progress** — your projects and where each one is.
 - **Coming up** — your next appointments.
 - Invoices to pay, with links to **All projects**, **All invoices** and **All bookings**.
@@ -516,13 +545,13 @@ If your profile is missing details, a reminder offers **Update profile**.
 
 ### 7.2 My projects
 
-**Projects** is everything you have with the workshop in one list: quotes waiting for your decision at the top (**Review and decide**), then requests the workshop hasn't received yet, then your projects. Each shows its state: **Waiting for the workshop**, **Declined by the workshop**, **In the workshop**, **Ready**, **Collected or delivered** or **Cancelled**. **Cancel request** withdraws a request the workshop hasn't received yet.
+**Projects** is everything you have with the workshop in one list: quotes waiting for your decision at the top (**Review and decide**), then requests the workshop hasn't received yet, then your projects. Each shows its state: **Waiting for the workshop**, **Accepted: bring it in**, **Declined by the workshop**, **In the workshop**, **Ready**, **Collected or delivered** or **Cancelled**. **Cancel request** withdraws a request the workshop hasn't received yet.
 
 Open a project to see:
 
 - Where it is: Received, Evaluation, Quote, In progress, Quality check, Ready, Shipped.
 - The photos taken when your machine arrived (**Condition on arrival**).
-- **Quotes and changes** to **accept or decline**, with the total agreed so far. Telling the workshop why you declined helps them send a better option.
+- **Quotes and changes** to **accept or decline**, with the tax and total, a **Download PDF** button and the total agreed so far. You confirm an acceptance after checking the lines. A quote past its valid-until date can't be accepted: ask the workshop for an updated one. Telling the workshop why you declined helps them send a better option. After you decline, the project shows **Quote declined** until the workshop gets in touch.
 - **Messages** — the conversation with the workshop. Questions go straight to the team. You can add files too.
 - **Files** the workshop has shared with you.
 - **Invoices** for the project.
@@ -533,12 +562,12 @@ Open a project to see:
 Press **New request** on Your orders or Projects to ask the workshop for work:
 
 1. Choose **Request a quote** (a price before work begins) or **Request a repair** (ask them to take on the work).
-2. Give it a short **Title** and the **Details**, a **Priority** and an optional **Preferred date**.
-3. Send it. It shows at the top of Projects until the workshop's reception receives it; then it becomes a project in the same list. If the workshop declines it, you see their reason.
+2. Give it a short **Title** and the **Details**, a **Priority** and an optional **Preferred date**. If you have machines or vehicles saved, pick which one it's for.
+3. Send it. It shows at the top of Projects as **Waiting for the workshop**. When the workshop accepts it, it shows **Accepted: bring it in**, and you get an email with the drop-off date and time (it's also in **Appointments**). Once they receive it, it becomes a project in the same list. If the workshop declines it, you see their reason.
 
 ### 7.4 Appointments and invoices
 
-- **Appointments** — your bookings. **Book Appointment**: give it a title, choose the type (**Consultation**, **Repair** or **Inspection**) and a date, then pick one of the **Available Time Slots**. **Export** adds your bookings to your own calendar. Collections and deliveries appear here by themselves once you've chosen one on your project.
+- **Appointments** — your bookings. **Book Appointment**: give it a title, choose the type (**Consultation**, **Repair** or **Inspection**), optionally which machine or vehicle it's for and what it's for, and a date, then pick one of the **Available Time Slots**. Times someone else has booked are crossed out. You can have up to 3 bookings waiting to be confirmed. To change or cancel one, contact the workshop. A new booking shows **Booking received** until the workshop confirms it; you get an email when it's confirmed or cancelled. **Export** adds your bookings to your own calendar. Collections and deliveries appear here by themselves once you've chosen one on your project.
 - **Invoices** — **To pay** and **Paid**. Open an invoice to see its lines and download a PDF. **Pay now** opens the workshop's payment page when there is one; otherwise the payment instructions are shown. After paying another way, press **I've paid**: the invoice shows **Payment submitted — awaiting confirmation** until the workshop confirms it.
 
 ### 7.5 Collection or delivery
@@ -596,7 +625,7 @@ You'll be told when a quote is ready, when work starts, when it passes quality c
 
 ### 8.3 Parts and purchasing {roles: admin,manager,staff}
 
-A team requests parts on the project → inventory issues them from stock, or orders them on a purchase order if they're out of stock → the order is approved within the limits in Settings → marked ordered → received into stock → issued to the project. Every movement records who, when and for which project, and its cost counts towards the project's profit and loss. Unused parts can be taken back into stock.
+A team requests parts on the project → inventory issues them from stock, or orders them on a purchase order if they're out of stock → the order is approved by someone other than the person who started or submitted it, within the limits in Settings → marked ordered → received and issued straight to the project. Every movement records who, when, for which project and at what cost, and that cost counts towards the project's profit and loss. Unused parts can be taken back into stock.
 
 ### 8.4 Appointment scheduling {roles: admin,manager}
 
@@ -608,7 +637,7 @@ A team requests parts on the project → inventory issues them from stock, or or
 
 ### 8.5 Invoice lifecycle {roles: admin,manager}
 
-Draft (made at quality-check pass, from a project, or by hand) → Sent → Paid, or Overdue if it passes its due date unpaid. A client can press I've paid, which you then confirm. Each change is logged. Shipping can see the status, so nothing leaves unpaid without a recorded reason.
+Draft (made at quality-check pass, from a project, or by hand) → Sent → Paid, or Overdue if it passes its due date unpaid. Sending sets the due date from your payment terms if it's empty. A client can press I've paid, which you then confirm. The client gets a receipt whenever an invoice becomes paid. Nothing goes back to Draft; a sent invoice is cancelled, not deleted; un-paying needs a reason. Each change is kept in the invoice's History. Shipping can see the status, so nothing leaves unpaid without a recorded reason.
 
 ### 8.6 Your invoices {roles: client}
 

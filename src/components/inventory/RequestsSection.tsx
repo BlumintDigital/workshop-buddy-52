@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fetchProfileNames } from "@/lib/profileNames";
 import { formatDate } from "@/lib/format";
+import { formatQty } from "@/lib/inventory";
 import { projectPath } from "@/lib/projects";
 import type { StockItem, Supplier } from "@/components/inventory/StockSection";
 
@@ -38,46 +39,58 @@ const LINE_STATE: Record<string, { label: string; tone: StatusTone }> = {
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
+/** Purchase orders a request line can still arrive on. */
+const LIVE_PO = ["draft", "pending_approval", "approved", "ordered"];
+const DONE_PAGE = 100;
+
 /** Parts the workshop has asked for, grouped by project, with issue and order actions for stores. */
 export default function RequestsSection({ canManage, suppliers }: { canManage: boolean; suppliers: Supplier[] }) {
   const [requests, setRequests] = useState<Request[]>([]);
   const [stock, setStock] = useState<StockItem[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [poByLine, setPoByLine] = useState<Record<string, string>>({});
+  const [openCount, setOpenCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("open");
+  const [doneLimit, setDoneLimit] = useState(DONE_PAGE);
   const [issuing, setIssuing] = useState<{ request: Request; line: Line } | null>(null);
   const [ordering, setOrdering] = useState<{ request: Request; line: Line } | null>(null);
 
+  const latest = useRef(0);
   const load = useCallback(async () => {
-    const [r, s] = await Promise.all([
-      supabase
-        .from("stock_requests")
-        .select("id, job_id, status, needed_by, notes, requested_by, created_at, jobs(ref, title), stock_request_items(id, item_id, description, quantity, quantity_issued, status)")
-        .order("created_at", { ascending: true })
-        .limit(200),
+    const run = ++latest.current;
+    // Filtered on the server: waiting requests oldest first, all of them; finished ones newest first, a page at a time.
+    const base = supabase
+      .from("stock_requests")
+      .select("id, job_id, status, needed_by, notes, requested_by, created_at, jobs(ref, title), stock_request_items(id, item_id, description, quantity, quantity_issued, status)");
+    const [r, s, c, onPo] = await Promise.all([
+      filter === "open"
+        ? base.in("status", ["open", "partial"]).order("created_at", { ascending: true })
+        : base.in("status", ["fulfilled", "cancelled"]).order("created_at", { ascending: false }).limit(doneLimit),
       supabase.from("inventory_items").select("id, name, sku, unit, unit_cost, quantity, min_stock, supplier_id").order("name"),
+      supabase.from("stock_requests").select("id", { count: "exact", head: true }).in("status", ["open", "partial"]),
+      // Asked from the order side: only lines on live orders, so no long list of ids in the URL.
+      supabase.from("purchase_order_items").select("request_item_id, purchase_orders!inner(po_number, status)").not("request_item_id", "is", null).in("purchase_orders.status", LIVE_PO),
     ]);
     const rows = (r.data ?? []) as unknown as Request[];
-    setNames(await fetchProfileNames(rows.map((x) => x.requested_by)));
+    const names = await fetchProfileNames(rows.map((x) => x.requested_by));
+    if (run !== latest.current) return; // the tab changed while this was loading
+    setNames(names);
+    setPoByLine(Object.fromEntries(((onPo.data ?? []) as unknown as { request_item_id: string; purchase_orders: { po_number: string } }[]).map((p) => [p.request_item_id, p.purchase_orders.po_number])));
     setRequests(rows);
+    setOpenCount(c.count ?? 0);
     setStock(((s.data ?? []) as StockItem[]).map((i) => ({ ...i, quantity: Number(i.quantity), unit_cost: Number(i.unit_cost) })));
     setLoading(false);
-  }, []);
+  }, [filter, doneLimit]);
   useEffect(() => {
     void load();
   }, [load]);
 
   const stockById = useMemo(() => Object.fromEntries(stock.map((i) => [i.id, i])), [stock]);
-  const open = requests.filter((r) => r.status === "open" || r.status === "partial");
-  const shown = filter === "open" ? open : requests.filter((r) => r.status === "fulfilled" || r.status === "cancelled").reverse();
 
-  const cancelLine = async (req: Request, line: Line) => {
-    const { error } = await supabase.from("stock_request_items").update({ status: "cancelled" }).eq("id", line.id);
+  const cancelLine = async (line: Line) => {
+    const { error } = await supabase.rpc("cancel_request_line", { _line_id: line.id });
     if (error) return toast.error(error.message);
-    const others = req.stock_request_items.filter((l) => l.id !== line.id);
-    if (others.every((l) => l.status === "issued" || l.status === "cancelled")) {
-      await supabase.from("stock_requests").update({ status: others.some((l) => l.status === "issued") ? "fulfilled" : "cancelled" }).eq("id", req.id);
-    }
     toast.success(`Cancelled ${line.description}`);
     void load();
   };
@@ -86,7 +99,7 @@ export default function RequestsSection({ canManage, suppliers }: { canManage: b
     <div className="space-y-4">
       <ListControls
         filters={[
-          { value: "open", label: "Waiting", count: open.length },
+          { value: "open", label: "Waiting", count: openCount },
           { value: "done", label: "Done" },
         ]}
         filter={filter}
@@ -94,13 +107,13 @@ export default function RequestsSection({ canManage, suppliers }: { canManage: b
       />
       {loading ? (
         <Skeleton className="h-48 w-full" />
-      ) : shown.length === 0 ? (
+      ) : requests.length === 0 ? (
         <div className="rounded-lg border bg-card px-4 py-10 text-center">
           <EmptyState title={filter === "open" ? "No parts waiting" : "Nothing here yet"} description={filter === "open" ? "Parts requested from project pages appear here." : undefined} />
         </div>
       ) : (
         <ul className="space-y-3">
-          {shown.map((req) => (
+          {requests.map((req) => (
             <li key={req.id} className="rounded-lg border bg-card">
               <div className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3">
                 <div className="min-w-0">
@@ -118,18 +131,19 @@ export default function RequestsSection({ canManage, suppliers }: { canManage: b
               <ul className="divide-y">
                 {req.stock_request_items.map((line) => {
                   const item = line.item_id ? stockById[line.item_id] : undefined;
-                  const state = LINE_STATE[line.status] ?? LINE_STATE.open;
+                  const po = poByLine[line.id];
+                  const state = po ? { label: `On ${po}`, tone: "info" as const } : LINE_STATE[line.status] ?? LINE_STATE.open;
                   const remaining = line.quantity - line.quantity_issued;
                   const active = line.status === "open" || line.status === "ordering";
                   return (
                     <li key={line.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                       <div className="min-w-0">
                         <p className="text-sm font-medium">
-                          {line.description} <span className="font-normal text-muted-foreground">× {line.quantity}</span>
+                          {line.description} <span className="font-normal text-muted-foreground">× {formatQty(line.quantity)}</span>
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {item ? `${item.quantity} ${item.unit} on the shelf` : "Not a stock item yet"}
-                          {line.quantity_issued > 0 && line.status !== "issued" && ` · ${line.quantity_issued} issued`}
+                          {item ? `${formatQty(item.quantity)} ${item.unit} on the shelf` : "Not a stock item yet"}
+                          {line.quantity_issued > 0 && line.status !== "issued" && ` · ${formatQty(line.quantity_issued)} issued`}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -139,12 +153,12 @@ export default function RequestsSection({ canManage, suppliers }: { canManage: b
                             <Button size="sm" onClick={() => setIssuing({ request: req, line })} disabled={remaining <= 0}>
                               Issue<span className="sr-only"> {line.description}</span>
                             </Button>
-                            {line.status === "open" && (
+                            {line.status === "open" && !po && (
                               <Button size="sm" variant="outline" onClick={() => setOrdering({ request: req, line })}>
                                 Order<span className="sr-only"> {line.description}</span>
                               </Button>
                             )}
-                            <Button size="sm" variant="ghost" onClick={() => void cancelLine(req, line)}>
+                            <Button size="sm" variant="ghost" onClick={() => void cancelLine(line)}>
                               Cancel<span className="sr-only"> {line.description}</span>
                             </Button>
                           </>
@@ -157,6 +171,11 @@ export default function RequestsSection({ canManage, suppliers }: { canManage: b
             </li>
           ))}
         </ul>
+      )}
+      {!loading && filter === "done" && requests.length >= doneLimit && (
+        <Button variant="outline" className="w-full" onClick={() => setDoneLimit((n) => n + DONE_PAGE)}>
+          Show older requests
+        </Button>
       )}
 
       {issuing && (
@@ -262,8 +281,10 @@ function OrderDialog({ line, jobId, item, suppliers, onClose, onDone }: { line: 
     const n = Number(qty);
     if (!(n > 0)) return toast.error("Enter a quantity");
     setSaving(true);
-    const { data: existing } = await supabase.from("purchase_orders").select("id, po_number").eq("status", "draft").eq("supplier_id", supplierId).order("created_at").limit(1).maybeSingle();
-    let po = existing;
+    const { data: existing } = await supabase.from("purchase_orders").select("id, po_number, job_id").eq("status", "draft").eq("supplier_id", supplierId).order("created_at").limit(1).maybeSingle();
+    // A draft shared by several projects isn't "for" any one of them.
+    if (existing?.job_id && existing.job_id !== jobId) await supabase.from("purchase_orders").update({ job_id: null }).eq("id", existing.id);
+    let po: { id: string; po_number: string } | null = existing;
     if (!po) {
       const { data, error } = await supabase.from("purchase_orders").insert({ supplier_id: supplierId, job_id: jobId, currency, created_by: user?.id }).select("id, po_number").single();
       if (error || !data) {

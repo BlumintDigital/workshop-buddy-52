@@ -158,6 +158,9 @@ verify_jwt = false
 [functions.automatic-reminders]
 verify_jwt = false
 
+[functions.payment-receipt]
+verify_jwt = false
+
 [functions.quote-link]
 verify_jwt = false
 

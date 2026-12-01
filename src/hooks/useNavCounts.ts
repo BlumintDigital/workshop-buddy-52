@@ -5,6 +5,7 @@ import { usePendingRequestCount } from "@/hooks/usePendingRequestCount";
 import { useSharedDashboardFetchers } from "@/hooks/useDashboardQueries";
 import { useVisibleInterval } from "@/hooks/useVisibleInterval";
 import { fetchDueReminders } from "@/hooks/useAssets";
+import { WORK_STAGES } from "@/lib/workStages";
 
 /** Keys a nav item can show a live count for. */
 export type NavCountKey = "requests" | "reviewJobs" | "overdueInvoices" | "lowStock" | "quotesToDecide" | "myOpenJobs" | "toShip" | "assetsDue";
@@ -32,12 +33,13 @@ function useLoadNavCounts(): NavCounts {
       // Services due soon or overdue (none when the asset register is off: the table refuses reads).
       next.assetsDue = await fetchDueReminders().then((r) => r.length).catch(() => 0);
     } else if (role === "staff") {
-      // Open tasks assigned to me (the work, not the projects).
+      // Open tasks assigned to me (the work, not the projects), on the same projects My day shows.
       const { count } = await supabase
         .from("job_tasks")
-        .select("id", { count: "exact", head: true })
+        .select("id, jobs!inner(status)", { count: "exact", head: true })
         .eq("assigned_to", user.id)
-        .neq("status", "completed");
+        .neq("status", "completed")
+        .in("jobs.status", [...WORK_STAGES]);
       next.myOpenJobs = count || 0;
     } else if (role === "client") {
       // Quotes and change requests waiting for this client (RLS limits it to their projects).

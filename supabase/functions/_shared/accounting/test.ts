@@ -96,6 +96,17 @@ export const test: AccountingProvider = {
     return { id };
   },
 
+  async voidPayment(ctx, payment, invoice) {
+    const b = book(ctx);
+    delete b.payments[payment.id];
+    const inv = b.invoices[invoice.id];
+    if (inv && !Object.values(b.payments).some((p) => p.invoice === invoice.id)) {
+      inv.paid = false;
+      inv.paid_at = null;
+    }
+    await save(ctx, b);
+  },
+
   async getInvoiceStatus(ctx, invoice) {
     const inv = book(ctx).invoices[invoice.id];
     return { paid: !!inv?.paid, paid_at: inv?.paid_at ?? null, amount_due: inv?.paid ? 0 : inv?.total ?? 0, voided: !!inv?.voided };

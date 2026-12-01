@@ -63,6 +63,10 @@ test.describe.serial("client request → reception → quote → approval", () =
     const quote = page.getByRole("region", { name: new RegExp(`Quote: ${REQUEST_TITLE}`) });
     await expect(quote).toBeVisible({ timeout: 15_000 });
     await quote.getByRole("button", { name: "Accept quote" }).click();
+    // The client confirms after seeing the lines and the total with tax.
+    const confirm = page.getByRole("dialog");
+    await expect(confirm.getByText("E2E line item")).toBeVisible();
+    await confirm.getByRole("button", { name: /^Accept / }).click();
     await expect(page.getByText(/quote accepted/i)).toBeVisible();
   });
 

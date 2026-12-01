@@ -177,6 +177,11 @@ export const xero: AccountingProvider = {
     return { id: saved.Payments[0].PaymentID };
   },
 
+  async voidPayment(ctx, payment) {
+    // Xero reverses a payment by marking it deleted.
+    await api(ctx, "POST", `Payments/${payment.id}`, { Status: "DELETED" }, "Removing the payment");
+  },
+
   async getInvoiceStatus(ctx, invoice) {
     const inv = (await api(ctx, "GET", `Invoices/${invoice.id}`, undefined, "Checking the invoice"))?.Invoices?.[0];
     return {
