@@ -1,6 +1,89 @@
 # Today dashboard: design brief
 
-Second pass, November 2026. The founder asked for "a combination of both styles", shadcnstudio and
+## Third pass, December 2026: closer to shadcnstudio
+
+The founder still found the second pass "not mature enough", so this pass moves further toward
+shadcnstudio's admin templates. Nothing about the data changed: same RPC, same figures, same To do
+meanings, same permission checks, same customiser, both themes.
+
+### What I looked at
+
+- The AdminCN template live previews (free "Orders" dashboard, and the Sales and Logistics
+  dashboards), screenshotted at 1440 wide.
+- The free blocks on shadcnstudio's registry, read as source: `statistics-component-01` and `-12`
+  (statistics cards), `chart-component-01` (sales metrics), `widget-component-01` and `-02` (total
+  earning, product insight). Every other statistics, chart, widget and datatable block in the
+  1 to 30 range answers 401 (Pro) from the registry, so I didn't use them.
+
+### What makes those screens look mature
+
+1. **Card anatomy is fixed.** Every card has a header row (18px or 16px semibold title, muted
+   one-line description, an action at the right: a link, a kebab or a segmented control), then a
+   body, then sometimes a footer row ("Showing 1 to 5 of 25 entries" with pagination). A full-bleed
+   hairline separates header from a list body; charts and figures sit without one.
+2. **Icon chips.** Square tinted chips (32 to 40px, rounded-md, `primary/10` background, primary
+   icon) next to card titles and figure labels. They give each card a visual anchor without colour
+   blocks.
+3. **Statistics cards are small and regular.** Label and icon chip on top, one large number
+   (24 to 30px, semibold, tight tracking), then a tinted trend badge with an arrow and the
+   baseline in muted text ("+18.2% than last week"). Sparklines only in some, under the number.
+4. **Charts are quiet.** No axis lines, no tick marks, muted month labels, at most a dashed
+   horizontal grid, rounded bar tops, the current period in the brand colour and the others in a
+   20% tint, values printed over the bars. Tooltips are small popover cards.
+5. **Tables look like tables.** A muted header band, 56 to 64px rows, an avatar beside the person's
+   name, status as small tinted badges, row actions in a kebab menu at the far right, and a footer
+   with the count shown.
+6. **Lists with a figure on the right.** Icon chip, a label and a muted sub-line on the left, the
+   value or a progress bar on the right (Total earning, Packing pending).
+7. **Segmented controls.** Range switches drawn as a muted track with the active segment raised.
+8. **Generous, even spacing.** 24px between cards on desktop, 20 to 24px inside, nothing crammed.
+
+### What changed on Today
+
+- **Header.** A small date chip above "Today", the To do summary under it, and Reception, Refresh
+  and New on the right.
+- **Figures.** Rebuilt on the `statistics-card-12` anatomy: label and icon chip on top, the large
+  value, then the trend badge (`TrendingUp`/`TrendingDown` plus the words) and the detail. Revenue
+  this month draws a sparkline (a recharts area) from the six real months; the other cards have no
+  series, so they stay plain. Awaiting payment keeps the overdue split bar.
+- **To do.** Icon chip and a count badge beside the title. Rows unchanged.
+- **Projects in progress.** A real `Table` on tablet and desktop: Project (title and ref), Lead
+  (initials avatar), Status badge, Priority (from 1024px), Due (a red "Late" badge when late), and a
+  kebab with Open project and Copy reference. A footer says "Showing 5 of 12 open projects" with a
+  link to all of them. Phones keep a stacked list with avatar, title, ref, due and status.
+- **Revenue.** A recharts bar chart through the shadcn `ChartContainer` and `ChartTooltip`: dashed
+  horizontal grid, no axes lines, rounded bars, the current month solid and the rest tinted, compact
+  amounts over the bars. A segmented 3 months / 6 months control (the same six-month series, just
+  fewer bars) and a side column of three small stat tiles: total for the range, best month and last
+  month. The change on last month is the same calculation as the figure card.
+- **Recent activity.** A timeline: a round icon per kind of record on a vertical rail, a tinted
+  Created/Updated/Deleted badge, the record type, the time, and the summary under it.
+- **Team load, appointments, ratios.** Icon chips on every header, avatars on team rows with the
+  hours on the right and a progress bar under the name, appointment times in a bordered time tile.
+- **Empty states** keep the card's shape: a dashed round icon, one bold line, then what to do.
+- **Spacing** between cards goes from 16 to 24px on large screens.
+
+### Components and how they came in
+
+The free blocks do install through the shadcn CLI
+(`npx shadcn@latest add https://shadcnstudio.com/r/blocks/new-york-v4/statistics-component-12.json`).
+A dry run in this repo showed it would overwrite five shared files (`ui/badge`, `ui/card`,
+`ui/chart`, `ui/separator`, `lib/utils`) with new-york-v4 versions and upgrade recharts from 2.12
+to 2.15, and the blocks use Tailwind 4 classes (`size-4.5`, `var(--primary)`) this Tailwind 3
+project doesn't have. So I didn't run it for real. The patterns are rebuilt with the primitives
+already in `src/components/ui` (`Table`, `Tabs`, `Avatar`, `DropdownMenu`, `Popover`, `chart`)
+and the theme tokens. No Pro code was used or copied.
+
+### Kept from the second pass
+
+Words with every colour, no sparkline from made-up data, money only with Billing, project costs
+only with Reports, the To do counts and their severities, the "How it's worked out" popovers.
+
+---
+
+## Second pass, November 2026
+
+The founder asked for "a combination of both styles", shadcnstudio and
 Nizam. The first pass read as a cleaner version of the old page. This one takes structure and
 restraint from shadcnstudio and hierarchy and finish from Nizam.
 
