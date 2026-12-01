@@ -51,8 +51,8 @@ test.describe.serial("accounting integration", () => {
     await expect(page.getByText("Goes to the test books when you send it")).toBeVisible({ timeout: 15_000 });
 
     await page.getByRole("button", { name: "Send to client" }).click();
-    // The connected system emails it, so Shoplane says so instead of sending its own.
-    await expect(page.getByText(/email from the test books/i)).toBeVisible({ timeout: 30_000 });
+    // The connected system emails it once it syncs, so Shoplane says so instead of sending its own.
+    await expect(page.getByText(/the test books will email it/i)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/In the test books as #\d+/)).toBeVisible({ timeout: 20_000 });
   });
 

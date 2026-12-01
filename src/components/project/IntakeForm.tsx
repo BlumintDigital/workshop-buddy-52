@@ -66,6 +66,25 @@ export function findExistingClient(clients: ReceptionClient[], email: string, ph
   return clients.find((c) => (e && c.email?.toLowerCase() === e) || (p.length === 9 && digits(c.phone).slice(-9) === p));
 }
 
+/** A one-off customer from an earlier project or asset. */
+export type RecentContact = { name: string | null; phone: string | null; email: string | null };
+
+/** Earlier one-off customers matching a name, phone number (any spacing) or email. At most `limit`. */
+export function matchContacts(list: RecentContact[], query: string, limit = 5): RecentContact[] {
+  const q = query.trim().toLowerCase();
+  const qd = digits(q);
+  if (q.length < 2) return [];
+  return list
+    .filter((c) => (c.name ?? "").toLowerCase().includes(q) || (c.email ?? "").toLowerCase().includes(q) || (qd.length >= 3 && digits(c.phone).includes(qd)))
+    .slice(0, limit);
+}
+
+export const AGREED_VIA = [
+  { value: "in_person", label: "In person" },
+  { value: "phone", label: "By phone" },
+  { value: "email", label: "By email" },
+] as const;
+
 /**
  * Everything reception records when a machine comes in. Creates the project
  * (and its permanent ID) in one step, then attaches the arrival photos.
@@ -94,6 +113,11 @@ export default function IntakeForm({ clients, prefill, onCancel }: { clients: Re
     due_date: prefill?.dueDate ?? "",
   });
   const [newClient, setNewClient] = useState({ name: "", company: "", phone: "", email: "" });
+  // The client's go-ahead for an approved job: who agreed, how, and up to how much.
+  const [goAhead, setGoAhead] = useState({ by: "", via: "in_person", limit: "" });
+  // Returning one-off customers, loaded the first time One-off is picked.
+  const [contacts, setContacts] = useState<RecentContact[] | null>(null);
+  const [contactQuery, setContactQuery] = useState("");
   // Clients registered from this form, so the picker can show them if logging the project fails.
   const [added, setAdded] = useState<ReceptionClient[]>([]);
   const allClients = [...clients, ...added];
@@ -121,6 +145,12 @@ export default function IntakeForm({ clients, prefill, onCancel }: { clients: Re
     : isNewClient
       ? findExistingClient(allClients, newClient.email, newClient.phone)
       : undefined;
+
+  useEffect(() => {
+    if (!walkIn || contacts) return;
+    void supabase.rpc("reception_recent_contacts").then(({ data }) => setContacts((data ?? []) as RecentContact[]));
+  }, [walkIn, contacts]);
+  const contactMatches = walkIn && contacts ? matchContacts(contacts, contactQuery) : [];
 
   // ---- Registration lookup: fills make and model and the mileage, and remembers the MOT date
   // so the asset gets an MOT reminder when the project is saved.
@@ -208,6 +238,9 @@ export default function IntakeForm({ clients, prefill, onCancel }: { clients: Re
     if (isNewClient && !/^\S+@\S+\.\S+$/.test(newClient.email.trim())) return toast.error("Add the client's email to save them. No email? Choose One-off.");
     const reading = form.meter_reading.trim() === "" ? null : Number(form.meter_reading);
     if (reading != null && (Number.isNaN(reading) || reading < 0)) return toast.error("The reading must be a number of 0 or more");
+    const goAheadOn = form.intake_type === "approved" && !!goAhead.by.trim();
+    const limit = goAhead.limit.trim() === "" ? null : Number(goAhead.limit);
+    if (goAheadOn && limit != null && (Number.isNaN(limit) || limit < 0)) return toast.error("The spend limit must be a number of 0 or more");
     const year = !isVehicle || form.year.trim() === "" ? null : Number(form.year);
     if (year != null && (!Number.isInteger(year) || year < 1900 || year > new Date().getFullYear() + 1)) return toast.error("Enter the year as four digits, e.g. 2019");
     setSaving(true);
@@ -272,7 +305,15 @@ export default function IntakeForm({ clients, prefill, onCancel }: { clients: Re
       setSaving(false);
       return toast.error(error?.message ?? "Couldn't log the project. Try again.");
     }
-    if (prefill?.appointmentId) await supabase.rpc("link_appointment_to_project", { _appointment_id: prefill.appointmentId, _job_id: id });
+    const warnings: string[] = [];
+    if (prefill?.appointmentId) {
+      const { error: linkErr } = await supabase.rpc("link_appointment_to_project", { _appointment_id: prefill.appointmentId, _job_id: id });
+      if (linkErr) warnings.push("The booking couldn't be linked to it. Open the booking and check it.");
+    }
+    if (goAheadOn) {
+      const { error: authErr } = await supabase.rpc("record_project_authorisation", { _job_id: id, _agreed_by: goAhead.by, _via: goAhead.via, _limit: limit });
+      if (authErr) warnings.push(`The client's go-ahead wasn't saved (${authErr.message}). Add it on the project page.`);
+    }
     // Year, colour and fuel live on the asset; fill in whichever it doesn't have yet.
     let motNote = "";
     const extras = { year_of_manufacture: year, colour: vehicle?.colour ?? null, fuel_type: vehicle?.fuel ?? null };
@@ -309,6 +350,7 @@ export default function IntakeForm({ clients, prefill, onCancel }: { clients: Re
     }
     const { data: job } = await supabase.from("jobs").select("ref").eq("id", id).single();
     setSaving(false);
+    for (const w of warnings) toast.warning(w);
     toast.success(`${job?.ref ?? "Project"} logged${isNewClient ? ` and ${newName} saved to your clients` : ""}${motNote}${failed ? `. ${failed} photo${failed > 1 ? "s" : ""} didn't upload; add them on the project page.` : ""}`);
     navigate(projectPath(id));
   };
@@ -427,7 +469,41 @@ export default function IntakeForm({ clients, prefill, onCancel }: { clients: Re
           </div>
         )}
         {walkIn && (
-          <p className="text-xs text-muted-foreground">Kept on this project only, not saved to your clients.</p>
+          <p className="text-xs text-muted-foreground">Not saved to your clients. Next time, pick One-off and search for them here.</p>
+        )}
+        {walkIn && !!contacts?.length && (
+          <div className="space-y-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input
+                aria-label="Find a returning customer"
+                value={contactQuery}
+                onChange={(e) => setContactQuery(e.target.value)}
+                placeholder="Been in before? Search by name or phone"
+                className="pl-9"
+                autoComplete="off"
+              />
+            </div>
+            {contactMatches.length > 0 && (
+              <ul className="divide-y rounded-md border bg-card">
+                {contactMatches.map((c, i) => (
+                  <li key={`${c.phone ?? ""}-${c.email ?? ""}-${i}`}>
+                    <button
+                      type="button"
+                      className="w-full px-3 py-2 text-left text-sm hover:bg-secondary"
+                      onClick={() => {
+                        setForm((f) => ({ ...f, contact_name: c.name ?? "", contact_phone: c.phone ?? "", contact_email: c.email ?? "" }));
+                        setContactQuery("");
+                      }}
+                    >
+                      <span className="font-medium">{c.name || "No name"}</span>
+                      <span className="text-muted-foreground"> · {[c.phone, c.email].filter(Boolean).join(" · ") || "No contact details"}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
         {walkIn && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -626,6 +702,33 @@ export default function IntakeForm({ clients, prefill, onCancel }: { clients: Re
             </button>
           ))}
         </div>
+        {form.intake_type === "approved" && (
+          <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+            <p className="text-sm font-medium">The client's go-ahead (optional)</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <Label htmlFor="f-intake-agreed-by">Agreed by</Label>
+                <Input id="f-intake-agreed-by" value={goAhead.by} onChange={(e) => setGoAhead((g) => ({ ...g, by: e.target.value }))} placeholder="Their name" maxLength={200} autoComplete="off" />
+              </div>
+              <div>
+                <Label htmlFor="f-intake-agreed-via">How</Label>
+                <Select value={goAhead.via} onValueChange={(v) => setGoAhead((g) => ({ ...g, via: v }))}>
+                  <SelectTrigger id="f-intake-agreed-via">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {AGREED_VIA.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="f-intake-limit">Spend up to (optional)</Label>
+                <Input id="f-intake-limit" inputMode="decimal" value={goAhead.limit} onChange={(e) => setGoAhead((g) => ({ ...g, limit: e.target.value }))} placeholder="No limit" />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">Saved on the project and the job card, so there's a record if the bill is questioned.</p>
+          </div>
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="f-intake-priority">Priority</Label>

@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { INDUSTRIES, INDUSTRY_KEYS } from "@/lib/industry";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
@@ -49,6 +50,9 @@ const defaultSettings = {
   phone: "",
   address: "",
   default_tax_rate: "0",
+  payment_terms_days: "30",
+  vat_number: "",
+  default_payment_instructions: "",
   monthly_goal: "",
   project_ref_prefix: "EDL",
   purchase_manager_limit: "1000",
@@ -133,6 +137,9 @@ export default function AdminSettings() {
           phone: data.phone ?? "",
           address: data.address ?? "",
           default_tax_rate: data.default_tax_rate?.toString() ?? "0",
+          payment_terms_days: data.payment_terms_days?.toString() ?? "30",
+          vat_number: data.vat_number ?? "",
+          default_payment_instructions: data.default_payment_instructions ?? "",
           project_ref_prefix: data.project_ref_prefix ?? "EDL",
           purchase_manager_limit: data.purchase_manager_limit?.toString() ?? "1000",
           overhead_percent: data.overhead_percent?.toString() ?? "15",
@@ -253,6 +260,10 @@ export default function AdminSettings() {
       phone: settings.phone || null,
       address: settings.address || null,
       default_tax_rate: parseFloat(settings.default_tax_rate) || 0,
+      // Blank means the usual 30 days; 0 (due on receipt) is kept.
+      payment_terms_days: String(settings.payment_terms_days).trim() === "" ? 30 : Math.min(365, Math.max(0, Math.round(Number(settings.payment_terms_days) || 0))),
+      vat_number: settings.vat_number.trim() || null,
+      default_payment_instructions: settings.default_payment_instructions.trim() || null,
       monthly_goal: parseFloat(settings.monthly_goal) || null,
       project_ref_prefix: prefix,
       purchase_manager_limit: Math.max(0, parseFloat(settings.purchase_manager_limit) || 0),
@@ -387,7 +398,7 @@ export default function AdminSettings() {
     // 3. Clear any existing demo-tagged data so re-runs are idempotent
     await supabase.from("jobs").delete().like("title", "[DEMO]%");
     await supabase.from("appointments").delete().like("title", "[DEMO]%");
-    await supabase.from("invoices").delete().like("invoice_number", "DEMO-%");
+    await supabase.rpc("clear_demo_invoices");
 
     const today = new Date();
     const d = (offsetDays: number) => {
@@ -440,6 +451,7 @@ export default function AdminSettings() {
     const invoicesToInsert: any[] = [
       {
         invoice_number: "DEMO-001",
+        is_demo: true,
         client_id: clientId,
         job_id: completedJob?.id || null,
         status: "paid",
@@ -453,6 +465,7 @@ export default function AdminSettings() {
       },
       {
         invoice_number: "DEMO-002",
+        is_demo: true,
         client_id: clientId,
         job_id: null,
         status: "sent",
@@ -466,6 +479,7 @@ export default function AdminSettings() {
       },
       {
         invoice_number: "DEMO-003",
+        is_demo: true,
         client_id: clientId,
         job_id: null,
         status: "draft",
@@ -777,6 +791,22 @@ export default function AdminSettings() {
                 <div>
                   <Label htmlFor="default_tax_rate">Default Tax Rate (%)</Label>
                   <Input id="default_tax_rate" type="number" min="0" max="100" step="0.1" value={settings.default_tax_rate} onChange={(e) => set("default_tax_rate", e.target.value)} className="mt-1 w-full sm:w-32" />
+                  <p className="mt-1 text-xs text-muted-foreground">New invoices start at this rate.</p>
+                </div>
+                <div>
+                  <Label htmlFor="payment_terms_days">Payment terms (days)</Label>
+                  <Input id="payment_terms_days" type="number" min="0" max="365" step="1" value={settings.payment_terms_days} onChange={(e) => set("payment_terms_days", e.target.value)} className="mt-1 w-full sm:w-32" />
+                  <p className="mt-1 text-xs text-muted-foreground">An invoice sent with no due date is due this many days after it's sent.</p>
+                </div>
+                <div>
+                  <Label htmlFor="vat_number">VAT number</Label>
+                  <Input id="vat_number" value={settings.vat_number} maxLength={40} onChange={(e) => set("vat_number", e.target.value)} className="mt-1 w-full sm:w-64" />
+                  <p className="mt-1 text-xs text-muted-foreground">Printed on every invoice PDF. Leave empty if you're not VAT registered.</p>
+                </div>
+                <div>
+                  <Label htmlFor="default_payment_instructions">How to pay</Label>
+                  <Textarea id="default_payment_instructions" value={settings.default_payment_instructions} onChange={(e) => set("default_payment_instructions", e.target.value)} placeholder="For example: bank transfer to Acme Ltd, sort code 12-34-56, account 12345678. Use the invoice number as the reference." className="mt-1 min-h-[80px]" />
+                  <p className="mt-1 text-xs text-muted-foreground">Added to each new invoice and printed on the PDF. You can change it on any invoice.</p>
                 </div>
                 <div>
                   <Label htmlFor="project_ref_prefix">Project ID prefix</Label>
@@ -931,7 +961,7 @@ export default function AdminSettings() {
                 </div>
               </CardContent>
             </Card>
-            <AutomaticReminders />
+            <AutomaticReminders emailOn={loading || settings.email_notifications_enabled} />
           </TabsContent>
 
           <TabsContent value="branding" className="mt-0 max-w-3xl space-y-4">

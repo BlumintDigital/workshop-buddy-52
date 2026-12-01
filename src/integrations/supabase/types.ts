@@ -268,6 +268,7 @@ export type Database = {
         Row: {
           appointment_date: string;
           appointment_time: string;
+          asset_id: string | null;
           client_id: string;
           created_at: string;
           description: string | null;
@@ -275,6 +276,7 @@ export type Database = {
           id: string;
           job_id: string | null;
           notes: string | null;
+          request_id: string | null;
           status: string;
           title: string;
           type: string;
@@ -283,6 +285,7 @@ export type Database = {
         Insert: {
           appointment_date: string;
           appointment_time: string;
+          asset_id?: string | null;
           client_id: string;
           created_at?: string;
           description?: string | null;
@@ -290,6 +293,7 @@ export type Database = {
           id?: string;
           job_id?: string | null;
           notes?: string | null;
+          request_id?: string | null;
           status?: string;
           title: string;
           type?: string;
@@ -298,6 +302,7 @@ export type Database = {
         Update: {
           appointment_date?: string;
           appointment_time?: string;
+          asset_id?: string | null;
           client_id?: string;
           created_at?: string;
           description?: string | null;
@@ -305,6 +310,7 @@ export type Database = {
           id?: string;
           job_id?: string | null;
           notes?: string | null;
+          request_id?: string | null;
           status?: string;
           title?: string;
           type?: string;
@@ -1046,6 +1052,59 @@ export type Database = {
           },
         ];
       };
+      invoice_payments: {
+        Row: {
+          amount: number;
+          auto: boolean;
+          created_at: string;
+          id: string;
+          invoice_id: string;
+          method: string;
+          paid_on: string;
+          recorded_by: string | null;
+          reference: string | null;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        Insert: {
+          amount: number;
+          auto?: boolean;
+          created_at?: string;
+          id?: string;
+          invoice_id: string;
+          method: string;
+          paid_on: string;
+          recorded_by?: string | null;
+          reference?: string | null;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Update: {
+          amount?: number;
+          auto?: boolean;
+          created_at?: string;
+          id?: string;
+          invoice_id?: string;
+          method?: string;
+          paid_on?: string;
+          recorded_by?: string | null;
+          reference?: string | null;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "invoice_payments_invoice_id_fkey";
+            columns: ["invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       invoice_pdf_versions: {
         Row: {
           file_path: string;
@@ -1087,10 +1146,58 @@ export type Database = {
           },
         ];
       };
+      invoice_events: {
+        Row: {
+          actor_id: string | null;
+          created_at: string;
+          from_status: string | null;
+          id: number;
+          invoice_id: string;
+          kind: string;
+          reason: string | null;
+          source: string | null;
+          to_status: string | null;
+        };
+        Insert: {
+          actor_id?: string | null;
+          created_at?: string;
+          from_status?: string | null;
+          id?: never;
+          invoice_id: string;
+          kind?: string;
+          reason?: string | null;
+          source?: string | null;
+          to_status?: string | null;
+        };
+        Update: {
+          actor_id?: string | null;
+          created_at?: string;
+          from_status?: string | null;
+          id?: never;
+          invoice_id?: string;
+          kind?: string;
+          reason?: string | null;
+          source?: string | null;
+          to_status?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "invoice_events_invoice_id_fkey";
+            columns: ["invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       invoices: {
         Row: {
+          amount_paid: number;
+          auto_drafted: boolean;
           base_total: number | null;
-          client_id: string;
+          bill_to_email: string | null;
+          bill_to_name: string | null;
+          client_id: string | null;
           client_marked_paid_at: string | null;
           created_at: string;
           currency: string;
@@ -1102,6 +1209,7 @@ export type Database = {
           fx_rate: number;
           id: string;
           invoice_number: string;
+          is_demo: boolean;
           job_id: string | null;
           notes: string | null;
           paid_at: string | null;
@@ -1115,8 +1223,12 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          amount_paid?: number;
+          auto_drafted?: boolean;
           base_total?: never;
-          client_id: string;
+          bill_to_email?: string | null;
+          bill_to_name?: string | null;
+          client_id?: string | null;
           client_marked_paid_at?: string | null;
           created_at?: string;
           currency?: string;
@@ -1128,6 +1240,7 @@ export type Database = {
           fx_rate?: number;
           id?: string;
           invoice_number: string;
+          is_demo?: boolean;
           job_id?: string | null;
           notes?: string | null;
           paid_at?: string | null;
@@ -1141,8 +1254,12 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          amount_paid?: number;
+          auto_drafted?: boolean;
           base_total?: never;
-          client_id?: string;
+          bill_to_email?: string | null;
+          bill_to_name?: string | null;
+          client_id?: string | null;
           client_marked_paid_at?: string | null;
           created_at?: string;
           currency?: string;
@@ -1154,6 +1271,7 @@ export type Database = {
           fx_rate?: number;
           id?: string;
           invoice_number?: string;
+          is_demo?: boolean;
           job_id?: string | null;
           notes?: string | null;
           paid_at?: string | null;
@@ -1430,6 +1548,10 @@ export type Database = {
           actual_hours: number | null;
           asset_id: string | null;
           assigned_staff_id: string | null;
+          authorised_at: string | null;
+          authorised_by: string | null;
+          authorised_limit: number | null;
+          authorised_via: string | null;
           client_id: string | null;
           condition_notes: string | null;
           contact_email: string | null;
@@ -1459,6 +1581,10 @@ export type Database = {
           actual_hours?: number | null;
           asset_id?: string | null;
           assigned_staff_id?: string | null;
+          authorised_at?: string | null;
+          authorised_by?: string | null;
+          authorised_limit?: number | null;
+          authorised_via?: string | null;
           client_id?: string | null;
           condition_notes?: string | null;
           contact_email?: string | null;
@@ -1488,6 +1614,10 @@ export type Database = {
           actual_hours?: number | null;
           asset_id?: string | null;
           assigned_staff_id?: string | null;
+          authorised_at?: string | null;
+          authorised_by?: string | null;
+          authorised_limit?: number | null;
+          authorised_via?: string | null;
           client_id?: string | null;
           condition_notes?: string | null;
           contact_email?: string | null;
@@ -1888,6 +2018,7 @@ export type Database = {
           sent_at: string | null;
           status: string;
           subtotal: number;
+          tax_rate: number | null;
           title: string;
           updated_at: string;
           valid_until: string | null;
@@ -1911,6 +2042,7 @@ export type Database = {
           sent_at?: string | null;
           status?: string;
           subtotal?: number;
+          tax_rate?: number | null;
           title?: string;
           updated_at?: string;
           valid_until?: string | null;
@@ -1934,6 +2066,7 @@ export type Database = {
           sent_at?: string | null;
           status?: string;
           subtotal?: number;
+          tax_rate?: number | null;
           title?: string;
           updated_at?: string;
           valid_until?: string | null;
@@ -2743,8 +2876,11 @@ export type Database = {
           brand_primary_hsl: string | null;
           contact_email: string | null;
           currency: string | null;
+          default_payment_instructions: string | null;
           default_tax_rate: number | null;
           email_notifications_enabled: boolean | null;
+          payment_terms_days: number;
+          vat_number: string | null;
           enabled_currencies: string[];
           enabled_industries: string[];
           feature_flags: Json | null;
@@ -2773,8 +2909,11 @@ export type Database = {
           brand_primary_hsl?: string | null;
           contact_email?: string | null;
           currency?: string | null;
+          default_payment_instructions?: string | null;
           default_tax_rate?: number | null;
           email_notifications_enabled?: boolean | null;
+          payment_terms_days?: number;
+          vat_number?: string | null;
           enabled_currencies?: string[];
           enabled_industries?: string[];
           feature_flags?: Json | null;
@@ -2803,8 +2942,11 @@ export type Database = {
           brand_primary_hsl?: string | null;
           contact_email?: string | null;
           currency?: string | null;
+          default_payment_instructions?: string | null;
           default_tax_rate?: number | null;
           email_notifications_enabled?: boolean | null;
+          payment_terms_days?: number;
+          vat_number?: string | null;
           enabled_currencies?: string[];
           enabled_industries?: string[];
           feature_flags?: Json | null;
@@ -2838,6 +2980,7 @@ export type Database = {
           brand_primary_hsl: string | null;
           contact_email: string | null;
           currency: string | null;
+          default_tax_rate: number | null;
           enabled_currencies: string[] | null;
           id: number | null;
           industry: string | null;
@@ -2845,6 +2988,7 @@ export type Database = {
           logo_url: string | null;
           phone: string | null;
           vapid_public_key: string | null;
+          vat_number: string | null;
           workshop_name: string | null;
         };
         Relationships: [];
@@ -2942,6 +3086,14 @@ export type Database = {
         };
         Returns: Database["public"]["Enums"]["app_role"];
       };
+      book_appointment: {
+        Args: { _asset_id?: string; _date: string; _description?: string; _time: string; _title: string; _type: string };
+        Returns: string;
+      };
+      book_request_dropoff: {
+        Args: { _date: string; _request_id: string; _time: string };
+        Returns: string;
+      };
       approve_project_without_quote: { Args: { _job_id: string }; Returns: string };
       assert_verified_session: {
         Args: Record<PropertyKey, never>;
@@ -2967,6 +3119,7 @@ export type Database = {
         Returns: boolean;
       };
       can_bill: { Args: { _uid: string }; Returns: boolean };
+      clear_demo_invoices: { Args: Record<PropertyKey, never>; Returns: number };
       can_manage_assets: { Args: { _uid: string }; Returns: boolean };
       can_quote: { Args: { _user_id: string }; Returns: boolean };
       can_run_job: { Args: { _user_id: string }; Returns: boolean };
@@ -3117,6 +3270,7 @@ export type Database = {
           brand_primary_hsl: string;
           contact_email: string;
           currency: string;
+          default_tax_rate: number;
           enabled_currencies: string[];
           id: number;
           industry: string;
@@ -3124,6 +3278,7 @@ export type Database = {
           logo_url: string;
           phone: string;
           vapid_public_key: string;
+          vat_number: string;
           workshop_name: string;
         }[];
       };
@@ -3150,6 +3305,10 @@ export type Database = {
         };
         Returns: string;
       };
+      handover_balance: {
+        Args: { _job_id: string };
+        Returns: { can_take: boolean; currency: string | null; invoices: number; owed: number }[];
+      };
       handover_payment_policy: {
         Args: Record<PropertyKey, never>;
         Returns: string;
@@ -3165,6 +3324,7 @@ export type Database = {
         };
         Returns: boolean;
       };
+      invoice_status_move_allowed: { Args: { _from: string; _to: string }; Returns: boolean };
       is_feature_enabled: { Args: { feature_key: string }; Returns: boolean };
       is_reserved_task_title: { Args: { _title: string }; Returns: boolean };
       is_storekeeper: { Args: { _user_id: string }; Returns: boolean };
@@ -3227,9 +3387,12 @@ export type Database = {
         Returns: {
           client_marked_paid: boolean;
           currency: string;
+          invoice_count: number;
           invoice_id: string;
           invoice_number: string;
           job_id: string;
+          open_count: number;
+          outstanding: number;
           status: string;
           total: number;
         }[];
@@ -3309,6 +3472,14 @@ export type Database = {
         };
         Returns: string;
       };
+      reception_recent_contacts: {
+        Args: Record<PropertyKey, never>;
+        Returns: { email: string | null; last_seen: string; name: string | null; phone: string | null }[];
+      };
+      record_project_authorisation: {
+        Args: { _agreed_by: string; _job_id: string; _limit?: number | null; _via: string };
+        Returns: undefined;
+      };
       reception_clients: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -3319,6 +3490,20 @@ export type Database = {
           phone: string;
           portal: boolean;
         }[];
+      };
+      record_handover_payment: {
+        Args: { _amount: number; _job_id: string; _method: string; _reference?: string };
+        Returns: number;
+      };
+      record_invoice_payment: {
+        Args: { _amount: number; _invoice_id: string; _method: string; _paid_on: string; _reference?: string };
+        Returns: Json;
+      };
+      appointment_client_name: { Args: { _appointment_id: string }; Returns: string };
+      taken_appointment_slots: { Args: { _date: string }; Returns: string[] };
+      update_project_intake: {
+        Args: { _job_id: string; _p: Json; _update_asset?: boolean };
+        Returns: undefined;
       };
       redeem_signup_code: {
         Args: { _code: string };
@@ -3379,8 +3564,14 @@ export type Database = {
           status: string;
         }[];
       };
+      save_invoice: { Args: { _invoice_id: string; _header: Json; _items?: Json | null }; Returns: undefined };
+      save_project_quote: {
+        Args: { _fields: Json; _job_id: string; _kind: string; _lines: Json; _quote_id: string | null };
+        Returns: string;
+      };
       send_project_quote: { Args: { _quote_id: string }; Returns: string };
       session_verified: { Args: Record<PropertyKey, never>; Returns: boolean };
+      set_invoice_status: { Args: { _invoice_id: string; _status: string; _reason?: string | null }; Returns: undefined };
       set_feature_flag: {
         Args: { feature_enabled: boolean; feature_key: string };
         Returns: {
@@ -3428,6 +3619,10 @@ export type Database = {
       touch_profile_login: {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
+      };
+      void_invoice_payment: {
+        Args: { _payment_id: string; _reason: string };
+        Returns: Json;
       };
       withdraw_project_quote: {
         Args: { _quote_id: string };
