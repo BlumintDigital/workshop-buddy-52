@@ -17,6 +17,7 @@ import {
   Network,
   Package,
   Settings,
+  SquareKanban,
   ShieldCheck,
   Target,
   Truck,
@@ -65,6 +66,7 @@ const HELP: NavGroup = {
 
 const TODAY_ADMIN: NavItem = { title: "Today", url: "/admin/dashboard", icon: Home, exact: true };
 const TODAY_MANAGER: NavItem = { title: "Today", url: "/manager/dashboard", icon: Home, exact: true };
+const BOARD: NavItem = { title: "Workshop board", short: "Board", url: "/board", icon: SquareKanban, permission: "planning" };
 
 export const NAV_GROUPS: Record<AppRole, NavGroup[]> = {
   admin: [
@@ -72,6 +74,7 @@ export const NAV_GROUPS: Record<AppRole, NavGroup[]> = {
       items: [
         TODAY_ADMIN,
         { title: "Projects", url: "/admin/projects", icon: Briefcase, count: "reviewJobs" },
+        BOARD,
         { title: "Reception", url: "/reception", icon: Inbox, count: "requests" },
         { title: "Assets", url: "/assets", icon: Cog, features: ["assets"], count: "assetsDue", industryLabel: true },
         { title: "Appointments", short: "Bookings", url: "/admin/appointments", icon: Calendar, features: ["appointments"] },
@@ -110,6 +113,7 @@ export const NAV_GROUPS: Record<AppRole, NavGroup[]> = {
       items: [
         TODAY_MANAGER,
         { title: "Projects", url: "/manager/projects", icon: Briefcase, count: "reviewJobs" },
+        BOARD,
         { title: "Reception", url: "/reception", icon: Inbox, count: "requests" },
         { title: "Assets", url: "/assets", icon: Cog, features: ["assets"], count: "assetsDue", industryLabel: true },
         { title: "Appointments", short: "Bookings", url: "/manager/appointments", icon: Calendar, features: ["appointments"] },
@@ -130,6 +134,7 @@ export const NAV_GROUPS: Record<AppRole, NavGroup[]> = {
       items: [
         { title: "My day", url: "/staff/dashboard", icon: Home, exact: true },
         { title: "My projects", short: "Projects", url: "/staff/projects", icon: Briefcase, count: "myOpenJobs" },
+        BOARD,
         { title: "Reception", url: "/reception", icon: Inbox, count: "requests", permission: "reception" },
         { title: "Assets", url: "/assets", icon: Cog, features: ["assets"], industryLabel: true },
         { title: "Schedule", url: "/staff/schedule", icon: Calendar, features: ["appointments"] },

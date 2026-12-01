@@ -95,7 +95,7 @@ Along the top of every page:
 
 ### 3.3 Page help
 
-Pages such as Today, Projects, a project, Reception and Invoices have a **?** in the header. It explains what the page is for, where it sits in a project's life and what you can do there, with a link to the full section of this guide. Press **?** on your keyboard to open it. A dot on the button means there's help you haven't read yet.
+Pages such as Today, Projects, a project, Reception, Invoices and the Workshop board have a **?** in the header. It explains what the page is for, where it sits in a project's life and what you can do there, with a link to the full section of this guide. Press **?** on your keyboard to open it. A dot on the button means there's help you haven't read yet.
 
 ### 3.4 Ask (the assistant)
 
@@ -314,12 +314,13 @@ Things to know:
 - **Share link** — share a sent quote by secure link again, or with someone else. **Email it** (leave the address blank to use the email on file), or **Copy a link** to send by WhatsApp or text. They open it, see the lines and total, type their name and press **Approve** or **Decline**; no account needed. You're notified straight away, the project moves on, and the activity shows who decided by link. The link works until the quote's valid-until date (or 30 days), can only be used once, and making a new one stops the old one.
 - If the client tells you their decision by phone or email, use **Record acceptance** or **Record decline** so the project moves on. **Withdraw** takes back a quote you no longer stand by.
 - If the client agreed without a written quote, **Approve without a quote** moves the project straight to Approved. Any quote still waiting for the client is withdrawn and its link stops working.
+- **Plan the work** — when a quote or change request is accepted, people with Project planning see **Plan the work from it?** on the project. Press **Plan the work** and choose what each line becomes: **A task** (with a title, estimated hours and a team), **A part** (sent to stores as one parts request) or **Leave out**. Shoplane makes a best guess for each line, and nothing is made until you press **Add**. Each line can only be planned once. **Not now** hides the offer on your device.
 - If the work changes after it has started, add a **Change request**: say **Why it's needed**, add the lines and any **Extra days needed**. An admin signs it off (**Sign off and send**, or **Don't approve**), then the client accepts or declines it, and the agreed total updates.
 - A quote or change request shows its status: **Draft**, **Waiting for admin sign-off**, **Waiting for client**, **Accepted**, **Declined** or **Withdrawn**. **Agreed with client** shows the running total of everything accepted.
 
 ### 5.4 Planning, teams and quality check
 
-- Click **Add task** for each piece of work, for example Machining, then Electrical. You can add tasks before the project is approved too, for example to strip and assess a machine before quoting. These show on My day marked **Assessment**. Give it a title, details, a **Team**, optionally a **Person**, a **Due** date and **Estimated hours**. Leave the person empty for anyone in the team to take.
+- If the project has an accepted quote, use **Plan the work** (see 5.3) to make the tasks from its lines. Otherwise, or for anything extra, click **Add task** for each piece of work, for example Machining, then Electrical. You can add tasks before the project is approved too, for example to strip and assess a machine before quoting. These show on My day marked **Assessment**. Give it a title, details, a **Team**, optionally a **Person**, a **Due** date and **Estimated hours**. Leave the person empty for anyone in the team to take.
 - A task goes to the team first. The team lead or a member clicks **Take it**, or a manager assigns someone.
 - The person clicks **Start**, then **Hand off** when it's done: what was done, hours spent and the next step. Handoffs show in the project activity and on Goals, and tell whoever is next. **Start** runs the same timer as My day, and shows **Pause** while it runs. A task that was paused shows **Resume**.
 - If someone else takes a team task a moment before you, **Take it** says so and the task stays theirs.
@@ -462,6 +463,16 @@ The asset register is every machine, vehicle or piece of equipment your customer
   - **Decode** beside the VIN fills the make, model and year from the VIN (best for US and Canadian vehicles).
   - Saving after a lookup adds or moves the vehicle's MOT reminder.
 - **Print label** on an asset's page prints a QR sticker with its registration, fleet or serial number, its name and owner. Stick it on the machine: scanning it opens its service history, so whoever is standing next to it can see what was done last and what's due.
+
+### 5.12 Workshop board {roles: admin,manager,staff}
+
+**Workshop board** in the menu shows the whole workshop on one page. It's for people with the Project planning permission (admins and managers always have it).
+
+- **Who has what** — each person, with their open tasks across every project and the estimated hours left. People on a timer come first, then the busiest. **Free: no open tasks** means they can take more work.
+- **On a timer now** — who is clocked on to a task, which project, since when and for how long. **Left on?** marks a timer running for more than 10 hours. **Project closed** or **Task handed off** marks a timer still running on work that's finished; ask the person to pause it on My day.
+- **Waiting in team queues** — tasks nobody has taken yet, grouped by team. Open one to assign it.
+- Each task shows its project, due date (**Late** in red when it's past), estimated hours, whether it's on a timer, and **Waiting for parts** when stores still has parts to issue for it.
+- The board updates every minute. Press the refresh button to update it now.
 
 ---
 

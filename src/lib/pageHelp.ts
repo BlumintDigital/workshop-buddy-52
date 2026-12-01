@@ -123,6 +123,20 @@ const invoicesForManagers: RoleHelp = {
     guideHeading: "5.7 Invoices",
   };
 
+const boardForPlanners: RoleHelp = {
+  purpose: "Who has which task right now, who is on a timer, and team work nobody has taken yet, across every project.",
+  actions: [
+    "See each person's open tasks and the estimated hours left, so you can tell who is free.",
+    "Check who is on a timer and since when. A timer left on a closed project or for more than 10 hours is flagged.",
+    "Look at Waiting in team queues for tasks nobody has taken, and open one to assign it.",
+    "Waiting for parts marks a task with parts still to come from stores.",
+    "The board refreshes every minute. Press Refresh to update it now.",
+  ],
+  stages: ["Approved", "In progress", "Quality check"],
+  workflowNote: "Only people with Project planning see the board.",
+  guideHeading: "5.12 Workshop board",
+};
+
 export const PAGE_HELP: PageHelpEntry[] = [
   {
     key: "today",
@@ -217,6 +231,12 @@ export const PAGE_HELP: PageHelpEntry[] = [
         guideHeading: "7.2 My projects",
       },
     },
+  },
+  {
+    key: "board",
+    title: "Workshop board",
+    routes: ["/board"],
+    roles: { admin: boardForPlanners, manager: boardForPlanners, staff: boardForPlanners },
   },
   {
     key: "reception",
