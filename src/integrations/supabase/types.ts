@@ -2158,6 +2158,9 @@ export type Database = {
         Row: {
           approved_at: string | null;
           approved_by: string | null;
+          cancel_note: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           created_at: string;
           created_by: string | null;
           currency: string | null;
@@ -2172,6 +2175,7 @@ export type Database = {
           quote_file_path: string | null;
           received_at: string | null;
           status: string;
+          submitted_by: string | null;
           subtotal: number;
           supplier_id: string | null;
           updated_at: string;
@@ -2179,6 +2183,9 @@ export type Database = {
         Insert: {
           approved_at?: string | null;
           approved_by?: string | null;
+          cancel_note?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
           created_at?: string;
           created_by?: string | null;
           currency?: string | null;
@@ -2193,6 +2200,7 @@ export type Database = {
           quote_file_path?: string | null;
           received_at?: string | null;
           status?: string;
+          submitted_by?: string | null;
           subtotal?: number;
           supplier_id?: string | null;
           updated_at?: string;
@@ -2200,6 +2208,9 @@ export type Database = {
         Update: {
           approved_at?: string | null;
           approved_by?: string | null;
+          cancel_note?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
           created_at?: string;
           created_by?: string | null;
           currency?: string | null;
@@ -2214,6 +2225,7 @@ export type Database = {
           quote_file_path?: string | null;
           received_at?: string | null;
           status?: string;
+          submitted_by?: string | null;
           subtotal?: number;
           supplier_id?: string | null;
           updated_at?: string;
@@ -3062,6 +3074,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      adjust_stock: {
+        Args: { _item_id: string; _note?: string; _quantity: number; _type: string };
+        Returns: number;
+      };
       admin_set_user_role: {
         Args: {
           _caller_user_id: string;
@@ -3093,6 +3109,11 @@ export type Database = {
         };
         Returns: undefined;
       };
+      cancel_purchase_order: {
+        Args: { _po_id: string; _reason: string };
+        Returns: undefined;
+      };
+      cancel_request_line: { Args: { _line_id: string }; Returns: undefined };
       can_approve_purchase: {
         Args: { _amount: number; _user_id: string };
         Returns: boolean;
@@ -3443,7 +3464,12 @@ export type Database = {
       };
       quote_link_view: { Args: { _token: string }; Returns: Json };
       receive_purchase_order: {
-        Args: { _lines: Json; _po_id: string };
+        Args: {
+          _allow_over?: boolean;
+          _issue?: boolean;
+          _lines: Json;
+          _po_id: string;
+        };
         Returns: string;
       };
       reception_recent_contacts: {
@@ -3519,6 +3545,10 @@ export type Database = {
       };
       review_change_request: {
         Args: { _approve: boolean; _note?: string; _quote_id: string };
+        Returns: string;
+      };
+      save_purchase_order_draft: {
+        Args: { _fields: Json; _lines: Json; _po_id: string | null };
         Returns: string;
       };
       send_asset_reminders: {
