@@ -10,8 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
-import { sendEmail, emailOutcomeNote, readyToShipEmailHtml, shippedEmailHtml } from "@/lib/email";
-import { projectPath } from "@/lib/projects";
+import { sendClientEmail, emailOutcomeNote } from "@/lib/email";
 import { cn } from "@/lib/utils";
 import { TakePayment } from "@/components/shipping/TakePayment";
 import { billingState, fetchBillingStatus, fetchHandoverPayment, type BillingStatus, type HandoverPayment } from "@/lib/billing";
@@ -59,11 +58,8 @@ export function NotifyDialog({ project, onClose, onDone }: { project: ProjectRef
       return toast.error(error.message);
     }
     if (project.client_id) {
-      const email = await sendEmail({
-        to_user_id: project.client_id,
-        subject: `Ready: ${project.ref} · ${project.title}`,
-        html: readyToShipEmailHtml(`${project.ref} · ${project.title}`, `${window.location.origin}${projectPath(project.id)}`, message.trim() || undefined),
-      });
+      // The server writes it, with the message notify_ready_to_ship just saved.
+      const email = await sendClientEmail({ mode: "ready_to_ship", job_id: project.id });
       // The in-app notification always goes; say so when the email didn't.
       if (email === "sent") toast.success("The client has been told it's ready, in the app and by email.");
       else toast.warning(`The client has been told in the app. ${emailOutcomeNote(email)}`);
@@ -202,12 +198,7 @@ export function ShipDialog({ project, shipment, onClose, onDone }: { project: Pr
       return toast.error(error.message);
     }
     if (shippedNow && project.client_id) {
-      const detail = method === "pickup" ? `Collected by ${f.collector_name.trim()}` : [f.carrier.trim(), f.tracking_number.trim() && `Tracking number ${f.tracking_number.trim()}`].filter(Boolean).join(" · ");
-      sendEmail({
-        to_user_id: project.client_id,
-        subject: `${method === "pickup" ? "Collected" : "On its way"}: ${project.ref} · ${project.title}`,
-        html: shippedEmailHtml(`${project.ref} · ${project.title}`, `${window.location.origin}${projectPath(project.id)}`, method, detail),
-      }).catch(() => {});
+      void sendClientEmail({ mode: "shipped", job_id: project.id });
     }
     let failed = 0;
     for (const file of files) {

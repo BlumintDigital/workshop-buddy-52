@@ -24,17 +24,9 @@ export const PROJECT_STATUSES = [
 ] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
-export const PROJECT_STATUS_LABEL: Record<string, string> = {
-  received: "Received",
-  evaluation: "Evaluating",
-  quote: "Quote sent",
-  pending: "Approved",
-  in_progress: "In progress",
-  review: "Quality check",
-  completed: "Ready to ship",
-  shipped: "Shipped",
-  cancelled: "Cancelled",
-};
+// Shared with send-email, which writes the status email.
+import { PROJECT_STATUS_LABEL } from "../../supabase/functions/_shared/clientEmails.ts";
+export { PROJECT_STATUS_LABEL };
 
 export const PROJECT_STATUS_TONE: Record<string, StatusTone> = {
   received: "neutral",

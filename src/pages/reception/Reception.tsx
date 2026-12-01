@@ -22,7 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { formatDate } from "@/lib/format";
 import { projectPath } from "@/lib/projects";
 import { localISODate, projectTitleFromBooking, slotTaken } from "@/lib/appointments";
-import { requestApprovedEmailHtml, sendEmail } from "@/lib/email";
+import { sendClientEmail } from "@/lib/email";
 import { Input } from "@/components/ui/input";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
 
@@ -376,11 +376,7 @@ function AcceptDialog({ request, onClose, onDone }: { request: Request; onClose:
     const { data: appointmentId, error } = await supabase.rpc("book_request_dropoff", { _request_id: request.id, _date: date, _time: time });
     setSaving(false);
     if (error) return toast.error(error.message);
-    void sendEmail({
-      to_user_id: request.client_id,
-      subject: `Request accepted: ${request.title}`,
-      html: requestApprovedEmailHtml(request.title, formatDate(date), time, `${window.location.origin}/appointments/${appointmentId}`),
-    });
+    if (appointmentId) void sendClientEmail({ mode: "request_approved", appointment_id: appointmentId });
     toast.success(`Accepted "${request.title}". The client has been told when to bring it in.`);
     onDone();
   };

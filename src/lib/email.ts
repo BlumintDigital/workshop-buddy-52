@@ -1,25 +1,22 @@
-import { projectStatusLabel } from "@/lib/projects";
 import { supabase } from "@/integrations/supabase/client";
-import { escapeHtml, wrapEmail } from "../../supabase/functions/_shared/emailLayout";
 
 export type EmailOutcome = "sent" | "skipped" | "failed";
 
+export type ClientEmailRequest =
+  | { mode: "project_status" | "ready_to_ship" | "shipped"; job_id: string }
+  | { mode: "appointment" | "request_approved"; appointment_id: string }
+  | { mode: "invoice_sent"; invoice_id: string };
+
 /**
- * Send an email via the send-email Edge Function (Resend).
- * The function checks email_notifications_enabled server-side, so callers don't need to.
+ * Emails a client through the send-email Edge Function (Resend). The server checks the sender
+ * may, writes the email from the row and sends it to that row's client; the caller sends only an id.
+ * It also checks email_notifications_enabled, so callers don't need to.
  * Never throws: it returns what happened, so callers can tell the user the truth.
  * "skipped" means email is turned off in Settings.
- *
- * Pass either `to` (direct address) or `to_user_id` (looked up server-side from auth.users).
  */
-export async function sendEmail(opts: {
-  to?: string;
-  to_user_id?: string;
-  subject: string;
-  html: string;
-}): Promise<EmailOutcome> {
+export async function sendClientEmail(body: ClientEmailRequest): Promise<EmailOutcome> {
   try {
-    const { data, error } = await supabase.functions.invoke("send-email", { body: opts });
+    const { data, error } = await supabase.functions.invoke("send-email", { body });
     return emailOutcome(data, error);
   } catch {
     return "failed";
@@ -55,115 +52,11 @@ export function emailOutcomeNote(outcome: EmailOutcome): string {
   return "";
 }
 
-// ── Email templates ──────────────────────────────────────────────
-
-export function jobStatusEmailHtml(jobTitle: string, status: string, jobLink: string): string {
-  const label = projectStatusLabel(status);
-  return wrapEmail({
-    preheader: `Your project "${jobTitle}" is now ${label}.`,
-    eyebrow: "Project update",
-    headline: "Your project status has been updated",
-    bodyHtml: `Your project <strong>${escapeHtml(jobTitle)}</strong> is now marked as <strong style="color:#3f6b52">${escapeHtml(label)}</strong>. Open the portal to see the latest details and any attached files.`,
-    ctaLabel: "View project in portal",
-    ctaUrl: jobLink,
-  });
-}
-
-export function quoteReadyEmailHtml(jobTitle: string, jobLink: string): string {
-  return wrapEmail({
-    preheader: `A quote is ready for "${jobTitle}".`,
-    eyebrow: "Quote ready",
-    headline: "Your quote is ready to review",
-    bodyHtml: `We've prepared a quote for <strong>${escapeHtml(jobTitle)}</strong>. Review the line items in your portal and approve or request changes when you're ready.`,
-    ctaLabel: "Review quote",
-    ctaUrl: jobLink,
-    footnoteHtml: `You can <strong>download a PDF copy</strong> from the quote page in the portal at any time.`,
-  });
-}
-
-export function readyToShipEmailHtml(projectLabel: string, link: string, message?: string): string {
-  return wrapEmail({
-    preheader: `${projectLabel} is ready.`,
-    eyebrow: "Ready for you",
-    headline: "Your item is ready",
-    bodyHtml: `<strong>${escapeHtml(projectLabel)}</strong> has passed its final checks. Tell us whether you'll collect it or want it delivered.${message ? `<br><br>${escapeHtml(message)}` : ""}`,
-    ctaLabel: "Choose collection or delivery",
-    ctaUrl: link,
-  });
-}
-
-/** Sent when shipping records the hand-over: collected, or sent by courier. */
-export function shippedEmailHtml(projectLabel: string, link: string, method: "pickup" | "courier", detail: string): string {
-  const pickup = method === "pickup";
-  return wrapEmail({
-    preheader: `${projectLabel} ${pickup ? "has been collected" : "is on its way"}.`,
-    eyebrow: pickup ? "Collected" : "On its way",
-    headline: pickup ? "Your item has been collected" : "Your item is on its way",
-    bodyHtml: `<strong>${escapeHtml(projectLabel)}</strong> ${pickup ? "has been collected from the workshop" : "has been sent by courier"}.<br><br>${escapeHtml(detail)}`,
-    ctaLabel: "View project in portal",
-    ctaUrl: link,
-  });
-}
-
-export function appointmentConfirmedEmailHtml(title: string, date: string, time: string): string {
-  return wrapEmail({
-    preheader: `Confirmed: ${title} on ${date} at ${time}.`,
-    eyebrow: "Appointment confirmed",
-    headline: "Your appointment is confirmed",
-    bodyHtml: `<strong>${escapeHtml(title)}</strong> is locked in.<br/><br/>
-      <table role="presentation" cellpadding="0" cellspacing="0" style="background:#f4f6f4;border-radius:10px;padding:14px 18px;margin-top:6px">
-        <tr><td style="color:#3f6b52;font-size:13px;font-weight:600">📅 Date</td><td style="padding-left:18px;color:#0f172a;font-weight:500">${escapeHtml(date)}</td></tr>
-        <tr><td style="color:#3f6b52;font-size:13px;font-weight:600;padding-top:6px">🕐 Time</td><td style="padding-left:18px;color:#0f172a;font-weight:500;padding-top:6px">${escapeHtml(time)}</td></tr>
-      </table>`,
-    footnoteHtml: `Need to reschedule? Please contact us at least 24 hours in advance.`,
-  });
-}
-
-export function appointmentCancelledEmailHtml(title: string, date: string, time: string): string {
-  return wrapEmail({
-    preheader: `Cancelled: ${title} on ${date} at ${time}.`,
-    eyebrow: "Booking cancelled",
-    headline: "Your booking has been cancelled",
-    bodyHtml: `<strong>${escapeHtml(title)}</strong> on ${escapeHtml(date)} at ${escapeHtml(time)} has been cancelled by the workshop. If you still need it, book another time in the portal or call us.`,
-  });
-}
-
 /** Emails the client when the workshop confirms or cancels their booking. Other changes send nothing. */
-export function emailAppointmentStatus(a: { client_id: string; title: string; appointment_date: string; appointment_time: string }, status: string) {
+export function emailAppointmentStatus(a: { id: string }, status: string) {
   if (status !== "confirmed" && status !== "cancelled") return;
-  const time = a.appointment_time.slice(0, 5);
-  void sendEmail({
-    to_user_id: a.client_id,
-    subject: status === "confirmed" ? `Booking confirmed: ${a.title}` : `Booking cancelled: ${a.title}`,
-    html: status === "confirmed" ? appointmentConfirmedEmailHtml(a.title, a.appointment_date, time) : appointmentCancelledEmailHtml(a.title, a.appointment_date, time),
-  });
+  void sendClientEmail({ mode: "appointment", appointment_id: a.id });
 }
-
-export function invoiceSentEmailHtml(invoiceNumber: string, total: number, currency: string, invoiceLink: string): string {
-  const amount = `${escapeHtml(currency)} ${total.toFixed(2)}`;
-  return wrapEmail({
-    preheader: `Invoice ${invoiceNumber} for ${amount} is ready.`,
-    eyebrow: `Invoice ${invoiceNumber}`,
-    headline: "You have a new invoice",
-    bodyHtml: `An invoice for <strong style="color:#0f172a;font-size:18px">${amount}</strong> has been issued for you. Open it in the portal to review the breakdown, settle payment, and download the PDF.`,
-    ctaLabel: "View invoice in portal",
-    ctaUrl: invoiceLink,
-    footnoteHtml: `Inside the portal you can <strong>download a PDF copy</strong> of this invoice for your records.`,
-  });
-}
-
-/** Sent when reception accepts a portal request and books the drop-off. */
-export function requestApprovedEmailHtml(requestTitle: string, date: string, time: string, link: string): string {
-  return wrapEmail({
-    preheader: `Accepted: "${requestTitle}". Bring it in on ${date} at ${time}.`,
-    eyebrow: "Request accepted",
-    headline: "We can take it. Please bring it in",
-    bodyHtml: `We've accepted your request <strong>${escapeHtml(requestTitle)}</strong>.<br/><br/>Please bring it to the workshop on <strong>${escapeHtml(date)}</strong> at <strong>${escapeHtml(time)}</strong>. If that doesn't suit you, call us and we'll find another time.`,
-    ctaLabel: "View the booking",
-    ctaUrl: link,
-  });
-}
-
 
 // ── Auth email templates (for Supabase Dashboard → Auth → Email Templates) ──
 // These are static HTML strings with Supabase template variables preserved as
@@ -255,25 +148,4 @@ export function authInviteUserEmailHtml(workshopName: string, logoUrl: string | 
     "{{ .InvitationURL }}",
     "If you weren't expecting an invitation, you can safely ignore this email.",
   );
-}
-
-export function bugReportEmailHtml(
-  submitterName: string,
-  severity: string,
-  title: string,
-  description: string,
-  pageUrl: string,
-  feedbackLink: string,
-): string {
-  const severityColor = severity === "high" ? "#dc2626" : severity === "medium" ? "#d97706" : "#16a34a";
-  const severityBg = severity === "high" ? "#fef2f2" : severity === "medium" ? "#fffbeb" : "#f0fdf4";
-  return `<div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;padding:32px 24px;background:#fff">
-  <h2 style="font-size:20px;font-weight:700;margin:0 0 4px">New Issue Report</h2>
-  <p style="color:#888;font-size:13px;margin:0 0 20px">Submitted by <strong style="color:#333">${submitterName}</strong></p>
-  <span style="display:inline-block;background:${severityBg};color:${severityColor};border:1px solid ${severityColor}40;padding:3px 10px;border-radius:4px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:16px">${severity} severity</span>
-  <h3 style="font-size:16px;font-weight:600;margin:0 0 8px;color:#111">${title}</h3>
-  <p style="color:#555;margin:0 0 20px;white-space:pre-wrap;line-height:1.6">${description}</p>
-  ${pageUrl ? `<p style="color:#999;font-size:13px;margin:0 0 24px">📍 Reported on: <span style="color:#555">${pageUrl}</span></p>` : ""}
-  <a href="${feedbackLink}" style="display:inline-block;background:#0f172a;color:#fff;padding:10px 22px;border-radius:6px;text-decoration:none;font-weight:500;font-size:14px">View report →</a>
-</div>`;
 }

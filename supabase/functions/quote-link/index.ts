@@ -15,6 +15,7 @@ import { buildCorsHeaders } from "../_shared/mfa-cors.ts";
 import { captureEdgeError } from "../_shared/sentry.ts";
 import { MFA_REQUIRED, sessionVerified } from "../_shared/session.ts";
 import { escapeHtml, wrapEmail } from "../_shared/emailLayout.ts";
+import { quoteRecipient } from "../_shared/clientEmails.ts";
 
 const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -90,12 +91,12 @@ Deno.serve(async (req) => {
       const { data: q } = await admin.from("project_quotes").select("id, job_id, kind, number, title, subtotal, tax_rate, currency, valid_until").eq("id", quoteId).maybeSingle();
       if (!q) return json({ error: "Quote not found" }, 404);
       const { data: job } = await admin.from("jobs").select("id, ref, title, contact_email, client_id").eq("id", q.job_id).maybeSingle();
-      let recipient = typed;
-      if (!recipient && job?.client_id) {
-        const { data: u } = await admin.auth.admin.getUserById(job.client_id);
-        recipient = u?.user?.email ?? "";
-      }
-      if (!recipient) recipient = job?.contact_email || "";
+      // Same rule as automatic quote reminders (quoteRecipient).
+      const recipient = typed || quoteRecipient({
+        clientId: job?.client_id,
+        clientEmail: job?.client_id ? (await admin.auth.admin.getUserById(job.client_id)).data?.user?.email : null,
+        walkInEmail: job?.contact_email,
+      });
 
       // The user's own session makes the link, so the database checks they may share quotes.
       const { data: token, error } = await db.rpc("create_quote_link", { _quote_id: quoteId, _sent_to: body.send ? recipient || null : null });

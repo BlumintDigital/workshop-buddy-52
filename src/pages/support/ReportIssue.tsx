@@ -12,7 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertCircle, CheckCircle2, ArrowLeft, Lightbulb, LifeBuoy, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { notifyRole } from "@/lib/notifications";
-import { sendEmail, bugReportEmailHtml } from "@/lib/email";
 
 export default function ReportIssue() {
   const { user } = useAuth();

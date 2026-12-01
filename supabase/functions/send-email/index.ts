@@ -4,10 +4,55 @@ import { checkRateLimit } from "../_shared/rate-limit.ts";
 import { buildCorsHeaders } from "../_shared/mfa-cors.ts";
 import { MFA_REQUIRED, isServiceCall, sessionVerified } from "../_shared/session.ts";
 import { wrapEmail } from "../_shared/emailLayout.ts";
+import {
+  appointmentEmail,
+  invoiceSentEmail,
+  projectStatusEmail,
+  readyToShipEmail,
+  requestApprovedEmail,
+  shippedEmail,
+  type ClientEmail,
+} from "../_shared/clientEmails.ts";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+const CLIENT_MODES = ["project_status", "ready_to_ship", "shipped", "appointment", "request_approved"];
+
+/**
+ * A client-update email from the row the id points at, to that row's client. null when the row
+ * is missing, has no client, or isn't in a state that sends this email.
+ */
+async function buildClientEmail(db: any, mode: string, body: any, site: string): Promise<(ClientEmail & { clientId: string }) | null> {
+  const withClient = (clientId: string | null, e: ClientEmail | null) => (clientId && e ? { ...e, clientId } : null);
+  if (mode === "appointment" || mode === "request_approved") {
+    const { data: a } = await db.from("appointments")
+      .select("id, client_id, title, appointment_date, appointment_time, status")
+      .eq("id", String(body.appointment_id ?? "")).maybeSingle();
+    if (!a) return null;
+    return withClient(a.client_id, mode === "appointment"
+      ? appointmentEmail(a)
+      : a.status === "cancelled" ? null : requestApprovedEmail(a, `${site}/appointments/${a.id}`));
+  }
+  const { data: j } = await db.from("jobs").select("id, ref, title, status, client_id")
+    .eq("id", String(body.job_id ?? "")).maybeSingle();
+  if (!j?.client_id) return null;
+  const link = `${site}/projects/${j.id}`;
+  if (mode === "project_status") {
+    // Passing QC tells the client nothing: Shipping's "Tell the client" is their "it's ready" message.
+    return j.status === "completed" ? null : withClient(j.client_id, projectStatusEmail(j, link));
+  }
+  const { data: s } = await db.from("shipments")
+    .select("status, notified_at, method, collector_name, carrier, tracking_number").eq("job_id", j.id).maybeSingle();
+  if (mode === "shipped") return s?.status === "shipped" ? withClient(j.client_id, shippedEmail(j, s, link)) : null;
+  // ready_to_ship: only once shipping has told the client, with the message saved on that notice.
+  if (!s?.notified_at || s.status === "shipped") return null;
+  const { data: ev } = await db.from("project_events").select("data").eq("job_id", j.id).eq("kind", "shipment_notified")
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const message = typeof ev?.data?.message === "string" ? ev.data.message.slice(0, 500) : null;
+  return withClient(j.client_id, readyToShipEmail(j, link, message));
+}
 
 
 serve(async (req) => {
@@ -208,11 +253,18 @@ serve(async (req) => {
   </table>
 </body></html>`;
   } else {
-    // All other emails: admins and managers, and respect the notification toggle.
-    // Staff who deal with clients (shipping, reception, project planning) may also email a
-    // client (by user id only, never a typed address), so status updates reach the client.
-    let allowed = internal || (!!roleRow && ["admin", "manager"].includes(roleRow.role));
-    let recipientId: string | undefined = to_user_id;
+    // All other emails respect the notification toggle. Only the server (service role) may send
+    // its own to/subject/html. People pick a mode: the email is written here from database rows
+    // and goes to the client on that row, never to an address or content from the request.
+    let allowed = internal;
+    let recipientId: string | undefined = internal ? to_user_id : undefined;
+    if (!internal) to = undefined;
+    const isManager = ["admin", "manager"].includes(roleRow?.role ?? "");
+    const hasAnyPermission = async (perms: string[]) => roleRow?.role === "staff" &&
+      (await Promise.all(perms.map((p) => supabase.rpc("has_permission", { _user_id: user.id, _permission: p }))))
+        .some((r) => r.data === true);
+    // The app's own address for links: the configured site, else the caller's origin if it's an allowed one.
+    const site = (Deno.env.get("PUBLIC_SITE_URL") || cors["Access-Control-Allow-Origin"] || "").replace(/\/$/, "");
     // on_my_way: someone going on a callout tells the customer. The server picks the
     // recipient (the portal client, or the walk-in's email) and writes the email.
     if (mode === "on_my_way") {
@@ -271,44 +323,29 @@ serve(async (req) => {
         .select("id, invoice_number, total, currency, status, client_id, job_id")
         .eq("id", String(body.invoice_id ?? "")).maybeSingle();
       const i = inv as any;
-      let may = !!roleRow && ["admin", "manager"].includes(roleRow.role);
+      let may = isManager;
       if (!may && i && roleRow?.role === "staff") {
         const { data: job } = i.job_id
           ? await supabase.from("jobs").select("is_callout, callout_crew").eq("id", i.job_id).maybeSingle()
           : { data: null };
         may = !!(job as any)?.is_callout && ((job as any).callout_crew ?? []).includes(user.id);
-        if (!may) {
-          const perms = await Promise.all(["billing", "shipping", "reception", "planning"]
-            .map((p) => supabase.rpc("has_permission", { _user_id: user.id, _permission: p })));
-          may = perms.some((r) => r.data === true);
-        }
+        if (!may) may = await hasAnyPermission(["billing", "shipping", "reception", "planning"]);
       }
       allowed = may && !!i && !!i.client_id && ["sent", "overdue"].includes(i.status);
       if (allowed) {
         recipientId = i.client_id;
-        to = undefined;
-        // The app's own address for the link: the configured site, else the caller's origin if it's an allowed one.
-        const base = (Deno.env.get("PUBLIC_SITE_URL") || cors["Access-Control-Allow-Origin"] || "").replace(/\/$/, "");
-        const link = `${base}/invoices/${i.id}`;
-        const amount = `${escapeHtml(String(i.currency || "USD"))} ${Number(i.total || 0).toFixed(2)}`;
-        const number = escapeHtml(String(i.invoice_number));
-        subject = `Invoice ${i.invoice_number}`;
-        html = wrapEmail({
-          preheader: `Invoice ${number} for ${amount} is ready.`,
-          eyebrow: `Invoice ${number}`,
-          headline: "You have a new invoice",
-          bodyHtml: `An invoice for <strong style="color:#0f172a;font-size:18px">${amount}</strong> has been issued for you. Open it in the portal to review the breakdown, settle payment, and download the PDF.`,
-          ctaLabel: "View invoice in portal",
-          ctaUrl: link,
-          footnoteHtml: `Inside the portal you can <strong>download a PDF copy</strong> of this invoice for your records.`,
-        });
+        ({ subject, html } = invoiceSentEmail(i, `${site}/invoices/${i.id}`));
       }
-    } else if (!allowed && roleRow?.role === "staff" && !to && to_user_id) {
-      const [{ data: target }, ...perms] = await Promise.all([
-        supabase.from("user_roles").select("role").eq("user_id", to_user_id).maybeSingle(),
-        ...["shipping", "reception", "planning"].map((p) => supabase.rpc("has_permission", { _user_id: user.id, _permission: p })),
-      ]);
-      allowed = perms.some((r) => r.data === true) && target?.role === "client";
+    } else if (!internal && CLIENT_MODES.includes(mode)) {
+      // Client updates from the client-facing teams (shipping, reception, project planning).
+      const built = (isManager || await hasAnyPermission(["shipping", "reception", "planning"]))
+        ? await buildClientEmail(supabase, mode, body, site)
+        : null;
+      allowed = !!built;
+      if (built) {
+        recipientId = built.clientId;
+        ({ subject, html } = built);
+      }
     }
     if (!allowed) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {

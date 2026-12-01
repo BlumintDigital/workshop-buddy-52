@@ -76,7 +76,7 @@ export function SignOffDialog({
     // The connected accounting system emails it when it's set to; Shoplane still notifies in the app.
     const viaBooks = inv.send_from === "provider";
     if (inv.send_from) kickAccountingSync();
-    const result = await notifyClientOfInvoice(inv, `Invoice ${inv.invoice_number}`, `Total: ${format(Number(inv.total) || 0, inv.currency)} — view and pay online.`, viaBooks, true);
+    const result = await notifyClientOfInvoice(inv, `Invoice ${inv.invoice_number}`, `Total: ${format(Number(inv.total) || 0, inv.currency)} — view and pay online.`, viaBooks);
     const msg = notifyOutcomeMessage(result, viaBooks ? " The accounting system will email it once the invoice syncs." : "");
     toast[msg.tone](`Invoice ${inv.invoice_number} sent. ${msg.text}`);
   };

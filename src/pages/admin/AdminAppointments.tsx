@@ -16,7 +16,7 @@ import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { generateICS, downloadICS } from "@/lib/ical";
 import { toast } from "sonner";
-import { sendEmail, appointmentConfirmedEmailHtml, emailAppointmentStatus } from "@/lib/email";
+import { emailAppointmentStatus } from "@/lib/email";
 import { usePagination, PAGE_SIZE } from "@/hooks/usePagination";
 import { PageBar } from "@/components/dashboard/PageBar";
 import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
@@ -152,16 +152,10 @@ export default function AdminAppointments() {
       toast.success("Appointment updated");
     } else {
       // The workshop made it, so it's confirmed (and the email says so).
-      const { error } = await supabase.from("appointments").insert({ ...payload, status: "confirmed" });
+      const { data: created, error } = await supabase.from("appointments").insert({ ...payload, status: "confirmed" }).select("id").single();
       if (error) { toast.error(error.message); return; }
       toast.success("Appointment created");
-      if (form.client_id) {
-        sendEmail({
-          to_user_id: form.client_id,
-          subject: `Appointment confirmed: ${form.title}`,
-          html: appointmentConfirmedEmailHtml(form.title, form.appointment_date, form.appointment_time),
-        }).catch(() => {});
-      }
+      emailAppointmentStatus(created, "confirmed");
     }
 
     setOpen(false);

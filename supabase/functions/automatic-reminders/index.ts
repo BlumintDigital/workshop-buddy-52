@@ -15,6 +15,7 @@ import {
   quoteReminderEmail,
   type ReminderEmail,
 } from "../_shared/reminders.ts";
+import { quoteRecipient } from "../_shared/clientEmails.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -89,11 +90,16 @@ serve(async (req) => {
             email: async () => quoteReminderEmail({ title, sentAt: q.sent_at, link: `${site}/projects/${q.job_id}` }) });
           continue;
         }
-        // No portal login: email whoever the quote link went to, with a fresh link to the same quote.
-        const { data: lastLink } = await db.from("quote_links").select("sent_to").eq("quote_id", q.id)
-          .not("sent_to", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-        const to = lastLink?.sent_to || job.contact_email
-          || (job.client_id ? (await db.auth.admin.getUserById(job.client_id)).data?.user?.email : null);
+        // No portal login: a fresh link to the same quote, by the same rule as Send to client
+        // (quote-link): a registered client's own email; with no client, where the last link went
+        // or the walk-in contact.
+        const { data: lastLink } = job.client_id ? { data: null } : await db.from("quote_links").select("sent_to")
+          .eq("quote_id", q.id).not("sent_to", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+        const to = quoteRecipient({
+          clientId: job.client_id,
+          clientEmail: job.client_id ? (await db.auth.admin.getUserById(job.client_id)).data?.user?.email : null,
+          walkInEmail: lastLink?.sent_to || job.contact_email,
+        });
         if (!to) continue;
         due.push({ recipe: "quote_reminder", subjectId: q.id, step, label: title, to,
           email: async () => quoteReminderEmail({ title, sentAt: q.sent_at, link: `${site}/q/${await newQuoteLink(db, q, to)}` }) });
