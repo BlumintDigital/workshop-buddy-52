@@ -16,7 +16,7 @@ import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { generateICS, downloadICS } from "@/lib/ical";
 import { toast } from "sonner";
-import { sendEmail, appointmentConfirmedEmailHtml } from "@/lib/email";
+import { sendEmail, appointmentConfirmedEmailHtml, emailAppointmentStatus } from "@/lib/email";
 import { usePagination, PAGE_SIZE } from "@/hooks/usePagination";
 import { PageBar } from "@/components/dashboard/PageBar";
 import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
@@ -25,6 +25,7 @@ import { DataList, type Column } from "@/components/list/DataList";
 import { ListPagination } from "@/components/list/ListPagination";
 import { EmptyState } from "@/components/list/EmptyState";
 import { todayIso } from "@/lib/dashboardQueries";
+import { slotTaken } from "@/lib/appointments";
 
 const APPT_TONE: Record<string, StatusTone> = {
   pending: "neutral", confirmed: "info", in_progress: "info", completed: "success", cancelled: "neutral",
@@ -60,6 +61,9 @@ export default function AdminAppointments() {
   const [open, setOpen] = useState(false);
   const [editItem, setEditItem] = useState<any | null>(null);
   const [form, setForm] = useState({ ...emptyForm });
+  // Staff may double-book on purpose (several bays), so a taken time is a warning, not a block.
+  const [clash, setClash] = useState(false);
+  const setWhen = (patch: Partial<typeof emptyForm>) => { setForm((f) => ({ ...f, ...patch })); setClash(false); };
 
   // Delete confirmation
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -134,12 +138,21 @@ export default function AdminAppointments() {
       notes: form.notes || null,
     };
 
+    // Only check when the time is new: an edited booking's own slot isn't a clash.
+    const moved = !editItem || editItem.appointment_date !== form.appointment_date
+      || String(editItem.appointment_time).slice(0, 5) !== form.appointment_time.slice(0, 5);
+    if (moved && !clash && (await slotTaken(form.appointment_date, form.appointment_time))) {
+      setClash(true);
+      return;
+    }
+
     if (editItem) {
       const { error } = await supabase.from("appointments").update(payload).eq("id", editItem.id);
       if (error) { toast.error(error.message); return; }
       toast.success("Appointment updated");
     } else {
-      const { error } = await supabase.from("appointments").insert({ ...payload, status: "pending" });
+      // The workshop made it, so it's confirmed (and the email says so).
+      const { error } = await supabase.from("appointments").insert({ ...payload, status: "confirmed" });
       if (error) { toast.error(error.message); return; }
       toast.success("Appointment created");
       if (form.client_id) {
@@ -154,6 +167,7 @@ export default function AdminAppointments() {
     setOpen(false);
     setEditItem(null);
     setForm({ ...emptyForm });
+    setClash(false);
     fetchAppointments(page);
   };
 
@@ -174,6 +188,8 @@ export default function AdminAppointments() {
   const handleStatusChange = async (id: string, status: string) => {
     const { error } = await supabase.from("appointments").update({ status }).eq("id", id);
     if (error) { toast.error(error.message); return; }
+    const appt = appointments.find((a) => a.id === id);
+    if (appt) emailAppointmentStatus(appt, status);
     setAppointments(prev => prev.map(a => a.id === id ? { ...a, status } : a));
   };
 
@@ -295,7 +311,7 @@ export default function AdminAppointments() {
       </div>
 
       {/* Create / Edit appointment dialog */}
-      <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) { setEditItem(null); setForm({ ...emptyForm }); } }}>
+      <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) { setEditItem(null); setForm({ ...emptyForm }); setClash(false); } }}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editItem ? "Edit Appointment" : "New Appointment"}</DialogTitle>
@@ -312,8 +328,8 @@ export default function AdminAppointments() {
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <div><Label htmlFor="f-date">Date *</Label><DatePickerInput id="f-date" value={form.appointment_date} onChange={(v) => setForm({ ...form, appointment_date: v })} className="mt-1" /></div>
-              <div><Label htmlFor="f-time">Time *</Label><Input id="f-time" type="time" value={form.appointment_time} onChange={(e) => setForm({ ...form, appointment_time: e.target.value })} className="mt-1" /></div>
+              <div><Label htmlFor="f-date">Date *</Label><DatePickerInput id="f-date" value={form.appointment_date} onChange={(v) => setWhen({ appointment_date: v })} className="mt-1" /></div>
+              <div><Label htmlFor="f-time">Time *</Label><Input id="f-time" type="time" value={form.appointment_time} onChange={(e) => setWhen({ appointment_time: e.target.value })} className="mt-1" /></div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -328,7 +344,8 @@ export default function AdminAppointments() {
               <div><Label htmlFor="f-duration-min">Duration (min)</Label><Input id="f-duration-min" type="number" min="15" step="15" value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })} className="mt-1" /></div>
             </div>
             <div><Label htmlFor="f-notes">Notes</Label><Textarea id="f-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="mt-1" /></div>
-            <Button onClick={handleSave} className="w-full">{editItem ? "Save Changes" : "Create Appointment"}</Button>
+            {clash && <p role="alert" className="text-sm text-warning">That time is already booked. Pick another, or save it anyway.</p>}
+            <Button onClick={handleSave} className="w-full">{clash ? "Save anyway" : editItem ? "Save Changes" : "Create Appointment"}</Button>
           </div>
         </DialogContent>
       </Dialog>

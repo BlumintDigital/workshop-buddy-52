@@ -7,6 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useWorkshopSettings } from "@/hooks/useWorkshopSettings";
 import { useIndustry } from "@/lib/industry";
 import { projectStatusLabel } from "@/lib/projects";
+import { useCurrency } from "@/hooks/useCurrency";
+import { goAheadSummary } from "@/components/project/IntakeDetails";
 
 type Kind = "job-card" | "project-label" | "asset-label";
 type LabelSize = "62x40" | "62x29";
@@ -169,6 +171,8 @@ function Label({ sizeMm, qr, workshop, big, line1, line2, line3 }: { sizeMm: { w
 
 function JobCard({ data, qr, workshop, assetLabel, meterLabel }: { data: JobData; qr: string; workshop: { workshop_name: string | null; logo_url: string | null; phone: string | null; address: string | null } | null; assetLabel: string; meterLabel: string }) {
   const j = data.job;
+  const { format: fmt } = useCurrency();
+  const goAhead = goAheadSummary(j, fmt);
   const rows: [string, string | null][] = [
     ["Customer", data.customer.name],
     ["Phone", data.customer.phone],
@@ -215,6 +219,7 @@ function JobCard({ data, qr, workshop, assetLabel, meterLabel }: { data: JobData
         <Section title="Received with it">{j.accessories || "—"}</Section>
         <Section title="Condition on arrival">{j.condition_notes || "—"}</Section>
       </div>
+      {goAhead && <Section title="Client's go-ahead">{goAhead}</Section>}
 
       <h2 className="mt-4 border-b border-black pb-1 text-[12px] font-bold uppercase tracking-wider">Work</h2>
       <table className="mt-1 w-full border-collapse">

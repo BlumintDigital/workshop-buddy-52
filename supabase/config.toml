@@ -82,6 +82,10 @@ verify_jwt = false
 [functions.automatic-reminders]
 verify_jwt = false
 
+# Called by the database with AUTOMATION_SECRET when an invoice becomes paid.
+[functions.payment-receipt]
+verify_jwt = false
+
 [functions.quote-link]
 verify_jwt = false
 

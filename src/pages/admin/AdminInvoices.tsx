@@ -34,6 +34,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { usePagination, PAGE_SIZE } from "@/hooks/usePagination";
 import { useCurrency } from "@/hooks/useCurrency";
 import { overdueInvoiceFilter, todayIso } from "@/lib/dashboardQueries";
+import { isUnpaying, nextInvoiceStatuses } from "@/lib/invoiceStatus";
 
 type Invoice = {
   id: string;
@@ -48,7 +49,12 @@ type Invoice = {
   created_at: string;
 };
 
-const STATUSES = ["draft", "sent", "paid", "overdue", "cancelled"] as const;
+/**
+ * Quick moves offered in the list. Sending a draft goes through the invoice's Send button so the
+ * client is told, and un-paying needs a reason, so both happen on the invoice page.
+ */
+const listMoves = (status: string) =>
+  nextInvoiceStatuses(status).filter((s) => !(status === "draft" && s === "sent") && !isUnpaying(status, s));
 const STATUS_LABEL: Record<string, string> = { draft: "Draft", sent: "Sent", paid: "Paid", overdue: "Overdue", cancelled: "Cancelled" };
 
 /** Sent invoices past their due date count as overdue, matching the dashboard. */
@@ -117,11 +123,11 @@ export default function AdminInvoices() {
   const refresh = () => fetchInvoices(page, filter, debouncedSearch);
 
   const handleDelete = async (inv: Invoice) => {
-    await supabase.from("invoice_items").delete().eq("invoice_id", inv.id);
-    const { error } = await supabase.from("invoices").delete().eq("id", inv.id);
+    // The lines go with the invoice. Only drafts can be deleted; otherwise nothing comes back.
+    const { data: gone, error } = await supabase.from("invoices").delete().eq("id", inv.id).select("id");
     setDeleting(null);
-    if (error) {
-      toast.error(error.message);
+    if (error || !gone?.length) {
+      toast.error(error ? error.message : "Only a draft can be deleted. Cancel this invoice instead.");
       return;
     }
     toast.success(`Deleted ${inv.invoice_number ?? "invoice"}`);
@@ -129,9 +135,7 @@ export default function AdminInvoices() {
   };
 
   const handleStatusChange = async (inv: Invoice, status: string) => {
-    const update: { status: string; paid_at?: string } = { status };
-    if (status === "paid") update.paid_at = new Date().toISOString();
-    const { error } = await supabase.from("invoices").update(update).eq("id", inv.id);
+    const { error } = await supabase.rpc("set_invoice_status", { _invoice_id: inv.id, _status: status });
     if (error) {
       toast.error(error.message);
       return;
@@ -222,12 +226,17 @@ export default function AdminInvoices() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Mark as</DropdownMenuLabel>
-                {STATUSES.filter((s) => s !== inv.status).map((s) => (
+                {listMoves(inv.status).map((s) => (
                   <DropdownMenuItem key={s} className="min-h-[40px]" onClick={() => handleStatusChange(inv, s)}>
                     {STATUS_LABEL[s]}
                   </DropdownMenuItem>
                 ))}
-                {role === "admin" && (
+                {listMoves(inv.status).length === 0 && (
+                  <DropdownMenuItem asChild className="min-h-[40px]">
+                    <Link to={`/invoices/${inv.id}`}>Open invoice</Link>
+                  </DropdownMenuItem>
+                )}
+                {role === "admin" && inv.status === "draft" && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem className="min-h-[40px] text-destructive focus:text-destructive" onClick={() => setDeleting(inv)}>

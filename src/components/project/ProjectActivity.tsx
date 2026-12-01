@@ -52,6 +52,10 @@ function describe(e: EventRow, names: Record<string, string>): { label: string; 
       return { label: `${str(d.label) ?? "Quote"} link opened by the customer`, tone: "neutral" };
     case "change_request":
       return { label: `Change request ${str(d.label) ?? ""} ${str(d.action) ?? "updated"}`.trim(), tone: "neutral" };
+    case "intake_edited":
+      return { label: "Intake details corrected", tone: "neutral" };
+    case "authorised":
+      return { label: `Client's go-ahead recorded: ${str(d.by) ?? "client"}`, sub: str(d.limit) ? `up to ${d.limit}` : "no spend limit", tone: "good" };
     case "qc_passed":
       return { label: "Passed quality check", tone: "good" };
     case "shipment_notified":

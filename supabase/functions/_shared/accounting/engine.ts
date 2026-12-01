@@ -147,8 +147,20 @@ async function runJob(admin: Admin, provider: AccountingProvider, ctx: ProviderC
       await provider.voidInvoice(ctx, existing);
       return { voided: existing.id };
     }
+    if (job.action === "unpay") {
+      // Marked not paid in Shoplane: take back the payment Shoplane recorded there.
+      const payment = await link(admin, p, "payment", job.local_id);
+      if (!payment) return { skipped: "no payment from Shoplane there" };
+      const { data: inv } = await admin.from("invoices").select("status").eq("id", job.local_id).single();
+      if (inv?.status === "paid") return { skipped: "paid again since" };
+      await provider.voidPayment(ctx, payment, existing);
+      // Only forget the payment once it's gone there, so a failure can be retried.
+      await admin.from("accounting_links").delete().eq("provider", p).eq("entity_type", "payment").eq("local_id", job.local_id);
+      return { payment_removed: payment.id };
+    }
     if (job.action === "payment") {
-      const { data: inv } = await admin.from("invoices").select("total, paid_at, currency").eq("id", job.local_id).single();
+      const { data: inv } = await admin.from("invoices").select("status, total, paid_at, currency").eq("id", job.local_id).single();
+      if (inv?.status !== "paid") return { skipped: "no longer paid" };
       if (await link(admin, p, "payment", job.local_id)) return { skipped: "payment already recorded" };
       const remote = provider.canPoll ? await provider.getInvoiceStatus(ctx, existing) : null;
       if (remote?.paid) return { skipped: "already paid there" };

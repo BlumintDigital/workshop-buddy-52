@@ -15,6 +15,7 @@ import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { toast } from "sonner";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useWorkshopDetails } from "@/hooks/useWorkshopDetails";
+import { useWorkshopSettings } from "@/hooks/useWorkshopSettings";
 import { DiscountField } from "@/components/invoices/DiscountField";
 import { discountColumns, discountLabel, invoiceTotals, type InvoiceDiscount } from "@/lib/invoiceTotals";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,6 +46,12 @@ export default function InvoiceCreate() {
   const [clients, setClients] = useState<{ id: string; full_name: string }[]>([]);
   const [notes, setNotes] = useState("");
   const [taxRate, setTaxRate] = useState(0);
+  // Start at the workshop's default tax rate until someone changes it here.
+  const { data: settings } = useWorkshopSettings();
+  const [taxTouched, setTaxTouched] = useState(false);
+  useEffect(() => {
+    if (!taxTouched && settings?.default_tax_rate != null) setTaxRate(Number(settings.default_tax_rate));
+  }, [settings?.default_tax_rate, taxTouched]);
   const [discount, setDiscount] = useState<InvoiceDiscount>({ type: null, value: 0, reason: "" });
   const [dueDate, setDueDate] = useState("");
   const [items, setItems] = useState<LineItem[]>([{ description: "", quantity: 1, unit_price: 0 }]);
@@ -311,12 +318,13 @@ export default function InvoiceCreate() {
                   <div>
                     <Label htmlFor="f-due-date">Due Date</Label>
                     <DatePickerInput id="f-due-date" value={dueDate} onChange={setDueDate} />
+                    {!dueDate && <p className="text-xs text-muted-foreground mt-1">Left empty, it's set from your payment terms when you send it.</p>}
                   </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <Label htmlFor="f-tax-rate">Tax Rate (%)</Label>
-                    <Input id="f-tax-rate" type="number" min={0} step={0.5} value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} />
+                    <Input id="f-tax-rate" type="number" min={0} step={0.5} value={taxRate} onChange={(e) => { setTaxTouched(true); setTaxRate(Number(e.target.value)); }} />
                   </div>
                   <div>
                     <Label htmlFor="f-currency">Currency</Label>

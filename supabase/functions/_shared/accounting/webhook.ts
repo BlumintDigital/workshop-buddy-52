@@ -73,6 +73,9 @@ export const webhook: AccountingProvider = {
   },
   recordPayment: (ctx, invoice, amount, paidAt, currency) =>
     post(ctx, "payment.recorded", { invoice_external_id: invoice.id, amount, currency, paid_at: paidAt }, `${invoice.id}-payment`),
+  async voidPayment(ctx, payment, invoice) {
+    await post(ctx, "payment.reversed", { invoice_external_id: invoice.id, payment_external_id: payment.id }, payment.id);
+  },
 
   async getInvoiceStatus() {
     throw new ProviderError("The webhook connector can't be asked for status; it tells Shoplane instead.");

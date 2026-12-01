@@ -2,10 +2,13 @@ import { projectStatusLabel } from "@/lib/projects";
 import { supabase } from "@/integrations/supabase/client";
 import { escapeHtml, wrapEmail } from "../../supabase/functions/_shared/emailLayout";
 
+export type EmailOutcome = "sent" | "skipped" | "failed";
+
 /**
  * Send an email via the send-email Edge Function (Resend).
- * Checks email_notifications_enabled before sending — callers don't need to check.
- * Fails silently — email is non-critical and should never block the caller.
+ * The function checks email_notifications_enabled server-side, so callers don't need to.
+ * Never throws: it returns what happened, so callers can tell the user the truth.
+ * "skipped" means email is turned off in Settings.
  *
  * Pass either `to` (direct address) or `to_user_id` (looked up server-side from auth.users).
  */
@@ -14,14 +17,28 @@ export async function sendEmail(opts: {
   to_user_id?: string;
   subject: string;
   html: string;
-}): Promise<void> {
+}): Promise<EmailOutcome> {
   try {
-    // The send-email edge function enforces the email_notifications_enabled
-    // check server-side (config is admin-only and never exposed to the client).
-    await supabase.functions.invoke("send-email", { body: opts });
+    const { data, error } = await supabase.functions.invoke("send-email", { body: opts });
+    return emailOutcome(data, error);
   } catch {
-    // Non-critical — swallow errors
+    return "failed";
   }
+}
+
+/** Reads the send-email reply. An error, or a 200 with ok:false, means it didn't send. */
+export function emailOutcome(data: unknown, error: unknown): EmailOutcome {
+  if (error) return "failed";
+  const d = (data ?? {}) as { ok?: boolean; skipped?: string };
+  if (d.skipped) return "skipped";
+  return d.ok ? "sent" : "failed";
+}
+
+/** A sentence for a toast when an email didn't go, or "" when it did. */
+export function emailOutcomeNote(outcome: EmailOutcome): string {
+  if (outcome === "skipped") return "No email went because email is off. An admin can turn it on in Settings, under Email.";
+  if (outcome === "failed") return "The email didn't send.";
+  return "";
 }
 
 // ── Email templates ──────────────────────────────────────────────
@@ -88,6 +105,26 @@ export function appointmentConfirmedEmailHtml(title: string, date: string, time:
   });
 }
 
+export function appointmentCancelledEmailHtml(title: string, date: string, time: string): string {
+  return wrapEmail({
+    preheader: `Cancelled: ${title} on ${date} at ${time}.`,
+    eyebrow: "Booking cancelled",
+    headline: "Your booking has been cancelled",
+    bodyHtml: `<strong>${escapeHtml(title)}</strong> on ${escapeHtml(date)} at ${escapeHtml(time)} has been cancelled by the workshop. If you still need it, book another time in the portal or call us.`,
+  });
+}
+
+/** Emails the client when the workshop confirms or cancels their booking. Other changes send nothing. */
+export function emailAppointmentStatus(a: { client_id: string; title: string; appointment_date: string; appointment_time: string }, status: string) {
+  if (status !== "confirmed" && status !== "cancelled") return;
+  const time = a.appointment_time.slice(0, 5);
+  void sendEmail({
+    to_user_id: a.client_id,
+    subject: status === "confirmed" ? `Booking confirmed: ${a.title}` : `Booking cancelled: ${a.title}`,
+    html: status === "confirmed" ? appointmentConfirmedEmailHtml(a.title, a.appointment_date, time) : appointmentCancelledEmailHtml(a.title, a.appointment_date, time),
+  });
+}
+
 export function invoiceSentEmailHtml(invoiceNumber: string, total: number, currency: string, invoiceLink: string): string {
   const amount = `${escapeHtml(currency)} ${total.toFixed(2)}`;
   return wrapEmail({
@@ -101,14 +138,15 @@ export function invoiceSentEmailHtml(invoiceNumber: string, total: number, curre
   });
 }
 
-export function requestApprovedEmailHtml(requestTitle: string, jobLink: string): string {
+/** Sent when reception accepts a portal request and books the drop-off. */
+export function requestApprovedEmailHtml(requestTitle: string, date: string, time: string, link: string): string {
   return wrapEmail({
-    preheader: `Approved: "${requestTitle}" — we've opened a project.`,
-    eyebrow: "Request approved",
-    headline: "Good news — your request was approved",
-    bodyHtml: `Your request <strong>${escapeHtml(requestTitle)}</strong> has been approved and we've opened a project to track the work. Follow progress, message us, and view related quotes or invoices right from the portal.`,
-    ctaLabel: "View project in portal",
-    ctaUrl: jobLink,
+    preheader: `Accepted: "${requestTitle}". Bring it in on ${date} at ${time}.`,
+    eyebrow: "Request accepted",
+    headline: "We can take it. Please bring it in",
+    bodyHtml: `We've accepted your request <strong>${escapeHtml(requestTitle)}</strong>.<br/><br/>Please bring it to the workshop on <strong>${escapeHtml(date)}</strong> at <strong>${escapeHtml(time)}</strong>. If that doesn't suit you, call us and we'll find another time.`,
+    ctaLabel: "View the booking",
+    ctaUrl: link,
   });
 }
 
