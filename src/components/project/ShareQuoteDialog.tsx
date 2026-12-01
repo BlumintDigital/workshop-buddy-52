@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 
-async function createLink(quoteId: string, opts: { send: boolean; email?: string }) {
+/** Make a quote link; with `send`, email it (to `email`, else the address on the project or client). */
+export async function createQuoteLink(quoteId: string, opts: { send: boolean; email?: string }) {
   const { data, error } = await supabase.functions.invoke("quote-link", { body: { action: "create", quote_id: quoteId, send: opts.send, email: opts.email || undefined } });
   if (error) {
     let message = "Couldn't make the link. Try again.";
@@ -68,7 +69,7 @@ export default function ShareQuoteDialog({
   const makeAndCopy = async () => {
     setBusy("copy");
     try {
-      const r = await createLink(quote.id, { send: false });
+      const r = await createQuoteLink(quote.id, { send: false });
       setUrl(r.url);
       await copy(r.url);
       onShared?.();
@@ -79,10 +80,11 @@ export default function ShareQuoteDialog({
   };
 
   const makeAndEmail = async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return toast.error("Enter the customer's email address");
+    // Blank means "the email on file": the server uses the project's contact or the client's address.
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return toast.error("That email address doesn't look right");
     setBusy("email");
     try {
-      const r = await createLink(quote.id, { send: true, email: email.trim() });
+      const r = await createQuoteLink(quote.id, { send: true, email: email.trim() });
       setUrl(r.url);
       if (r.emailed) toast.success(`Emailed to ${r.sent_to}`);
       else toast.warning(r.reason ?? "The email didn't send. Copy the link instead.");
@@ -106,7 +108,7 @@ export default function ShareQuoteDialog({
           <div className="space-y-1.5">
             <Label htmlFor="share-email">Customer's email</Label>
             <div className="flex gap-2">
-              <Input id="share-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
+              <Input id="share-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Leave blank to use the email on file" />
               <Button onClick={() => void makeAndEmail()} disabled={!!busy}>
                 {busy === "email" ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Mail className="mr-1.5 h-4 w-4" />}Email it
               </Button>

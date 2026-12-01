@@ -64,9 +64,12 @@ interface InvoicePDFProps {
   items: { description: string; quantity: number; unit_price: number }[];
   workshop?: WorkshopDetails;
   currency?: string;
+  /** A quote uses the same layout: "QUOTE", "For" and "Valid until" (from due_date). */
+  kind?: "invoice" | "quote";
 }
 
-export function InvoiceDocument({ invoice, clientName, items, workshop, currency = "USD" }: InvoicePDFProps) {
+export function InvoiceDocument({ invoice, clientName, items, workshop, currency = "USD", kind = "invoice" }: InvoicePDFProps) {
+  const isQuote = kind === "quote";
   const lineTotal = items.reduce((sum, i) => sum + (Number(i.quantity) || 0) * (Number(i.unit_price) || 0), 0);
   const taxRate = Number(invoice?.tax_rate) || 0;
   const discount = { type: invoice?.discount_type ?? null, value: Number(invoice?.discount_value) || 0, reason: invoice?.discount_reason ?? null };
@@ -79,7 +82,7 @@ export function InvoiceDocument({ invoice, clientName, items, workshop, currency
     }
   };
 
-  const isDraft = (invoice?.status || "").toLowerCase() === "draft";
+  const isDraft = !isQuote && (invoice?.status || "").toLowerCase() === "draft";
   const workshopName = workshop?.workshop_name || "Workshop";
 
   return (
@@ -98,16 +101,16 @@ export function InvoiceDocument({ invoice, clientName, items, workshop, currency
             {workshop?.vat_number ? <Text style={styles.companyLine}>VAT number: {workshop.vat_number}</Text> : null}
           </View>
           <View style={styles.invoiceTitleBlock}>
-            <Text style={styles.invoiceTitle}>INVOICE</Text>
+            <Text style={styles.invoiceTitle}>{isQuote ? "QUOTE" : "INVOICE"}</Text>
             <Text style={styles.invoiceNumber}>#{invoice?.invoice_number || "—"}</Text>
-            <Text style={[styles.statusBadge, { marginTop: 4 }]}>{(invoice?.status || "draft").toUpperCase()}</Text>
+            {!isQuote && <Text style={[styles.statusBadge, { marginTop: 4 }]}>{(invoice?.status || "draft").toUpperCase()}</Text>}
           </View>
         </View>
 
         {/* Bill To + dates */}
         <View style={styles.metaRow}>
           <View style={styles.metaBlock}>
-            <Text style={styles.metaLabel}>Bill To</Text>
+            <Text style={styles.metaLabel}>{isQuote ? "For" : "Bill To"}</Text>
             <Text style={styles.metaValue}>{clientName || "—"}</Text>
           </View>
           <View style={styles.metaBlock}>
@@ -115,7 +118,7 @@ export function InvoiceDocument({ invoice, clientName, items, workshop, currency
             <Text style={styles.metaValue}>{(invoice?.created_at || new Date().toISOString()).slice(0, 10)}</Text>
           </View>
           <View style={styles.metaBlock}>
-            <Text style={styles.metaLabel}>Due Date</Text>
+            <Text style={styles.metaLabel}>{isQuote ? "Valid until" : "Due Date"}</Text>
             <Text style={styles.metaValue}>{invoice?.due_date || "—"}</Text>
           </View>
           <View style={styles.metaBlock}>
@@ -208,6 +211,35 @@ export function InvoiceDocument({ invoice, clientName, items, workshop, currency
  * Fetch workshop details from Supabase, then generate and download a PDF.
  */
 export async function generateInvoicePDF(props: Omit<InvoicePDFProps, "workshop">): Promise<void> {
+  const { workshop, currency } = await workshopForPdf(props.invoice?.currency);
+  await download(<InvoiceDocument {...props} workshop={workshop} currency={currency} />, `${props.invoice.invoice_number}.pdf`);
+}
+
+/** A quote as a PDF the client can file or raise a purchase order from. Same layout as an invoice. */
+export async function generateQuotePDF(o: {
+  label: string;
+  clientName: string;
+  currency: string | null;
+  tax_rate: number | null;
+  valid_until: string | null;
+  sent_at: string | null;
+  created_at: string;
+  title: string | null;
+  notes: string | null;
+  items: { description: string; quantity: number; unit_price: number }[];
+}): Promise<void> {
+  const { workshop, currency } = await workshopForPdf(o.currency);
+  const quote = {
+    invoice_number: o.label,
+    tax_rate: o.tax_rate ?? 0,
+    created_at: o.sent_at ?? o.created_at,
+    due_date: o.valid_until,
+    notes: [o.title, o.notes].filter(Boolean).join("\n\n") || null,
+  };
+  await download(<InvoiceDocument kind="quote" invoice={quote} clientName={o.clientName} items={o.items} workshop={workshop} currency={currency} />, `${o.label}.pdf`);
+}
+
+async function workshopForPdf(ownCurrency?: string | null): Promise<{ workshop: WorkshopDetails; currency: string }> {
   // The public view gives every signed-in role the details printed on invoices; the table is admin-only.
   const { data: settings } = await supabase
     .from("workshop_settings_public")
@@ -223,15 +255,15 @@ export async function generateInvoicePDF(props: Omit<InvoicePDFProps, "workshop"
     logo_url: (settings as any)?.logo_url,
     vat_number: settings?.vat_number,
   };
-  const currency = props.invoice?.currency || (settings as any)?.currency || "USD";
+  return { workshop, currency: ownCurrency || (settings as any)?.currency || "USD" };
+}
 
-  const blob = await pdf(
-    <InvoiceDocument {...props} workshop={workshop} currency={currency} />
-  ).toBlob();
+async function download(doc: Parameters<typeof pdf>[0], filename: string) {
+  const blob = await pdf(doc).toBlob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${props.invoice.invoice_number}.pdf`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
 }

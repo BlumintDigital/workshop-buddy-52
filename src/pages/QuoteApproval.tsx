@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { quoteTotals } from "@/lib/quotes";
 
 type State = "open" | "accepted" | "declined" | "expired" | "revoked" | "withdrawn" | "invalid";
 
@@ -16,7 +17,7 @@ interface QuoteView {
   customer?: string | null;
   quote?: {
     label: string; kind: "quote" | "change"; title: string | null; reason: string | null; notes: string | null;
-    currency: string; subtotal: number; valid_until: string | null; schedule_impact_days: number | null; decided_at: string | null;
+    currency: string; subtotal: number; tax_rate?: number | null; valid_until: string | null; schedule_impact_days: number | null; decided_at: string | null;
     items: { description: string; quantity: number; unit_price: number }[];
   };
   expires_at?: string;
@@ -84,6 +85,7 @@ export default function QuoteApproval() {
   const ws = view?.workshop;
   const q = view?.quote;
   const state: State = failed ? "invalid" : view!.state;
+  const totals = q ? quoteTotals(Number(q.subtotal), q.tax_rate) : null;
   const contact = [ws?.phone, ws?.email].filter(Boolean).join(" · ");
 
   return (
@@ -145,9 +147,15 @@ export default function QuoteApproval() {
                 </tbody>
               </table>
             </div>
+            {totals && totals.taxAmount > 0 && (
+              <div className="space-y-1 border-t px-5 py-3 text-sm text-muted-foreground sm:px-7">
+                <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{money(totals.subtotal)}</span></p>
+                <p className="flex justify-between"><span>Tax ({q.tax_rate}%)</span><span className="tabular-nums">{money(totals.taxAmount)}</span></p>
+              </div>
+            )}
             <div className="flex items-baseline justify-between border-t bg-secondary/40 px-5 py-4 sm:px-7">
-              <span className="text-sm text-muted-foreground">Total{q.valid_until ? ` · valid until ${day(q.valid_until)}` : ""}</span>
-              <span className="text-xl font-semibold tabular-nums">{money(q.subtotal)}</span>
+              <span className="text-sm text-muted-foreground">Total{totals && totals.taxAmount > 0 ? " including tax" : ""}{q.valid_until ? ` · valid until ${day(q.valid_until)}` : ""}</span>
+              <span className="text-xl font-semibold tabular-nums">{money(totals?.total ?? q.subtotal)}</span>
             </div>
             {q.notes && <p className="whitespace-pre-line border-t px-5 py-4 text-sm text-muted-foreground sm:px-7">{q.notes}</p>}
 
@@ -164,7 +172,7 @@ export default function QuoteApproval() {
                 {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button className="sm:flex-1" size="lg" onClick={() => void decide(true)} disabled={!!busy}>
-                    {busy === "accept" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}Approve {money(q.subtotal)}
+                    {busy === "accept" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}Approve {money(totals?.total ?? q.subtotal)}
                   </Button>
                   <Button className="sm:flex-1" size="lg" variant="outline" onClick={() => void decide(false)} disabled={!!busy}>
                     {busy === "decline" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Decline
