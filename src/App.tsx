@@ -73,6 +73,7 @@ const ClientAppointments = lazy(() => import("@/pages/client/ClientAppointments"
 const ClientInvoices = lazy(() => import("@/pages/client/ClientInvoices"));
 const Reception = lazy(() => import("@/pages/reception/Reception"));
 const InventoryPortal = lazy(() => import("@/pages/inventory/InventoryPortal"));
+const ShopBoardPage = lazy(() => import("@/pages/board/ShopBoardPage"));
 const ShippingPortal = lazy(() => import("@/pages/shipping/ShippingPortal"));
 
 // Shared pages
@@ -199,6 +200,7 @@ function AppRoutes() {
         <Route path="/client/requests" element={<LegacyListRedirect to="/client/projects" />} />
         <Route path="/assets" element={<ProtectedRoute allowedRoles={["admin", "manager", "staff"]}><FeatureRoute feature="assets"><AssetsPage /></FeatureRoute></ProtectedRoute>} />
         <Route path="/assets/:id" element={<ProtectedRoute allowedRoles={["admin", "manager", "staff", "client"]}><ClientPortalRoute><FeatureRoute feature="assets"><AssetDetail /></FeatureRoute></ClientPortalRoute></ProtectedRoute>} />
+        <Route path="/board" element={<ProtectedRoute allowedRoles={["admin", "manager", "staff"]}><ShopBoardPage /></ProtectedRoute>} />
         <Route path="/reception" element={<ProtectedRoute allowedRoles={["admin", "manager", "staff"]}><Reception /></ProtectedRoute>} />
         <Route path="/shipping" element={<ProtectedRoute allowedRoles={["admin", "manager", "staff"]}><FeatureRoute feature="shipping"><ShippingPortal /></FeatureRoute></ProtectedRoute>} />
         <Route path="/inventory/*" element={<ProtectedRoute allowedRoles={["admin", "manager", "staff"]}><FeatureRoute feature="inventory"><InventoryPortal /></FeatureRoute></ProtectedRoute>} />

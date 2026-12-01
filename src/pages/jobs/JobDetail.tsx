@@ -33,6 +33,7 @@ import ClientProjectView from "@/components/project/ClientProjectView";
 import { JobStatusPill } from "@/components/dashboard/StatusPill";
 import { manualStatusOptions, projectPath, projectsListPath, projectStatusLabel } from "@/lib/projects";
 import ProjectQuotes from "@/components/project/ProjectQuotes";
+import QuoteWorkPrompt from "@/components/project/QuoteWorkPrompt";
 import ProjectStageActions from "@/components/project/ProjectStageActions";
 import IntakeDetails from "@/components/project/IntakeDetails";
 import { useBreadcrumbLabel } from "@/lib/breadcrumbs";
@@ -78,6 +79,8 @@ export default function JobDetail() {
   const canPlan = canEdit || has("planning");
   const canQuote = canEdit || has("reception") || has("planning");
   const canQuality = canEdit || has("quality");
+  // Bumped when tasks and parts are made from a quote, so the parts list reloads.
+  const [partsVersion, setPartsVersion] = useState(0);
   const isStores = has("inventory");
   const [receivedBy, setReceivedBy] = useState<string | undefined>();
   const canAddUpdate = role === "admin" || role === "manager" || role === "staff";
@@ -292,6 +295,11 @@ export default function JobDetail() {
       estimated_hours: editForm.estimated_hours ? parseFloat(editForm.estimated_hours) : null,
       assigned_staff_id: editForm.assigned_staff_id || null, client_id: editForm.client_id || null,
     };
+    // A walk-in project given a registered client: their record holds the contact details now,
+    // so clear the walk-in ones before they go stale (quote emails would use them).
+    if (payload.client_id && payload.client_id !== job.client_id) {
+      Object.assign(payload, { contact_name: null, contact_phone: null, contact_email: null });
+    }
     const { error } = await supabase.from("jobs").update(payload).eq("id", job.id);
     if (error) { toast.error(error.message); return; }
     setJob({ ...job, ...payload }); setEditOpen(false); toast.success("Project updated");
@@ -463,7 +471,9 @@ export default function JobDetail() {
           </CardContent>
         </Card>
 
-        <ProjectQuotes project={job} canQuote={canQuote} onChanged={reloadJob} />
+        <ProjectQuotes project={job} canQuote={canQuote} customerName={clientName !== "—" ? clientName : null} onChanged={reloadJob} />
+
+        <QuoteWorkPrompt project={job} canPlan={canPlan} onPlanned={() => setPartsVersion((v) => v + 1)} />
 
         <ProjectTasks
           project={job}
@@ -472,7 +482,7 @@ export default function JobDetail() {
           onOpenTask={(task) => { setViewTask(task); setNewTaskNote(""); fetchTaskDetails(task.id); }}
         />
 
-        <FeatureGate feature="inventory"><ProjectParts project={job} isStores={isStores} onChanged={reloadJob} /></FeatureGate>
+        <FeatureGate feature="inventory"><ProjectParts key={partsVersion} project={job} isStores={isStores} onChanged={reloadJob} /></FeatureGate>
 
         <ProjectConversation
           project={job}
@@ -487,7 +497,7 @@ export default function JobDetail() {
 
         <FeatureGate feature="shipping"><ShipmentPanel project={job} canShip={has("shipping")} onChanged={reloadJob} /></FeatureGate>
 
-        <IntakeDetails project={job} receivedBy={receivedBy} />
+        <IntakeDetails project={job} receivedBy={receivedBy} canEdit={canQuote} onChanged={reloadJob} />
 
         <ProjectFiles
           jobId={job.id}
@@ -504,7 +514,8 @@ export default function JobDetail() {
           jobId={job.id}
           title="Files"
           description="Team only unless you share a file with the client."
-          kinds={["work", "shared", "client", "delivery"]}
+          kinds={["work", "shared", "client", "delivery", "handoff"]}
+          includeTaskFiles
           uploadKind="work"
           canShare={canEdit}
           canDelete={(a) => canEdit || a.uploaded_by === user?.id}

@@ -21,12 +21,13 @@ import { todayIso } from "@/lib/dashboardQueries";
 import { projectPath } from "@/lib/projects";
 import { plural } from "@/lib/format";
 import { elapsedMs, formatElapsed, formatMinutes, isForgotten } from "@/lib/timer";
+import { isAssessmentStage, isWorkStage } from "@/lib/workStages";
 import { cn } from "@/lib/utils";
 
 type ProjectRef = { id: string; ref: string; title: string; priority: string | null; due_date: string | null; status: string };
 type MyTask = Task & { jobs: ProjectRef | null };
 type Appointment = { id: string; title: string | null; appointment_time: string; duration_minutes: number | null };
-type Timer = { task_id: string; started_at: string };
+type Timer = { task_id: string; started_at: string; job_tasks?: { title: string } | null };
 
 /** The note the server writes when it pauses a timer at closing time (timer_closing_time migration). */
 const CLOSING_NOTE = "Timer (paused at closing time)";
@@ -103,7 +104,7 @@ export default function StaffDashboard() {
               .not("status", "in", "(completed,cancelled)")
               .order("appointment_time", { ascending: true })
           : Promise.resolve({ data: [] as Appointment[] }),
-        supabase.from("task_timers").select("task_id, started_at").eq("user_id", user.id).maybeSingle(),
+        supabase.from("task_timers").select("task_id, started_at, job_tasks(title)").eq("user_id", user.id).maybeSingle(),
         // Timers the server paused at closing time this past week (see auto_pause_task_timers), so a
         // Friday-night pause still shows on Monday. Dismissed ones are hidden by id below.
         supabase
@@ -117,8 +118,8 @@ export default function StaffDashboard() {
       ]);
       if (mineRes.error) toast.error("Couldn't load your tasks. Reload the page to try again.");
       const timer = (timerRes.data ?? null) as Timer | null;
-      // Work only counts once the project is approved: nothing to do on quotes or cancelled projects.
-      const live = (t: MyTask) => !!t.jobs && ["pending", "in_progress", "review"].includes(t.jobs.status);
+      // Assessment work counts too (tagged on the card); closed and finished projects don't.
+      const live = (t: MyTask) => isWorkStage(t.jobs?.status);
       // The task being timed always comes first, so it's the task in hand.
       const timedFirst = (a: MyTask, b: MyTask) => Number(b.id === timer?.task_id) - Number(a.id === timer?.task_id) || byUrgency(a, b);
       return {
@@ -160,8 +161,8 @@ export default function StaffDashboard() {
     load();
   };
 
-  const pause = async (t: MyTask) => {
-    setBusy(t.id);
+  const pause = async (title: string, busyId: string) => {
+    setBusy(busyId);
     const { data: hours, error } = await supabase.rpc("stop_task_timer");
     setBusy(null);
     if (error) return toast.error("Couldn't pause the timer. Check your connection and try again.");
@@ -171,15 +172,20 @@ export default function StaffDashboard() {
       toast.info("This timer was already paused at closing time. Press Start to carry on.");
       return load();
     }
-    toast.success(minutes > 0 ? `Paused. ${formatMinutes(minutes)} logged on "${t.title}".` : "Paused. Under a minute, so no time logged.");
+    toast.success(minutes > 0 ? `Paused. ${formatMinutes(minutes)} logged on "${title}".` : "Paused. Under a minute, so no time logged.");
     load();
   };
 
   const take = async (t: MyTask) => {
     setBusy(t.id);
-    const { error } = await supabase.from("job_tasks").update({ assigned_to: user!.id }).eq("id", t.id).is("assigned_to", null);
+    const { data: taken, error } = await supabase.from("job_tasks").update({ assigned_to: user!.id }).eq("id", t.id).is("assigned_to", null).select("id");
     setBusy(null);
-    if (error) return toast.error(`Couldn't take "${t.title}". Someone may have taken it already.`);
+    if (error) return toast.error(`Couldn't take "${t.title}". Check your connection and try again.`);
+    // No row changed: a colleague took it first.
+    if (!taken?.length) {
+      toast.info(`Someone else took "${t.title}" first.`);
+      return load();
+    }
     toast.success(`"${t.title}" is yours`);
     load();
   };
@@ -188,12 +194,15 @@ export default function StaffDashboard() {
   const firstName = (profile?.full_name || "").split(" ")[0];
   const subtitle = [new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }), firstName].filter(Boolean).join(" · ");
   const leadingOnly = useMemo(() => leading.filter((p) => !mine.some((t) => t.job_id === p.id)), [leading, mine]);
-  const timedTitle = timer ? mine.find((t) => t.id === timer.task_id)?.title : undefined;
+  const timedTitle = timer ? (mine.find((t) => t.id === timer.task_id)?.title ?? timer.job_tasks?.title) : undefined;
+  // The task in hand has its own Pause. A timer on anything else (say, a project that was
+  // just closed) gets one in the header, so it can always be stopped.
+  const headerPause = timer && timer.task_id !== current?.id ? () => void pause(timedTitle ?? "the task", timer.task_id) : undefined;
 
   return (
     <DashboardLayout>
       <div className="mx-auto min-w-0 max-w-2xl space-y-4">
-        <PageBar title="My day" subtitle={subtitle} actions={timer && <RunningTimer timer={timer} title={timedTitle} />} />
+        <PageBar title="My day" subtitle={subtitle} actions={timer && <RunningTimer timer={timer} title={timedTitle} onPause={headerPause} busy={busy === timer.task_id} />} />
 
         {closedNotices.length > 0 && (
           <section role="status" className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft p-4">
@@ -237,7 +246,7 @@ export default function StaffDashboard() {
               timer={timer?.task_id === current.id ? timer : null}
               busy={busy === current.id}
               onStart={() => void start(current)}
-              onPause={() => void pause(current)}
+              onPause={() => void pause(current.title, current.id)}
               onHandOff={() => setHandingOff(current)}
               onRequestPart={() => setRequesting(current)}
             />
@@ -246,12 +255,12 @@ export default function StaffDashboard() {
                 <ul className="divide-y">
                   {rest.map((t) => (
                     <TaskRow key={t.id} task={t}>
-                      {t.status === "pending" ? (
-                        <Button size="sm" variant="outline" className="h-11" disabled={busy === t.id} onClick={() => void start(t)}>
-                          <Play className="mr-1 h-4 w-4" aria-hidden />
-                          Start<span className="sr-only"> {t.title}</span>
-                        </Button>
-                      ) : (
+                      <Button size="sm" variant="outline" className="h-11" disabled={busy === t.id} onClick={() => void start(t)}>
+                        <Play className="mr-1 h-4 w-4" aria-hidden />
+                        {t.status === "pending" ? "Start" : "Resume"}
+                        <span className="sr-only"> {t.title}</span>
+                      </Button>
+                      {t.status !== "pending" && (
                         <Button size="sm" className="h-11" onClick={() => setHandingOff(t)}>
                           <Send className="mr-1 h-4 w-4" aria-hidden />
                           Hand off<span className="sr-only"> {t.title}</span>
@@ -358,8 +367,9 @@ function TaskRow({ task, team, children }: { task: MyTask; team?: string; childr
           {task.jobs?.title} · {due.text}
         </span>
       </Link>
-      <span className="flex shrink-0 items-center gap-1.5">
+      <span className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
         <PriorityPill priority={task.jobs?.priority} />
+        {isAssessmentStage(task.jobs?.status) && <StatusPill tone="info">Assessment</StatusPill>}
         {children}
       </span>
     </li>
@@ -379,15 +389,15 @@ function ForgottenTimer({ startedAt }: { startedAt: string }) {
   const since = new Date(startedAt).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
   return (
     <p role="status" className="rounded-md bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
-      Your timer has been running since {since}. Pause it and fix the hours on the project if needed.
+      Your timer has been running since {since}. Pause it, then correct the hours under Time on the task if needed.
     </p>
   );
 }
 
 /** The header's reminder that a timer is running, and on what. */
-function RunningTimer({ timer, title }: { timer: Timer; title?: string }) {
+function RunningTimer({ timer, title, onPause, busy }: { timer: Timer; title?: string; onPause?: () => void; busy?: boolean }) {
   return (
-    <p className="flex max-w-[16rem] items-center gap-2 rounded-full bg-success-soft py-1.5 pl-3 pr-4 text-success">
+    <div className={cn("flex max-w-[18rem] items-center gap-2 rounded-full bg-success-soft py-1.5 pl-3 text-success", onPause ? "pr-1.5" : "pr-4")}>
       <Clock className="h-4 w-4 shrink-0" aria-hidden />
       <span className="sr-only">Timer running{title ? ` on ${title}` : ""}:</span>
       <Elapsed startedAt={timer.started_at} className="text-base font-semibold" />
@@ -396,7 +406,19 @@ function RunningTimer({ timer, title }: { timer: Timer; title?: string }) {
           {title}
         </span>
       )}
-    </p>
+      {onPause && (
+        <Button
+          size="icon"
+          variant="ghost"
+          className="h-9 w-9 shrink-0 rounded-full text-success hover:text-success"
+          onClick={onPause}
+          disabled={busy}
+          aria-label={`Pause the timer${title ? ` on ${title}` : ""}`}
+        >
+          <Pause className="h-4 w-4" aria-hidden />
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -430,13 +452,13 @@ function TaskInHand({
     setAdding(true);
     let done = 0;
     for (const file of Array.from(files)) {
-      const error = await uploadProjectFile(task.job_id, "work", file, user.id);
+      const error = await uploadProjectFile(task.job_id, "work", file, user.id, task.id);
       if (error) toast.error(`Couldn't add ${file.name}: ${error}`);
       else done++;
     }
     setAdding(false);
     if (photoInput.current) photoInput.current.value = "";
-    if (done) toast.success(`${done === 1 ? "Photo" : `${done} photos`} added to ${task.jobs?.ref ?? "the project"}. Your team can see it in Files.`);
+    if (done) toast.success(`${done === 1 ? "Photo" : `${done} photos`} added to ${task.jobs?.ref ?? "the project"}. It's on the task and in Files.`);
   };
 
   return (
@@ -446,6 +468,7 @@ function TaskInHand({
         <PriorityPill priority={task.jobs?.priority} />
         {due.late && <StatusPill tone="danger">Late</StatusPill>}
         {task.rework_of && <StatusPill tone="warning">Rework</StatusPill>}
+        {isAssessmentStage(task.jobs?.status) && <StatusPill tone="info">Assessment</StatusPill>}
       </div>
       <div>
         <p className="font-mono text-xs text-muted-foreground">

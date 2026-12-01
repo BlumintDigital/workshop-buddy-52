@@ -10,6 +10,7 @@ export const PERMISSIONS = [
   { key: "shipping", label: "Shipping", description: "Tell clients items are ready, record collections and courier shipments." },
   { key: "reports", label: "Reports and costs", description: "Reports, project profit and loss, and labour rates." },
   { key: "billing", label: "Billing", description: "Create and send invoices." },
+  { key: "take_payment", label: "Take payment", description: "Take payment at the counter when handing over. Needs Shipping too." },
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number]["key"];

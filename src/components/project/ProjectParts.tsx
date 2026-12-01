@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Package, Plus, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { useCurrency } from "@/hooks/useCurrency";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,15 +15,16 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
 import { formatDate } from "@/lib/format";
+import { formatQty, projectCost, projectQty } from "@/lib/inventory";
 
-type Movement = { item_id: string; type: string; quantity: number; inventory_items: { name: string; unit: string; unit_cost: number } | null };
+type Movement = { item_id: string; type: string; quantity: number; unit_cost: number | null; inventory_items: { name: string; unit: string; unit_cost: number } | null };
 type RequestLine = { id: string; description: string; quantity: number; quantity_issued: number; status: string };
-type PartsRequest = { id: string; status: string; needed_by: string | null; created_at: string; stock_request_items: RequestLine[] };
+type PartsRequest = { id: string; status: string; needed_by: string | null; created_at: string; requested_by: string | null; stock_request_items: RequestLine[] };
 type StockOption = { id: string; name: string; unit: string; quantity: number };
 
 const LINE: Record<string, { label: string; tone: StatusTone }> = {
   open: { label: "Waiting for stores", tone: "warning" },
-  ordering: { label: "On order", tone: "info" },
+  ordering: { label: "Being ordered", tone: "info" },
   issued: { label: "Issued", tone: "success" },
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
@@ -34,6 +36,7 @@ const LINE: Record<string, { label: string; tone: StatusTone }> = {
  */
 export default function ProjectParts({ project, isStores, onChanged }: { project: { id: string; ref: string }; isStores: boolean; onChanged?: () => void }) {
   const { format: fmt } = useCurrency();
+  const { user } = useAuth();
   const [movements, setMovements] = useState<Movement[]>([]);
   const [requests, setRequests] = useState<PartsRequest[]>([]);
   const [requesting, setRequesting] = useState(false);
@@ -41,8 +44,8 @@ export default function ProjectParts({ project, isStores, onChanged }: { project
 
   const load = useCallback(async () => {
     const [m, r] = await Promise.all([
-      supabase.from("inventory_transactions").select("item_id, type, quantity, inventory_items(name, unit, unit_cost)").eq("job_id", project.id).in("type", ["in", "out"]),
-      supabase.from("stock_requests").select("id, status, needed_by, created_at, stock_request_items(id, description, quantity, quantity_issued, status)").eq("job_id", project.id).order("created_at", { ascending: false }),
+      supabase.from("inventory_transactions").select("item_id, type, quantity, unit_cost, inventory_items(name, unit, unit_cost)").eq("job_id", project.id).in("type", ["in", "out"]),
+      supabase.from("stock_requests").select("id, status, needed_by, created_at, requested_by, stock_request_items(id, description, quantity, quantity_issued, status)").eq("job_id", project.id).order("created_at", { ascending: false }),
     ]);
     setMovements((m.data ?? []) as unknown as Movement[]);
     setRequests((r.data ?? []) as unknown as PartsRequest[]);
@@ -52,15 +55,23 @@ export default function ProjectParts({ project, isStores, onChanged }: { project
   }, [load]);
 
   const used = useMemo(() => {
-    const by = new Map<string, { itemId: string; name: string; unit: string; unitCost: number; qty: number }>();
+    const by = new Map<string, { itemId: string; name: string; unit: string; cost: number; qty: number }>();
     for (const m of movements) {
-      const cur = by.get(m.item_id) ?? { itemId: m.item_id, name: m.inventory_items?.name ?? "Item", unit: m.inventory_items?.unit ?? "", unitCost: Number(m.inventory_items?.unit_cost ?? 0), qty: 0 };
-      cur.qty += (m.type === "out" ? 1 : -1) * Number(m.quantity);
+      const cur = by.get(m.item_id) ?? { itemId: m.item_id, name: m.inventory_items?.name ?? "Item", unit: m.inventory_items?.unit ?? "", cost: 0, qty: 0 };
+      cur.qty += projectQty(m);
+      cur.cost += projectCost(m, m.inventory_items?.unit_cost);
       by.set(m.item_id, cur);
     }
-    return [...by.values()].filter((u) => u.qty > 0);
+    return [...by.values()].map((u) => ({ ...u, qty: Number(formatQty(u.qty)) })).filter((u) => u.qty > 0);
   }, [movements]);
-  const total = used.reduce((s, u) => s + u.qty * u.unitCost, 0);
+  const total = used.reduce((s, u) => s + u.cost, 0);
+
+  const cancelLine = async (line: RequestLine) => {
+    const { error } = await supabase.rpc("cancel_request_line", { _line_id: line.id });
+    if (error) return toast.error(error.message);
+    toast.success(`Cancelled ${line.description}`);
+    void load();
+  };
   const openRequests = requests.filter((r) => r.status === "open" || r.status === "partial");
 
   return (
@@ -102,7 +113,7 @@ export default function ProjectParts({ project, isStores, onChanged }: { project
                     {u.name} <span className="text-muted-foreground">× {u.qty} {u.unit}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1">
-                    <span className="tabular-nums">{fmt(u.qty * u.unitCost)}</span>
+                    <span className="tabular-nums">{fmt(u.cost)}</span>
                     {isStores && (
                       <Button size="icon" variant="ghost" className="h-9 w-9" aria-label={`Take back unused ${u.name}`} title="Take back unused parts" onClick={() => setReturning({ itemId: u.itemId, name: u.name, unit: u.unit, max: u.qty })}>
                         <Undo2 className="h-4 w-4" />
@@ -129,9 +140,16 @@ export default function ProjectParts({ project, isStores, onChanged }: { project
                     {r.stock_request_items.map((l) => (
                       <li key={l.id} className="flex items-center justify-between gap-2 text-sm">
                         <span>
-                          {l.description} <span className="text-muted-foreground">× {l.quantity}</span>
+                          {l.description} <span className="text-muted-foreground">× {formatQty(l.quantity)}</span>
                         </span>
-                        <StatusPill tone={(LINE[l.status] ?? LINE.open).tone}>{(LINE[l.status] ?? LINE.open).label}</StatusPill>
+                        <span className="flex shrink-0 items-center gap-1">
+                          <StatusPill tone={(LINE[l.status] ?? LINE.open).tone}>{(LINE[l.status] ?? LINE.open).label}</StatusPill>
+                          {l.status === "open" && (isStores || (user && r.requested_by === user.id && Number(l.quantity_issued) === 0)) && (
+                            <Button size="sm" variant="ghost" onClick={() => void cancelLine(l)}>
+                              Cancel<span className="sr-only"> {l.description}</span>
+                            </Button>
+                          )}
+                        </span>
                       </li>
                     ))}
                   </ul>

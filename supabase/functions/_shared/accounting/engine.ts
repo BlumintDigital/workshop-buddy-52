@@ -63,7 +63,7 @@ async function customerFor(admin: Admin, clientId: string): Promise<CustomerInpu
 }
 
 /** A Shoplane invoice in the neutral shape adapters take. */
-export async function invoiceInput(admin: Admin, invoiceId: string): Promise<{ invoice: InvoiceInput; clientId: string; status: string }> {
+export async function invoiceInput(admin: Admin, invoiceId: string): Promise<{ invoice: InvoiceInput; clientId: string; walkIn: CustomerInput | null; status: string }> {
   const { data: inv, error } = await admin.from("invoices").select("*").eq("id", invoiceId).single();
   if (error || !inv) throw new ProviderError("The invoice no longer exists in Shoplane.");
   const [{ data: items }, job] = await Promise.all([
@@ -78,7 +78,11 @@ export async function invoiceInput(admin: Admin, invoiceId: string): Promise<{ i
   }));
   if (!lines.length) throw new ProviderError("The invoice has no lines to send.");
   return {
-    clientId: inv.client_id,
+    // A walk-in has no portal account: the invoice is billed to a customer of its own.
+    clientId: inv.client_id ?? inv.id,
+    walkIn: inv.client_id
+      ? null
+      : { id: inv.id, name: inv.bill_to_name || "Walk-in customer", company: null, email: inv.bill_to_email ?? null, phone: null, address: null },
     status: inv.status,
     invoice: {
       id: inv.id,
@@ -118,16 +122,17 @@ async function runJob(admin: Admin, provider: AccountingProvider, ctx: ProviderC
   const p = provider.id;
   if (job.entity_type === "invoice" && job.local_id) {
     if (job.action === "upsert") {
-      const { invoice, clientId, status } = await invoiceInput(admin, job.local_id);
+      const { invoice, clientId, walkIn, status } = await invoiceInput(admin, job.local_id);
       if (status === "draft") return { skipped: "still a draft" };
-      const customer = await provider.upsertCustomer(ctx, await customerFor(admin, clientId), await link(admin, p, "customer", clientId));
+      const customerInput = walkIn ?? (await customerFor(admin, clientId));
+      const customer = await provider.upsertCustomer(ctx, customerInput, await link(admin, p, "customer", clientId));
       await saveLink(admin, p, "customer", clientId, customer);
       const existing = await link(admin, p, "invoice", invoice.id);
       const ref = await provider.upsertInvoice(ctx, invoice, customer, existing);
       await saveLink(admin, p, "invoice", invoice.id, ref);
       let sent = false;
       if (!existing && ctx.connection.settings.send_from === "provider" && provider.canSend && provider.sendInvoice) {
-        const email = (await customerFor(admin, clientId)).email;
+        const email = customerInput.email;
         await provider.sendInvoice(ctx, ref, email);
         sent = true;
       }
@@ -142,8 +147,20 @@ async function runJob(admin: Admin, provider: AccountingProvider, ctx: ProviderC
       await provider.voidInvoice(ctx, existing);
       return { voided: existing.id };
     }
+    if (job.action === "unpay") {
+      // Marked not paid in Shoplane: take back the payment Shoplane recorded there.
+      const payment = await link(admin, p, "payment", job.local_id);
+      if (!payment) return { skipped: "no payment from Shoplane there" };
+      const { data: inv } = await admin.from("invoices").select("status").eq("id", job.local_id).single();
+      if (inv?.status === "paid") return { skipped: "paid again since" };
+      await provider.voidPayment(ctx, payment, existing);
+      // Only forget the payment once it's gone there, so a failure can be retried.
+      await admin.from("accounting_links").delete().eq("provider", p).eq("entity_type", "payment").eq("local_id", job.local_id);
+      return { payment_removed: payment.id };
+    }
     if (job.action === "payment") {
-      const { data: inv } = await admin.from("invoices").select("total, paid_at, currency").eq("id", job.local_id).single();
+      const { data: inv } = await admin.from("invoices").select("status, total, paid_at, currency").eq("id", job.local_id).single();
+      if (inv?.status !== "paid") return { skipped: "no longer paid" };
       if (await link(admin, p, "payment", job.local_id)) return { skipped: "payment already recorded" };
       const remote = provider.canPoll ? await provider.getInvoiceStatus(ctx, existing) : null;
       if (remote?.paid) return { skipped: "already paid there" };

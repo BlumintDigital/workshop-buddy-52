@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { FilePlus2, Plus, Receipt, Trash2 } from "lucide-react";
+import { Download, FilePlus2, Plus, Receipt, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -14,7 +14,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
 import { formatDate } from "@/lib/format";
-import ShareQuoteDialog from "@/components/project/ShareQuoteDialog";
+import ShareQuoteDialog, { createQuoteLink } from "@/components/project/ShareQuoteDialog";
+import { quoteTotals } from "@/lib/quotes";
 
 export type Quote = {
   id: string;
@@ -26,6 +27,8 @@ export type Quote = {
   notes: string | null;
   currency: string | null;
   subtotal: number;
+  /** The tax rate it will be invoiced at: the workshop's rate, fixed when sent. */
+  tax_rate: number | null;
   schedule_impact_days: number | null;
   valid_until: string | null;
   status: "draft" | "pending_approval" | "sent" | "accepted" | "declined" | "withdrawn";
@@ -57,17 +60,30 @@ export async function loadQuotes(jobId: string): Promise<Quote[]> {
   return (data ?? []).map((q) => ({
     ...(q as unknown as Quote),
     subtotal: Number(q.subtotal),
+    tax_rate: q.tax_rate == null ? null : Number(q.tax_rate),
     items: [...(q.project_quote_items ?? [])].sort((a, b) => a.position - b.position).map((i) => ({ ...i, quantity: Number(i.quantity), unit_price: Number(i.unit_price) })),
   }));
+}
+
+/** Downloads a quote as a PDF, in the invoice layout. The PDF library loads only when asked. */
+export async function downloadQuotePdf(ref: string, q: Quote, clientName: string) {
+  try {
+    const { generateQuotePDF } = await import("@/lib/invoicePdf");
+    await generateQuotePDF({ ...q, label: quoteLabel(ref, q), clientName });
+  } catch {
+    toast.error("Couldn't make the PDF. Try again.");
+  }
 }
 
 /** What the client has agreed to pay: the accepted quote plus accepted change requests. */
 export const agreedTotal = (quotes: Quote[]) => quotes.filter((q) => q.status === "accepted").reduce((s, q) => s + q.subtotal, 0);
 
 interface Props {
-  project: { id: string; ref: string; title: string; status: string; client_id: string | null; contact_email?: string | null };
+  project: { id: string; ref: string; title: string; status: string; client_id: string | null; contact_email?: string | null; contact_name?: string | null };
   /** Reception, planners, admins and managers draft and send. */
   canQuote: boolean;
+  /** Printed on the quote PDF. */
+  customerName?: string | null;
   onChanged?: () => void;
 }
 
@@ -76,7 +92,7 @@ interface Props {
  * client; a change request (extra work or cost after approval) needs an
  * admin's sign-off first. Walk-in clients' decisions are recorded by staff.
  */
-export default function ProjectQuotes({ project, canQuote, onChanged }: Props) {
+export default function ProjectQuotes({ project, canQuote, customerName, onChanged }: Props) {
   const { role } = useAuth();
   const { format: fmt, currency: baseCurrency } = useCurrency();
   const [quotes, setQuotes] = useState<Quote[]>([]);
@@ -88,7 +104,8 @@ export default function ProjectQuotes({ project, canQuote, onChanged }: Props) {
   const load = useCallback(async () => setQuotes(await loadQuotes(project.id)), [project.id]);
   useEffect(() => {
     void load();
-  }, [load]);
+    // A stage move (approving without a quote) can withdraw quotes, so reload on it.
+  }, [load, project.status]);
 
   const hasAcceptedQuote = quotes.some((q) => q.kind === "quote" && q.status === "accepted");
   const canNewQuote = canQuote && ["received", "evaluation", "quote"].includes(project.status) && !hasAcceptedQuote;
@@ -102,6 +119,24 @@ export default function ProjectQuotes({ project, canQuote, onChanged }: Props) {
     toast.success(success);
     await load();
     onChanged?.();
+  };
+
+  /** Send the quote, then email the client a link to it. Says honestly whether the email went. */
+  const sendToClient = async (q: Quote, rpc: () => PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+    const { data, error } = await rpc();
+    if (error) return toast.error(error.message);
+    await load();
+    onChanged?.();
+    if (data === "pending_approval") return toast.success("Sent to an admin for sign-off");
+    const notEmailed = (reason?: string) =>
+      toast.warning(`Sent, but not emailed. ${reason ?? ""}`.trim(), { action: { label: "Share link", onClick: () => setSharing(q) }, duration: 10_000 });
+    try {
+      const r = await createQuoteLink(q.id, { send: true });
+      if (r.emailed) toast.success(`Sent. Emailed to ${r.sent_to}`);
+      else notEmailed(r.reason);
+    } catch (e) {
+      notEmailed((e as Error).message);
+    }
   };
 
   if (!canQuote && quotes.length === 0) return null;
@@ -169,6 +204,14 @@ export default function ProjectQuotes({ project, canQuote, onChanged }: Props) {
                       </li>
                     ))}
                   </ul>
+                  {(() => {
+                    const t = quoteTotals(q.subtotal, q.tax_rate);
+                    return t.taxAmount > 0 ? (
+                      <p className="mt-1 text-right text-sm text-muted-foreground">
+                        Tax ({q.tax_rate}%) {fmt(t.taxAmount, cur)} · <span className="font-medium text-foreground">Total {fmt(t.total, cur)}</span>
+                      </p>
+                    ) : null;
+                  })()}
                   <p className="mt-2 text-xs text-muted-foreground">
                     {q.schedule_impact_days ? `Adds ${q.schedule_impact_days} day${Math.abs(q.schedule_impact_days) === 1 ? "" : "s"} · ` : ""}
                     {q.valid_until && q.status === "sent" ? `Valid until ${formatDate(q.valid_until)} · ` : ""}
@@ -176,8 +219,9 @@ export default function ProjectQuotes({ project, canQuote, onChanged }: Props) {
                     {q.decided_at ? ` · ${q.status === "accepted" ? "accepted" : q.status === "declined" ? "declined" : "closed"} ${formatDate(q.decided_at)}` : ""}
                     {q.decision_note ? ` · "${q.decision_note}"` : ""}
                   </p>
-                  {canQuote && (
-                    <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {canQuote && (
+                    <>
                       {q.status === "draft" && (
                         <>
                           <Button size="sm" variant="outline" onClick={() => setEditing(q)}>
@@ -185,12 +229,7 @@ export default function ProjectQuotes({ project, canQuote, onChanged }: Props) {
                           </Button>
                           <Button
                             size="sm"
-                            onClick={() =>
-                              void call(
-                                () => supabase.rpc("send_project_quote", { _quote_id: q.id }),
-                                q.kind === "change" && !isAdmin ? "Sent to an admin for sign-off" : "Sent to the client",
-                              )
-                            }
+                            onClick={() => void sendToClient(q, () => supabase.rpc("send_project_quote", { _quote_id: q.id }))}
                           >
                             {q.kind === "change" && !isAdmin ? "Send for sign-off" : "Send to client"}
                           </Button>
@@ -201,7 +240,7 @@ export default function ProjectQuotes({ project, canQuote, onChanged }: Props) {
                       )}
                       {q.status === "pending_approval" && isAdmin && (
                         <>
-                          <Button size="sm" onClick={() => void call(() => supabase.rpc("review_change_request", { _quote_id: q.id, _approve: true }), "Signed off and sent to the client")}>
+                          <Button size="sm" onClick={() => void sendToClient(q, () => supabase.rpc("review_change_request", { _quote_id: q.id, _approve: true }))}>
                             Sign off and send
                           </Button>
                           <Button size="sm" variant="outline" onClick={() => setDeciding({ quote: q, accept: false })}>
@@ -227,8 +266,13 @@ export default function ProjectQuotes({ project, canQuote, onChanged }: Props) {
                           Withdraw
                         </Button>
                       )}
-                    </div>
-                  )}
+                    </>
+                    )}
+                    <Button size="sm" variant="ghost" aria-label={`Download ${quoteLabel(project.ref, q)} as a PDF`} onClick={() => void downloadQuotePdf(project.ref, q, customerName || project.contact_name || "")}>
+                      <Download className="mr-1.5 h-4 w-4" aria-hidden />
+                      PDF
+                    </Button>
+                  </div>
                 </li>
               );
             })}
@@ -297,7 +341,6 @@ function QuoteEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { user } = useAuth();
   const { enabled, format: fmt } = useCurrency();
   const [title, setTitle] = useState(quote?.title ?? "");
   const [reason, setReason] = useState(quote?.reason ?? "");
@@ -326,27 +369,16 @@ function QuoteEditor({
       schedule_impact_days: isChange && days ? Number(days) : null,
       valid_until: !isChange && validUntil ? validUntil : null,
     };
-    let id = quote?.id;
-    if (quote) {
-      const { error } = await supabase.from("project_quotes").update(fields).eq("id", quote.id);
-      if (error) {
-        setSaving(false);
-        return toast.error(error.message);
-      }
-      await supabase.from("project_quote_items").delete().eq("quote_id", quote.id);
-    } else {
-      const { data, error } = await supabase.from("project_quotes").insert({ ...fields, job_id: project.id, kind, created_by: user?.id }).select("id").single();
-      if (error || !data) {
-        setSaving(false);
-        return toast.error(error?.message ?? "Couldn't save");
-      }
-      id = data.id;
-    }
-    const { error: itemsErr } = await supabase
-      .from("project_quote_items")
-      .insert(valid.map((l, i) => ({ quote_id: id!, description: l.description.trim(), quantity: Number(l.quantity), unit_price: Number(l.unit_price), position: i })));
+    // One call, so a failed save never leaves a draft with missing or doubled lines.
+    const { error } = await supabase.rpc("save_project_quote", {
+      _quote_id: quote?.id ?? null,
+      _job_id: project.id,
+      _kind: kind,
+      _fields: fields,
+      _lines: valid.map((l) => ({ description: l.description.trim(), quantity: Number(l.quantity), unit_price: Number(l.unit_price) })),
+    });
     setSaving(false);
-    if (itemsErr) return toast.error(itemsErr.message);
+    if (error) return toast.error(`Couldn't save the quote, so nothing changed. ${error.message}`);
     toast.success("Saved as a draft. Send it when it's ready.");
     onSaved();
   };

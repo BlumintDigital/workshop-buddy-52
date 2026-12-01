@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import { useCurrency } from "@/hooks/useCurrency";
 import { StockPill } from "@/components/dashboard/StatusPill";
 import { ListControls } from "@/components/list/ListControls";
@@ -16,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { plural } from "@/lib/format";
+import { formatQty } from "@/lib/inventory";
 
 export type StockItem = {
   id: string;
@@ -289,7 +289,6 @@ function ItemDialog({ item, suppliers, onClose, onSaved }: { item: StockItem | n
 }
 
 function AdjustDialog({ item, onClose, onSaved }: { item: StockItem; onClose: () => void; onSaved: () => void }) {
-  const { user } = useAuth();
   const [type, setType] = useState<"in" | "out" | "adjustment">("in");
   const [qty, setQty] = useState("");
   const [note, setNote] = useState("");
@@ -300,16 +299,10 @@ function AdjustDialog({ item, onClose, onSaved }: { item: StockItem; onClose: ()
     if (!(n >= 0) || (type !== "adjustment" && n <= 0)) return toast.error("Enter a quantity");
     if (type !== "in" && !note.trim()) return toast.error("Say why the stock is changing");
     setSaving(true);
-    const next = type === "in" ? item.quantity + n : type === "out" ? Math.max(0, item.quantity - n) : n;
-    const { error: txErr } = await supabase.from("inventory_transactions").insert({ item_id: item.id, user_id: user!.id, type, quantity: n, notes: note.trim() || null });
-    if (txErr) {
-      setSaving(false);
-      return toast.error(txErr.message);
-    }
-    const { error } = await supabase.from("inventory_items").update({ quantity: next }).eq("id", item.id);
+    const { data: next, error } = await supabase.rpc("adjust_stock", { _item_id: item.id, _type: type, _quantity: n, _note: note.trim() || undefined });
     setSaving(false);
     if (error) return toast.error(error.message);
-    toast.success(`${item.name}: ${next} ${item.unit} in stock`);
+    toast.success(`${item.name}: ${formatQty(next ?? 0)} ${item.unit} in stock`);
     onSaved();
   };
 

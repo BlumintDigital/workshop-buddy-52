@@ -7,13 +7,14 @@ import { ListControls } from "@/components/list/ListControls";
 import { JobStatusPill } from "@/components/dashboard/StatusPill";
 import ProjectName from "@/components/project/ProjectName";
 import { projectPath } from "@/lib/projects";
+import { formatQty, projectCost, projectQty } from "@/lib/inventory";
 
-type Movement = { job_id: string; type: string; quantity: number; inventory_items: { name: string; unit_cost: number } | null; jobs: { ref: string; title: string; status: string } | null };
+type Movement = { job_id: string; type: string; quantity: number; unit_cost: number | null; inventory_items: { name: string; unit_cost: number } | null; jobs: { ref: string; title: string; status: string } | null };
 type Row = { id: string; ref: string; title: string; status: string; lines: number; cost: number; items: string };
 
 /**
- * Parts used by each project, at current unit cost: issued minus returned.
- * Reports use the same figures for material cost.
+ * Parts used by each project, at the cost each part was issued at: issued
+ * minus returned.
  */
 export default function UsageSection() {
   const { format: fmt } = useCurrency();
@@ -24,7 +25,7 @@ export default function UsageSection() {
   useEffect(() => {
     void supabase
       .from("inventory_transactions")
-      .select("job_id, type, quantity, inventory_items(name, unit_cost), jobs(ref, title, status)")
+      .select("job_id, type, quantity, unit_cost, inventory_items(name, unit_cost), jobs(ref, title, status)")
       .not("job_id", "is", null)
       .in("type", ["in", "out"])
       .order("created_at", { ascending: false })
@@ -40,17 +41,16 @@ export default function UsageSection() {
     for (const m of movements) {
       if (!m.jobs) continue;
       const row = byJob.get(m.job_id) ?? { id: m.job_id, ref: m.jobs.ref, title: m.jobs.title, status: m.jobs.status, lines: 0, cost: 0, items: "", byItem: new Map() };
-      const sign = m.type === "out" ? 1 : -1;
-      const qty = sign * Number(m.quantity);
-      row.cost += qty * Number(m.inventory_items?.unit_cost ?? 0);
+      const qty = projectQty(m);
+      row.cost += projectCost(m, m.inventory_items?.unit_cost);
       const name = m.inventory_items?.name ?? "Item";
       row.byItem.set(name, (row.byItem.get(name) ?? 0) + qty);
       byJob.set(m.job_id, row);
     }
     return [...byJob.values()]
       .map((r) => {
-        const used = [...r.byItem.entries()].filter(([, q]) => q > 0);
-        return { ...r, lines: used.length, items: used.map(([n, q]) => `${n} × ${q}`).join(", ") };
+        const used = [...r.byItem.entries()].filter(([, q]) => Number(formatQty(q)) > 0);
+        return { ...r, lines: used.length, items: used.map(([n, q]) => `${n} × ${formatQty(q)}`).join(", ") };
       })
       .filter((r) => r.lines > 0)
       .sort((a, b) => b.cost - a.cost);

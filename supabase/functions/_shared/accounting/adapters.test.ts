@@ -176,3 +176,26 @@ Deno.test("Test connector keeps its own books and can be paid", async () => {
   await simulatePayment(c, inv.id);
   assertEquals((await testProvider.getInvoiceStatus(c, inv)).paid, true);
 });
+
+Deno.test("Test connector can take back a payment Shoplane recorded", async () => {
+  const c = ctx({ connection: { provider: "test", status: "connected", active: true, org_id: "test", org_name: null, settings: {} } });
+  const cust = await testProvider.upsertCustomer(c, { id: "u1", name: "Jo", company: null, email: null, phone: null, address: null }, null);
+  const inv = await testProvider.upsertInvoice(c, invoice(), cust, null);
+  const pay = await testProvider.recordPayment(c, inv, 480, "2026-12-01T10:00:00Z", "GBP");
+  assertEquals((await testProvider.getInvoiceStatus(c, inv)).paid, true);
+  await testProvider.voidPayment(c, pay, inv);
+  assertEquals((await testProvider.getInvoiceStatus(c, inv)).paid, false);
+});
+
+Deno.test("Webhook connector tells the other system a payment was reversed", async () => {
+  const seen: string[] = [];
+  const c = ctx({
+    connection: { provider: "webhook", status: "connected", active: true, org_id: "webhook", org_name: null, settings: { url: "https://books.example.com/hook" } },
+    fetch: async (_url, init) => {
+      seen.push(new Headers(init?.headers).get("x-shoplane-event") ?? "");
+      return new Response("{}", { status: 200 });
+    },
+  });
+  await webhook.voidPayment(c, { id: "PAY-1" }, { id: "INV-1" });
+  assertEquals(seen, ["payment.reversed"]);
+});

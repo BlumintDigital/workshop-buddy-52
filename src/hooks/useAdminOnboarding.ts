@@ -8,6 +8,7 @@ import { DASHBOARD_KEY, DASHBOARD_STALE_MS } from "@/hooks/useDashboardQueries";
 
 export type AdminOnboardingStepId =
   | "workshop_settings"
+  | "email"
   | "team_invites"
   | "client"
   | "job"
@@ -15,6 +16,8 @@ export type AdminOnboardingStepId =
 
 export type AdminOnboardingMetrics = {
   hasWorkshopDetails: boolean;
+  /** Email notifications are on (Settings, Email). Optional so older callers default to off. */
+  emailEnabled?: boolean;
   teamCount: number;
   inviteCodeCount: number;
   clientCount: number;
@@ -55,6 +58,14 @@ export const ADMIN_ONBOARDING_STEP_DEFINITIONS: Array<Omit<AdminOnboardingStep, 
     description: "Set your workshop name, contact details, currency, branding, and notification preferences.",
     href: "/admin/settings",
     cta: "Open settings",
+    skippable: true,
+  },
+  {
+    id: "email",
+    title: "Turn on email",
+    description: "Email is off until you turn it on. Until then, clients don't get invoices, quotes or reminders by email.",
+    href: "/admin/settings?tab=email",
+    cta: "Open email settings",
     skippable: true,
   },
   {
@@ -100,6 +111,7 @@ export function buildAdminOnboardingSteps(
   const skipped = new Set(skippedSteps);
   const completedByStep: Record<AdminOnboardingStepId, boolean> = {
     workshop_settings: metrics.hasWorkshopDetails,
+    email: !!metrics.emailEnabled,
     team_invites: metrics.teamCount > 1 || metrics.inviteCodeCount > 0,
     client: metrics.clientCount > 0,
     job: metrics.jobCount > 0,
@@ -116,12 +128,13 @@ export function buildAdminOnboardingSteps(
 const ONBOARDING_KEY = "admin-onboarding";
 
 async function fetchOnboardingCounts() {
-  const [teamRes, inviteRes, clientRes, jobRes, inventoryRes] = await Promise.all([
+  const [teamRes, inviteRes, clientRes, jobRes, inventoryRes, emailRes] = await Promise.all([
     supabase.from("user_roles").select("*", { count: "exact", head: true }).in("role", ["admin", "manager", "staff"]),
     supabase.from("signup_codes").select("*", { count: "exact", head: true }),
     supabase.from("user_roles").select("*", { count: "exact", head: true }).eq("role", "client"),
     supabase.from("jobs").select("*", { count: "exact", head: true }),
     supabase.from("inventory_items").select("*", { count: "exact", head: true }),
+    supabase.from("workshop_settings").select("email_notifications_enabled").eq("id", 1).maybeSingle(),
   ]);
   return {
     teamCount: teamRes.count ?? 0,
@@ -129,6 +142,7 @@ async function fetchOnboardingCounts() {
     clientCount: clientRes.count ?? 0,
     jobCount: jobRes.count ?? 0,
     inventoryCount: inventoryRes.count ?? 0,
+    emailEnabled: !!emailRes.data?.email_notifications_enabled,
   };
 }
 

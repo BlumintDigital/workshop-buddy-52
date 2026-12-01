@@ -66,6 +66,12 @@ test.describe.serial("invoice lifecycle", () => {
     await page.goto(invoiceUrl);
 
     await page.getByRole("button", { name: "Confirm payment received" }).first().click();
+    // The Record payment dialog starts at the full amount owed.
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("How they paid").click();
+    await page.getByRole("option", { name: "Card" }).click();
+    await dialog.getByRole("button", { name: "Record payment" }).click();
+    await expect(page.getByText("Paid in full")).toBeVisible({ timeout: 20_000 });
     // Status flips to "paid" once the update lands ("paid" appears in both
     // the badge and the status dropdown — either confirms success).
     await expect(page.getByText("paid", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
