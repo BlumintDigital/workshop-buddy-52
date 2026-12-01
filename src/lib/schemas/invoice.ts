@@ -7,7 +7,7 @@ export const lineItemSchema = z.object({
 });
 
 export const invoiceSchema = z.object({
-  client_id: z.string().uuid("A valid client must be selected").nullable().optional(),
+  client_id: z.guid("A valid client must be selected").nullable().optional(),
   // A walk-in with no portal account is billed by name instead.
   bill_to_name: z.string().trim().max(200, "Keep the name under 200 characters").optional(),
   bill_to_email: z.string().trim().email("Enter a valid email address").optional().or(z.literal("")),
