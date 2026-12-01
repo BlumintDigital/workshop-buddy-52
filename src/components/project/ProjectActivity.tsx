@@ -85,6 +85,12 @@ function describe(e: EventRow, names: Record<string, string>, callout = false): 
       return { label: "Handed over before payment", sub: str(d.reason) ?? undefined, tone: "warn" };
     case "callout_booked":
       return { label: "Visit booked", sub: [str(d.date), str(d.from)?.slice(0, 5)].filter(Boolean).join(" ") || undefined, tone: "neutral" };
+    case "callout_rescheduled":
+      return {
+        label: d.moved ? "Visit moved" : "Crew changed",
+        sub: [str(d.date), str(d.from)?.slice(0, 5)].filter(Boolean).join(" ") || undefined,
+        tone: "neutral",
+      };
     case "on_my_way":
       return { label: "On the way to the site", tone: "people" };
     case "signed_off":

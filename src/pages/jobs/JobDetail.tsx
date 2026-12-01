@@ -501,6 +501,7 @@ export default function JobDetail() {
           <CalloutPanel
             project={job}
             canSign={role === "admin" || role === "manager" || (job.callout_crew ?? []).includes(user?.id)}
+            canReschedule={role === "manager" || has("reception") || has("planning")}
             onChanged={reloadJob}
           />
         ) : (
@@ -532,7 +533,7 @@ export default function JobDetail() {
           emptyText="No files yet."
         />
 
-        <ProjectActivity jobId={job.id} createdAt={job.created_at} refreshKey={job.status} callout={job.is_callout} />
+        <ProjectActivity jobId={job.id} createdAt={job.created_at} refreshKey={`${job.status}|${job.updated_at}`} callout={job.is_callout} />
 
         </div>{/* end right column */}
         </div>{/* end grid */}

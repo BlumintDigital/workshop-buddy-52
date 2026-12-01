@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * Where the project is, in the client's terms. Seven stages from "Received" to
- * "Shipped"; a cancelled project shows a single line instead.
+ * "Shipped" ("Signed off" for a callout); a cancelled project shows a single line instead.
  */
-export default function StageTracker({ status, dates }: { status: string; dates?: Partial<Record<string, string>> }) {
+export default function StageTracker({ status, dates, callout }: { status: string; dates?: Partial<Record<string, string>>; callout?: boolean }) {
   if (status === "cancelled") {
     return <p className="rounded-md bg-secondary px-3 py-2 text-sm text-muted-foreground">This project was cancelled.</p>;
   }
@@ -40,7 +40,7 @@ export default function StageTracker({ status, dates }: { status: string; dates?
               {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : i + 1}
             </span>
             <span className={cn("text-sm sm:text-xs", active ? "font-semibold text-foreground" : done ? "text-foreground" : "text-muted-foreground")}>
-              {stage.label}
+              {callout && stage.key === "shipped" ? "Signed off" : stage.label}
               {dates?.[stage.key] && <span className="block text-xs text-muted-foreground">{dates[stage.key]}</span>}
               <span className="sr-only">{done ? " (done)" : active ? " (current)" : ""}</span>
             </span>

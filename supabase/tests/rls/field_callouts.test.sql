@@ -5,7 +5,7 @@
 -- the draft invoice, and follows the workshop's "Payment before hand-over" rule.
 
 begin;
-select plan(66);
+select plan(80);
 
 select public.provision_account('fc-worker1@example.test', 'staff'),
        public.provision_account('fc-worker2@example.test', 'staff'),
@@ -238,6 +238,54 @@ select results_eq($$ select kind from public.project_events where job_id = curre
 select results_eq($$ select data->>'override' from public.project_events where job_id = current_setting('fc.two')::uuid and kind = 'unpaid_handover' $$,
   $$ values ('true'::text) $$,
   'the admin override is recorded with its reason');
+
+-- ---------------------------------------------------------------- Rescheduling: office only, until signed off
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000fc003',
+  'role', 'authenticated', 'aal', 'aal2', 'session_id', '00000000-0000-0000-0000-0000000fc301')::text, true);
+set local role authenticated;
+select set_config('fc.five', public.create_callout(jsonb_build_object(
+    'title', 'Tap repair', 'client_id', '00000000-0000-0000-0000-0000000fc006', 'site_address', '5 Mill Lane, Hull',
+    'visit_date', current_date, 'visit_from', '09:00', 'visit_to', '10:00',
+    'crew', jsonb_build_array('00000000-0000-0000-0000-0000000fc001')))::text, true);
+select throws_ok($$ select public.reschedule_callout(current_setting('fc.five')::uuid, jsonb_build_object('visit_date', current_date,
+    'crew', jsonb_build_array('00000000-0000-0000-0000-0000000fc004'))) $$, '22023', null, 'rescheduling keeps the crew rule: field workers only');
+select throws_ok($$ select public.reschedule_callout(current_setting('fc.five')::uuid, jsonb_build_object('visit_date', current_date,
+    'visit_from', '14:00', 'visit_to', '13:00', 'crew', jsonb_build_array('00000000-0000-0000-0000-0000000fc001'))) $$, '22023', null, 'the visit must end after it starts');
+select throws_ok($$ select public.reschedule_callout(current_setting('fc.five')::uuid, jsonb_build_object('visit_date', current_date,
+    'crew', jsonb_build_array())) $$, '22023', null, 'someone has to go');
+select lives_ok($$ select public.reschedule_callout(current_setting('fc.five')::uuid, jsonb_build_object('visit_date', current_date + 1,
+    'visit_from', '13:00', 'visit_to', '15:00', 'crew', jsonb_build_array('00000000-0000-0000-0000-0000000fc002'))) $$,
+  'reception moves the visit to tomorrow afternoon and sends field worker 2 instead');
+select throws_ok($$ select public.reschedule_callout(current_setting('fc.one')::uuid, jsonb_build_object('visit_date', current_date,
+    'crew', jsonb_build_array('00000000-0000-0000-0000-0000000fc001'))) $$, '22023', null, 'a signed-off callout can''t be changed');
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000fc002',
+  'role', 'authenticated', 'aal', 'aal2', 'session_id', '00000000-0000-0000-0000-0000000fc303')::text, true);
+select throws_ok($$ select public.reschedule_callout(current_setting('fc.five')::uuid, jsonb_build_object('visit_date', current_date,
+    'crew', jsonb_build_array('00000000-0000-0000-0000-0000000fc002'))) $$, '42501', null, 'a field worker can''t reschedule');
+reset role;
+select set_config('request.jwt.claims', '', true);
+select results_eq($$ select visit_date, visit_from, visit_to, due_date, callout_crew from public.jobs where id = current_setting('fc.five')::uuid $$,
+  $$ values (current_date + 1, '13:00'::time, '15:00'::time, current_date + 1, array['00000000-0000-0000-0000-0000000fc002'::uuid]) $$,
+  'the new time and crew are saved, and the due date follows');
+select results_eq($$ select assigned_to from public.job_tasks where job_id = current_setting('fc.five')::uuid $$,
+  $$ values ('00000000-0000-0000-0000-0000000fc002'::uuid) $$, 'the removed worker''s untouched site visit goes; the new one gets their own');
+select results_eq($$ select data->>'moved', client_visible from public.project_events where job_id = current_setting('fc.five')::uuid and kind = 'callout_rescheduled' $$,
+  $$ values ('true'::text, true) $$, 'the move is in the activity, where the client sees it');
+select is((select count(*)::int from public.notifications where user_id = '00000000-0000-0000-0000-0000000fc006'
+    and title = 'Visit moved: ' || (select ref from public.jobs where id = current_setting('fc.five')::uuid)), 1, 'the client is told the new time');
+select is((select count(*)::int from public.notifications where user_id = '00000000-0000-0000-0000-0000000fc002'
+    and title = 'New callout: ' || (select ref from public.jobs where id = current_setting('fc.five')::uuid)), 1, 'the new worker gets a new-callout notice');
+select is((select count(*)::int from public.notifications where user_id = '00000000-0000-0000-0000-0000000fc001'
+    and title = 'Off your list: ' || (select ref from public.jobs where id = current_setting('fc.five')::uuid)), 1, 'the removed worker is told it''s off their list');
+select is((select count(*)::int from public.project_events where job_id = current_setting('fc.five')::uuid and kind = 'callout_rescheduled'), 1,
+  'one event per change');
+
+-- ---------------------------------------------------------------- Deleting the last open task doesn't send a callout to QC
+select public.set_project_stage(current_setting('fc.five')::uuid, array['pending'], 'in_progress');
+insert into public.job_tasks (job_id, title, status, order_index) values (current_setting('fc.five')::uuid, 'Survey', 'completed', 9);
+delete from public.job_tasks where job_id = current_setting('fc.five')::uuid and status <> 'completed';
+select is((select status from public.jobs where id = current_setting('fc.five')::uuid), 'in_progress',
+  'deleting a callout''s last open task leaves it waiting for sign-off');
 
 select * from finish();
 rollback;

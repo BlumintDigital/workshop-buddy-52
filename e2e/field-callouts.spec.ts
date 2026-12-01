@@ -7,7 +7,9 @@ import { apiAsUser, openProjectAsAdmin, projectIdFromUrl } from "./helpers/proje
 // A callout from booking to sign-off: the admin makes Demo Staff a field worker and
 // books a visit for today; the field worker sees it in My callouts, times the visit and
 // gets the customer's signature; the project closes with a draft invoice and never
-// reaches Shipping. Demo Staff is put back to plain staff at the end.
+// reaches Shipping. The office moves the visit first, and the field worker sees the new
+// time; the client's portal reads "Signed off", not "Shipped". Demo Staff is put back to
+// plain staff at the end.
 const CALLOUT = `E2E callout ${Date.now()}`;
 let projectId = "";
 
@@ -73,6 +75,20 @@ test.describe.serial("field callouts", () => {
     await expect(page.getByRole("link", { name: "Open in Maps" })).toHaveAttribute("href", /google\.com\/maps\/search\/\?api=1&query=1%20High%20Street/);
   });
 
+  test("the office moves the visit from the project page", async ({ page }) => {
+    await login(page, "ADMIN");
+    await openProjectAsAdmin(page, CALLOUT);
+    await page.getByRole("button", { name: "Change visit" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("checkbox", { name: "Demo Staff" })).toBeChecked();
+    await dialog.getByLabel("From", { exact: true }).fill("08:00");
+    await dialog.getByLabel("To", { exact: true }).fill("16:00");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Visit changed. The client and field workers have been told.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/08:00–16:00/).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Visit moved").first()).toBeVisible();
+  });
+
   test("the field worker sees it in My callouts, times the visit and gets it signed", async ({ page }) => {
     await loginFieldWorker(page);
     // A field worker's home is My callouts, and the rest of the business is out of reach.
@@ -81,6 +97,8 @@ test.describe.serial("field callouts", () => {
 
     const card = page.getByRole("article").filter({ hasText: CALLOUT });
     await expect(card).toBeVisible({ timeout: 20_000 });
+    // The new time from the office, not the one it was booked for.
+    await expect(card).toContainText("08:00–16:00");
     await expect(card.getByRole("link", { name: /^Call / })).toHaveAttribute("href", "tel:07700900123");
     await card.getByRole("button", { name: "On my way" }).click();
     await expect(page.getByText(/^(Noted on the project|The customer has been told)/)).toBeVisible({ timeout: 15_000 });
@@ -146,5 +164,14 @@ test.describe.serial("field callouts", () => {
     await expect(page.locator("main h1").first()).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(2_000);
     await expect(page.getByText(CALLOUT)).toHaveCount(0);
+  });
+
+  test("the client's portal shows the callout as signed off, not shipped", async ({ page }) => {
+    await login(page, "CLIENT");
+    await page.goto(`/projects/${projectId}`);
+    const progress = page.getByRole("list", { name: "Project progress" });
+    await expect(progress).toBeVisible({ timeout: 20_000 });
+    await expect(progress).toContainText("Signed off");
+    await expect(progress).not.toContainText("Shipped");
   });
 });

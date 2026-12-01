@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { MapPin, PenLine, Phone } from "lucide-react";
+import { CalendarClock, MapPin, PenLine, Phone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ATTACHMENTS_BUCKET } from "@/lib/attachments";
 import { canSignOff, mapsUrl, telHref, visitLabel } from "@/lib/callouts";
 import { formatDate } from "@/lib/format";
+import { RescheduleCalloutDialog } from "./RescheduleCalloutDialog";
 import { SignOffDialog } from "./SignOffDialog";
 
 type CalloutProject = {
@@ -23,11 +24,23 @@ type CalloutProject = {
 type SignOff = { name: string; note: string | null; signature_path: string; at: string };
 
 /** Where and when the visit is, who's going, and the customer's sign-off. Replaces Shipping on a callout. */
-export function CalloutPanel({ project, canSign, onChanged }: { project: CalloutProject; canSign: boolean; onChanged: () => void }) {
+export function CalloutPanel({
+  project,
+  canSign,
+  canReschedule,
+  onChanged,
+}: {
+  project: CalloutProject;
+  canSign: boolean;
+  /** Office staff who can book callouts. */
+  canReschedule: boolean;
+  onChanged: () => void;
+}) {
   const [crew, setCrew] = useState<string[]>([]);
   const [signOff, setSignOff] = useState<SignOff | null>(null);
   const [signature, setSignature] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
+  const [moving, setMoving] = useState(false);
   const crewKey = project.callout_crew.join(",");
 
   useEffect(() => {
@@ -117,6 +130,12 @@ export function CalloutPanel({ project, canSign, onChanged }: { project: Callout
             {signature && <img src={signature} alt={`Signature of ${signOff.name}`} className="h-24 w-auto rounded border bg-white" />}
           </section>
         )}
+        {canReschedule && !["completed", "shipped", "cancelled"].includes(project.status) && (
+          <Button size="sm" variant="outline" onClick={() => setMoving(true)}>
+            <CalendarClock aria-hidden />
+            Change visit
+          </Button>
+        )}
         {canSign && canSignOff(project.status) && (
           <Button size="sm" onClick={() => setSigning(true)}>
             <PenLine aria-hidden />
@@ -124,6 +143,7 @@ export function CalloutPanel({ project, canSign, onChanged }: { project: Callout
           </Button>
         )}
       </CardContent>
+      {moving && <RescheduleCalloutDialog project={project} open onOpenChange={setMoving} onSaved={onChanged} />}
       {signing && (
         <SignOffDialog jobId={project.id} walkIn={!project.client_id} signed={project.status === "completed"} open onOpenChange={setSigning} onSignedOff={onChanged} />
       )}

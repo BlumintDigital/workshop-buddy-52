@@ -22,6 +22,7 @@
 --   team_performance         20261005100000_journey_links.sql      refuses field workers
 --   goal_summary             20261001100000_projects_phase_g.sql   refuses field workers
 --   project_people           20261024100000_project_people.sql     the project-lead branch doesn't apply to field workers
+--   job_tasks_after_delete   20261118100000_stage_integrity.sql    deleting a callout's last open task doesn't go to quality check
 
 -- ---------------------------------------------------------------- 1. Field workers
 
@@ -540,6 +541,123 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.callout_on_my_way(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.callout_on_my_way(uuid) TO authenticated;
+
+-- The office moves the visit or changes who's going, until it's signed off.
+-- _p: visit_date, visit_from, visit_to, crew (uuid array). The client is told the new time as
+-- the booking told them (in the app); new crew get a "New callout" notice, removed crew are
+-- told it's off their list, and anyone staying is told if the time moved.
+CREATE OR REPLACE FUNCTION public.reschedule_callout(_job_id uuid, _p jsonb)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  _uid uuid := auth.uid();
+  _job public.jobs%ROWTYPE;
+  _date date := NULLIF(_p->>'visit_date', '')::date;
+  _from time := NULLIF(_p->>'visit_from', '')::time;
+  _to time := NULLIF(_p->>'visit_to', '')::time;
+  _crew uuid[];
+  _added uuid[];
+  _removed uuid[];
+  _w uuid;
+  _moved boolean;
+  _when text;
+  _order integer;
+BEGIN
+  PERFORM public.assert_verified_session();
+  IF NOT (public.has_permission(_uid, 'reception') OR public.has_permission(_uid, 'planning')) THEN
+    RAISE EXCEPTION 'You can''t change callouts' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO _job FROM public.jobs WHERE id = _job_id FOR UPDATE;
+  IF NOT FOUND OR NOT _job.is_callout THEN RAISE EXCEPTION 'Callout not found' USING ERRCODE = 'P0002'; END IF;
+  IF _job.status IN ('completed', 'shipped', 'cancelled') THEN
+    RAISE EXCEPTION 'This callout is signed off or cancelled, so it can''t be changed' USING ERRCODE = '22023';
+  END IF;
+  IF _date IS NULL THEN RAISE EXCEPTION 'Choose the visit date' USING ERRCODE = '22023'; END IF;
+  IF _from IS NOT NULL AND _to IS NOT NULL AND _to <= _from THEN
+    RAISE EXCEPTION 'The visit must end after it starts' USING ERRCODE = '22023';
+  END IF;
+  SELECT ARRAY(SELECT DISTINCT x::uuid FROM jsonb_array_elements_text(COALESCE(_p->'crew', '[]'::jsonb)) AS x) INTO _crew;
+  IF COALESCE(array_length(_crew, 1), 0) = 0 THEN RAISE EXCEPTION 'Choose who''s going' USING ERRCODE = '22023'; END IF;
+  FOREACH _w IN ARRAY _crew LOOP
+    IF NOT public.is_field_worker(_w) THEN RAISE EXCEPTION 'Only field workers can go on a callout' USING ERRCODE = '22023'; END IF;
+  END LOOP;
+  _added := ARRAY(SELECT unnest(_crew) EXCEPT SELECT unnest(_job.callout_crew));
+  _removed := ARRAY(SELECT unnest(_job.callout_crew) EXCEPT SELECT unnest(_crew));
+  _moved := (_date, _from, _to) IS DISTINCT FROM (_job.visit_date, _job.visit_from, _job.visit_to);
+  IF NOT _moved AND cardinality(_added) = 0 AND cardinality(_removed) = 0 THEN RETURN; END IF;
+  IF EXISTS (SELECT 1 FROM public.task_timers WHERE job_id = _job_id AND user_id = ANY (_removed)) THEN
+    RAISE EXCEPTION 'Someone you''re taking off is timing this callout. Ask them to pause first' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.jobs SET visit_date = _date, visit_from = _from, visit_to = _to, due_date = _date, callout_crew = _crew, updated_at = now()
+    WHERE id = _job_id;
+
+  -- Removed crew: an untouched site visit goes; anything they started stays, unassigned.
+  DELETE FROM public.job_tasks t
+    WHERE t.job_id = _job_id AND t.assigned_to = ANY (_removed) AND t.status = 'pending'
+      AND NOT EXISTS (SELECT 1 FROM public.time_entries e WHERE e.task_id = t.id);
+  UPDATE public.job_tasks SET assigned_to = NULL
+    WHERE job_id = _job_id AND assigned_to = ANY (_removed) AND status <> 'completed';
+  -- New crew: a site visit each, as at booking.
+  SELECT COALESCE(max(order_index), 0) INTO _order FROM public.job_tasks WHERE job_id = _job_id;
+  FOREACH _w IN ARRAY _added LOOP
+    _order := _order + 1;
+    INSERT INTO public.job_tasks (job_id, title, status, assigned_to, order_index) VALUES (_job_id, 'Site visit', 'pending', _w, _order);
+  END LOOP;
+
+  _when := to_char(_date, 'FMDy FMDD FMMon') || COALESCE(' ' || to_char(_from, 'HH24:MI'), '') || COALESCE(U&'\2013' || to_char(_to, 'HH24:MI'), '');
+  PERFORM public.add_project_event(_job_id, 'callout_rescheduled',
+    jsonb_build_object('date', _date, 'from', _from, 'to', _to, 'crew', to_jsonb(_crew), 'moved', _moved,
+                       'was', jsonb_build_object('date', _job.visit_date, 'from', _job.visit_from, 'to', _job.visit_to)), _moved);
+  IF cardinality(_added) > 0 THEN
+    PERFORM public.notify_users(_added, 'New callout: ' || _job.ref, _job.title || U&' \00B7 ' || _when, '/staff/callouts');
+  END IF;
+  IF cardinality(_removed) > 0 THEN
+    PERFORM public.notify_users(_removed, 'Off your list: ' || _job.ref, _job.title || ' is no longer on your callouts.', '/staff/callouts');
+  END IF;
+  IF _moved THEN
+    PERFORM public.notify_users(ARRAY(SELECT unnest(_crew) EXCEPT SELECT unnest(_added)), 'Visit moved: ' || _job.ref, _job.title || U&' \00B7 ' || _when, '/staff/callouts');
+    IF _job.client_id IS NOT NULL THEN
+      PERFORM public.notify_users(ARRAY[_job.client_id], 'Visit moved: ' || _job.ref, _job.title || U&' \00B7 ' || _when, '/projects/' || _job_id);
+    END IF;
+  END IF;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.reschedule_callout(uuid, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.reschedule_callout(uuid, jsonb) TO authenticated;
+
+-- As in 20261118100000_stage_integrity.sql, plus: deleting the last open task on a callout
+-- doesn't send it to the quality check; it waits for the customer's sign-off, as in handoff_task.
+CREATE OR REPLACE FUNCTION public.job_tasks_after_delete()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+DECLARE
+  _job public.jobs%ROWTYPE;
+BEGIN
+  IF OLD.status = 'completed' THEN RETURN OLD; END IF;
+  SELECT * INTO _job FROM public.jobs WHERE id = OLD.job_id AND status = 'in_progress' AND NOT is_callout FOR UPDATE;
+  IF NOT FOUND THEN RETURN OLD; END IF;
+  IF EXISTS (SELECT 1 FROM public.job_tasks WHERE job_id = OLD.job_id AND status <> 'completed')
+     OR NOT EXISTS (SELECT 1 FROM public.job_tasks WHERE job_id = OLD.job_id) THEN
+    RETURN OLD;
+  END IF;
+  PERFORM public.set_project_stage(OLD.job_id, ARRAY['in_progress'], 'review');
+  PERFORM public.notify_users(
+    COALESCE(NULLIF(ARRAY(SELECT public.permission_holders('quality')), '{}'),
+             ARRAY(SELECT user_id FROM public.user_roles WHERE role IN ('admin', 'manager'))),
+    'Ready for quality check: ' || _job.ref,
+    'Every task on "' || _job.title || '" is handed off.',
+    '/projects/' || OLD.job_id);
+  RETURN OLD;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.job_tasks_after_delete() FROM PUBLIC, anon, authenticated;
 
 -- Callouts don't go to the quality check when their tasks are handed off: they finish with
 -- the customer's sign-off. Otherwise as in 20261118100000_stage_integrity.sql.

@@ -3251,6 +3251,7 @@ export type Database = {
       create_project: { Args: { _p: Json }; Returns: string };
       create_callout: { Args: { _p: Json }; Returns: string };
       callout_on_my_way: { Args: { _job_id: string }; Returns: undefined };
+      reschedule_callout: { Args: { _job_id: string; _p: Json }; Returns: undefined };
       sign_off_callout: {
         Args: { _job_id: string; _name: string; _signature_path: string; _note?: string; _reason?: string };
         Returns: string;
