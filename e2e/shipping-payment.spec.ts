@@ -100,6 +100,30 @@ test.describe.serial("payment before hand-over", () => {
     expect(shipmentStatus(jobId)).not.toBe("shipped");
   });
 
+  test("Block: a paid deposit alone doesn't cover the agreed price", async ({ page }) => {
+    const title = `E2E deposit only ${Date.now()}`;
+    await login(page, "ADMIN");
+    await logProjectAtReception(page, title, { client: "Demo Client" });
+    const jobId = sql(`select id from jobs where title = ${quote(title)}`);
+    // Agreed 100; a 30 deposit invoiced and paid before the quality check, so no automatic draft is made.
+    sql(`with q as (insert into project_quotes (job_id, kind, status) values ('${jobId}', 'quote', 'accepted') returning id)
+         insert into project_quote_items (quote_id, description, quantity, unit_price) select id, 'E2E work', 1, 100 from q`);
+    sql(`insert into invoices (invoice_number, client_id, job_id, status, subtotal, tax_rate, tax_amount, total, currency)
+         select 'INV-E2E-' || substr(md5(random()::text), 1, 6), client_id, id, 'paid', 30, 0, 0, 30, 'GBP' from jobs where id = '${jobId}'`);
+    sql(`select set_config('shoplane.stage_rpc', 'on', true); update jobs set status = 'completed' where id = '${jobId}'`);
+    expect(sql(`select count(*) from invoices where job_id = '${jobId}'`)).toBe("1");
+    setPolicy("block");
+
+    await switchTo(page, "MANAGER");
+    await page.goto("/shipping");
+    const card = page.getByRole("listitem").filter({ hasText: title });
+    await expect(card.getByText("Not fully invoiced")).toBeVisible({ timeout: 15_000 });
+    await card.getByRole("button", { name: "Hand over" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Collected by").fill("E2E driver Jo");
+    await expect(dialog.getByRole("button", { name: "Mark as collected" })).toBeDisabled();
+  });
+
   test("moving a project back or closing it takes it off the shipping queue", async ({ page }) => {
     const back = await readyToShip(page, `E2E moved back ${Date.now()}`);
     expect(shipmentStatus(back)).toBe("ready");

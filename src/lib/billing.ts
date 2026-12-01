@@ -17,7 +17,8 @@ export interface BillingStatus {
 
 /**
  * Each project's payment status across all its invoices, as the shipping and billing teams may see it.
- * status is "paid" only when every invoice is paid; otherwise it's the most pressing unpaid invoice.
+ * status is "paid" only when every invoice is paid and they cover the agreed price; "part_invoiced" when
+ * they're all paid but fall short of it; otherwise the most pressing unpaid invoice's status.
  */
 export async function fetchBillingStatus(jobIds: string[]): Promise<Record<string, BillingStatus>> {
   if (!jobIds.length) return {};
@@ -52,6 +53,8 @@ export function billingState(b: BillingStatus | undefined, walkIn: boolean, poli
   // A paid deposit doesn't make the project paid while another invoice is open.
   const count = b?.invoice_count ?? 0;
   const open = b?.open_count ?? 0;
+  // Every invoice is paid but together they're less than the agreed price (a deposit only, say).
+  if (b?.status === "part_invoiced") return unpaid("Not fully invoiced", "warning");
   if (count > 1 && open > 0) return unpaid(`${open} of ${count} invoices not paid`, "warning");
   if (b?.status === "sent" || b?.status === "overdue") return unpaid(b.status === "overdue" ? "Invoice overdue" : "Invoiced, not paid", "warning");
   if (b?.status === "draft") return unpaid("Invoice not sent", "warning");

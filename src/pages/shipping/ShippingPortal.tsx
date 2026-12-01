@@ -55,10 +55,27 @@ export default function ShippingPortal() {
   }, [load]);
 
   // The Shipped tab loads on its own, newest first, a page at a time.
+  const [shippedBusy, setShippedBusy] = useState(false);
+  const [shippedError, setShippedError] = useState(false);
   const loadShipped = useCallback(async (from: number) => {
-    const { data } = await supabase.from("shipments").select(SELECT).eq("status", "shipped").order("shipped_at", { ascending: false }).range(from, from + SHIPPED_PAGE - 1);
+    setShippedBusy(true);
+    const { data, error } = await supabase
+      .from("shipments")
+      .select(SELECT)
+      .eq("status", "shipped")
+      .order("shipped_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + SHIPPED_PAGE - 1);
+    setShippedBusy(false);
+    setShippedError(!!error);
+    if (error) return;
     const page = (data ?? []) as unknown as Row[];
-    setShipped((prev) => (from === 0 ? page : [...(prev ?? []), ...page]));
+    // Drop any row already shown, in case a hand-over shifted the pages in between.
+    setShipped((prev) => {
+      if (from === 0) return page;
+      const seen = new Set((prev ?? []).map((r) => r.id));
+      return [...(prev ?? []), ...page.filter((r) => !seen.has(r.id))];
+    });
     setMoreShipped(page.length === SHIPPED_PAGE);
   }, []);
   useEffect(() => {
@@ -92,7 +109,14 @@ export default function ShippingPortal() {
       <div className="mx-auto min-w-0 max-w-5xl space-y-4">
         <PageBar title="Shipping" subtitle="Projects that passed their quality check, until they're collected or dispatched." />
         <ListControls filters={TABS.map((t) => ({ value: t.value, label: t.label, count: t.value === "shipped" ? undefined : counts[t.value] }))} filter={tab} onFilterChange={setTab} />
-        {loading || (tab === "shipped" && shipped === null) ? (
+        {tab === "shipped" && shippedError && !shipped?.length ? (
+          <div role="alert" className="rounded-lg border bg-card px-4 py-10 text-center">
+            <EmptyState title="Couldn't load shipped items" description="Check your connection and try again." />
+            <Button variant="outline" className="mt-3" disabled={shippedBusy} onClick={() => void loadShipped(0)}>
+              Try again
+            </Button>
+          </div>
+        ) : loading || (tab === "shipped" && shipped === null) ? (
           <Skeleton className="h-48 w-full" />
         ) : shown.length === 0 ? (
           <div className="rounded-lg border bg-card px-4 py-10 text-center">
@@ -161,10 +185,11 @@ export default function ShippingPortal() {
             })}
           </ul>
         )}
-        {tab === "shipped" && moreShipped && (
-          <div className="text-center">
-            <Button variant="outline" onClick={() => void loadShipped(shipped?.length ?? 0)}>
-              Show more
+        {tab === "shipped" && (moreShipped || shippedError) && !!shipped?.length && (
+          <div className="space-y-2 text-center">
+            {shippedError && <p role="alert" className="text-sm text-destructive">Couldn't load more. Try again.</p>}
+            <Button variant="outline" disabled={shippedBusy} onClick={() => void loadShipped(shipped.length)}>
+              {shippedBusy ? "Loading…" : "Show more"}
             </Button>
           </div>
         )}

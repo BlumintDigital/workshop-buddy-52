@@ -194,7 +194,7 @@ export function ShipDialog({ project, shipment, onClose, onDone }: { project: Pr
     if (method === "courier" && f.tracking_url && !/^https?:\/\//i.test(f.tracking_url)) return toast.error("The tracking link must start with https://");
     if (needsReason && !unpaidReason.trim()) return toast.error("Say why it's leaving before it's paid for");
     setSaving(true);
-    const { data: shippedNow, error } = await supabase.rpc("mark_shipped", { _job_id: project.id, _d: { method, ...f, currency }, _reason: needsReason ? unpaidReason.trim() : undefined });
+    const { data: shippedNow, error } = await supabase.rpc("mark_shipped", { _job_id: project.id, _d: { method, ...f, shipping_cost: method === "courier" ? f.shipping_cost : "", currency }, _reason: needsReason ? unpaidReason.trim() : undefined });
     if (error) {
       setSaving(false);
       return toast.error(error.message);

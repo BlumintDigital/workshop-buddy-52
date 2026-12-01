@@ -53,4 +53,10 @@ describe("billingState", () => {
     expect(billingState(b, false, "warn")).toMatchObject({ label: "1 of 2 invoices not paid", needsReason: true });
     expect(billingState({ ...invoice("paid"), invoice_count: 2, open_count: 0, outstanding: 0 }, false, "block")).toMatchObject({ paid: true });
   });
+
+  it("a paid deposit with no final invoice is not fully invoiced", () => {
+    const b = { ...invoice("part_invoiced"), invoice_count: 1, open_count: 0, outstanding: 0 };
+    expect(billingState(b, false, "block")).toMatchObject({ label: "Not fully invoiced", paid: false, blocked: true });
+    expect(billingState(b, false, "warn")).toMatchObject({ needsReason: true });
+  });
 });

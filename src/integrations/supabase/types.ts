@@ -1086,6 +1086,7 @@ export type Database = {
       };
       invoices: {
         Row: {
+          auto_drafted: boolean;
           base_total: number | null;
           client_id: string;
           client_marked_paid_at: string | null;
@@ -1112,6 +1113,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          auto_drafted?: boolean;
           base_total?: never;
           client_id: string;
           client_marked_paid_at?: string | null;
@@ -1138,6 +1140,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          auto_drafted?: boolean;
           base_total?: never;
           client_id?: string;
           client_marked_paid_at?: string | null;
