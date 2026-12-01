@@ -18,9 +18,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { notifyJobStatusChange } from "@/lib/jobNotifications";
+import { useAuth } from "@/hooks/useAuth";
+import { didWorkOn, openWorkTasks, unticked } from "@/lib/qualityCheck";
 import { declinedQuote } from "@/lib/quotes";
 
-type Task = { id: string; title: string; status: string };
+type Task = { id: string; title: string; status: string; completed_by?: string | null; assigned_to?: string | null };
 
 interface Props {
   project: { id: string; ref: string; title: string; status: string; client_id: string | null; assigned_staff_id: string | null; contact_phone?: string | null };
@@ -66,7 +68,12 @@ export default function ProjectStageActions({ project, tasks, can, onChanged }: 
   };
   const approve = () => move(supabase.rpc("approve_project_without_quote", { _job_id: project.id }), "pending", "Approved. It's ready to plan.");
   const startQc = () => move(supabase.rpc("start_quality_check", { _job_id: project.id }), "review", "Moved to the quality check");
-  const pass = () => move(supabase.rpc("quality_check", { _job_id: project.id, _pass: true }), "completed", "Passed. Shipping has been told it's ready.");
+  const pass = (closeOpen: boolean, checklist: string[]) =>
+    move(
+      supabase.rpc("quality_check", { _job_id: project.id, _pass: true, _close_open_tasks: closeOpen, _checklist: checklist }),
+      "completed",
+      "Passed. Shipping has been told it's ready.",
+    );
   const close = (reason: string) => move(supabase.rpc("close_project", { _job_id: project.id, _reason: reason || undefined }), "cancelled", "Project closed");
 
   const stage = project.status;
@@ -150,18 +157,21 @@ export default function ProjectStageActions({ project, tasks, can, onChanged }: 
           }}
         />
       )}
-      <AlertDialog open={passing} onOpenChange={setPassing}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Pass the quality check?</AlertDialogTitle>
-            <AlertDialogDescription>Shipping is told it's ready to go. Any task still open is closed.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Not yet</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void pass()}>Pass quality check</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {passing && (
+        <PassDialog
+          projectId={project.id}
+          tasks={tasks}
+          onClose={() => setPassing(false)}
+          onSendBack={() => {
+            setPassing(false);
+            setSendingBack(true);
+          }}
+          onConfirm={(closeOpen, checklist) => {
+            setPassing(false);
+            void pass(closeOpen, checklist);
+          }}
+        />
+      )}
       {sendingBack && (
         <SendBackDialog
           tasks={tasks}
@@ -170,7 +180,7 @@ export default function ProjectStageActions({ project, tasks, can, onChanged }: 
             const { error } = await supabase.rpc("quality_check", { _job_id: project.id, _pass: false, _note: note, _rework_task_ids: ids });
             if (error) return toast.error(error.message);
             setSendingBack(false);
-            toast.success(`Sent back. ${ids.length === 1 ? "A rework task was" : `${ids.length} rework tasks were`} added.`);
+            toast.success(ids.length === 0 ? "Sent back. The open tasks go back to the team." : `Sent back. ${ids.length === 1 ? "A rework task was" : `${ids.length} rework tasks were`} added.`);
             onChanged();
           }}
         />
@@ -209,12 +219,17 @@ function SendBackDialog({ tasks, onClose, onConfirm }: { tasks: Task[]; onClose:
   const [ids, setIds] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const done = tasks.filter((t) => t.status === "completed");
+  // Open tasks are work in themselves, so ticking a rework task is optional then.
+  const open = openWorkTasks(tasks);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Send back for rework</DialogTitle>
-          <DialogDescription>Each task you tick gets a rework task for the same team and person.</DialogDescription>
+          <DialogDescription>
+            Each task you tick gets a rework task for the same team and person.
+            {open.length > 0 && ` ${open.length === 1 ? "The open task goes" : "The open tasks go"} back to the team too.`}
+          </DialogDescription>
         </DialogHeader>
         <fieldset className="space-y-2">
           <legend className="mb-1 text-sm font-medium">Tasks that need rework</legend>
@@ -233,11 +248,124 @@ function SendBackDialog({ tasks, onClose, onConfirm }: { tasks: Task[]; onClose:
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => onConfirm(ids, note.trim())} disabled={ids.length === 0 || !note.trim()}>
+          <Button onClick={() => onConfirm(ids, note.trim())} disabled={(ids.length === 0 && open.length === 0) || !note.trim()}>
             Send back
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Pass, with the workshop's checklist to tick, any task still open listed (closing it
+ * needs a tick of its own), and a warning or a stop if you did some of the work yourself.
+ */
+function PassDialog({
+  projectId,
+  tasks,
+  onClose,
+  onSendBack,
+  onConfirm,
+}: {
+  projectId: string;
+  tasks: Task[];
+  onClose: () => void;
+  onSendBack: () => void;
+  onConfirm: (closeOpen: boolean, checklist: string[]) => void;
+}) {
+  const { user } = useAuth();
+  const [settings, setSettings] = useState<{ checklist: string[]; blockSelfPass: boolean } | null>(null);
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [loggedTime, setLoggedTime] = useState(false);
+  useEffect(() => {
+    void supabase.rpc("quality_check_settings").then(({ data, error }) => {
+      if (error) toast.error("Couldn't load the checklist. You can still pass; the server checks it.");
+      const row = data?.[0];
+      setSettings({ checklist: row?.checklist ?? [], blockSelfPass: !!row?.block_self_pass });
+    });
+    // Time you logged on the project counts as working on it.
+    if (user)
+      void supabase
+        .from("time_entries")
+        .select("id", { count: "exact", head: true })
+        .eq("job_id", projectId)
+        .eq("user_id", user.id)
+        .then(({ count }) => setLoggedTime((count ?? 0) > 0));
+  }, [projectId, user]);
+
+  const open = openWorkTasks(tasks);
+  const mine = didWorkOn(user?.id, tasks, loggedTime);
+  const blocked = mine && !!settings?.blockSelfPass;
+  const ready = !!settings && !blocked && unticked(settings.checklist, ticked).length === 0 && (open.length === 0 || closeOpen);
+
+  return (
+    <AlertDialog open onOpenChange={(o) => !o && onClose()}>
+      <AlertDialogContent className="max-h-[90vh] overflow-y-auto">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Pass the quality check?</AlertDialogTitle>
+          <AlertDialogDescription>Shipping is told it's ready to go.</AlertDialogDescription>
+        </AlertDialogHeader>
+        {!settings ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : (
+          <div className="space-y-4">
+            {blocked ? (
+              <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                You worked on this project, so someone else must pass it.
+              </p>
+            ) : (
+              mine && (
+                <p role="status" className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
+                  You worked on this project. If you can, ask someone else to check it.
+                </p>
+              )
+            )}
+            {settings.checklist.length > 0 && (
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-sm font-medium">Checklist</legend>
+                {settings.checklist.map((item, i) => (
+                  <label key={item} htmlFor={`qc-item-${i}`} className="flex cursor-pointer items-center gap-3 rounded-md border p-3">
+                    <Checkbox
+                      id={`qc-item-${i}`}
+                      checked={ticked.includes(item)}
+                      onCheckedChange={(c) => setTicked((v) => (c ? [...v, item] : v.filter((x) => x !== item)))}
+                    />
+                    <span className="text-sm">{item}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {open.length > 0 && (
+              <div className="space-y-2 rounded-md border border-warning/40 p-3">
+                <p className="text-sm font-medium">{open.length === 1 ? "1 task is still open" : `${open.length} tasks are still open`}</p>
+                <ul className="list-disc pl-5 text-sm text-muted-foreground">
+                  {open.map((t) => (
+                    <li key={t.id}>{t.title}</li>
+                  ))}
+                </ul>
+                <p className="text-sm text-muted-foreground">Usually you send the project back so the work gets done.</p>
+                <label htmlFor="qc-close-open" className="flex cursor-pointer items-center gap-3">
+                  <Checkbox id="qc-close-open" checked={closeOpen} onCheckedChange={(c) => setCloseOpen(!!c)} />
+                  <span className="text-sm">{open.length === 1 ? "Close it without doing it" : "Close them without doing them"}</span>
+                </label>
+              </div>
+            )}
+          </div>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel>Not yet</AlertDialogCancel>
+          {open.length > 0 && (
+            <Button variant="outline" onClick={onSendBack}>
+              Send back instead
+            </Button>
+          )}
+          <AlertDialogAction disabled={!ready} onClick={() => onConfirm(closeOpen, ticked)}>
+            Pass quality check
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

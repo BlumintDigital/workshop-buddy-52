@@ -38,3 +38,29 @@ export function formatMinutes(minutes: number): string {
   if (h === 0) return `${m} min`;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
+
+/** Where a time entry came from, read from the note the server writes. */
+export type TimeSource = "timer" | "handoff" | "typed";
+export function timeSource(note: string | null | undefined): TimeSource {
+  if (note?.startsWith("Timer")) return "timer";
+  if (note === "Logged at handoff") return "handoff";
+  return "typed";
+}
+
+/** "2.5 h logged of 4 h estimated" for planners; "You've logged 2.5 h" for everyone else (they only see their own time). */
+export function loggedLabel(hours: number | undefined, estimated: number | null, everyone: boolean): string {
+  const est = estimated != null ? `${estimated} h estimated` : "";
+  if (!hours) return est;
+  if (!everyone) return est ? `You've logged ${hours} h · ${est}` : `You've logged ${hours} h`;
+  return est ? `${hours} h logged of ${estimated} h estimated` : `${hours} h logged`;
+}
+
+/** Hours logged per task id, to 2 decimals. Entries without a task are left out. */
+export function hoursByTask(entries: { task_id: string | null; hours: number | string }[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const e of entries) {
+    if (!e.task_id) continue;
+    out[e.task_id] = Math.round(((out[e.task_id] ?? 0) + Number(e.hours)) * 100) / 100;
+  }
+  return out;
+}
