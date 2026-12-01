@@ -1,6 +1,6 @@
 -- Front of house (workflow audit FH2, FH3, FH13).
 -- Reception staff see bookings; other staff still don't. Clients book through book_appointment,
--- which refuses a taken slot, a past or off-grid time and a 4th open booking. Clients can't insert
+-- which refuses a taken slot, a past or off-grid time and a 4th unconfirmed booking. Clients can't insert
 -- or update bookings directly. Reception can list returning one-off customers; other staff can't.
 
 begin;
@@ -71,9 +71,9 @@ select throws_ok($$ select public.book_appointment('Odd time', 'consultation', c
   'a time off the booking grid can''t be booked');
 select lives_ok($$ select public.book_appointment('Second', 'consultation', current_date + 30, '11:00'),
                           public.book_appointment('Third', 'consultation', current_date + 30, '11:30') $$,
-  'a client can have 3 open bookings');
+  'a client can have 3 bookings waiting to be confirmed');
 select throws_ok($$ select public.book_appointment('Fourth', 'consultation', current_date + 30, '12:00') $$, '22023', null,
-  'a 4th open booking is refused');
+  'a 4th unconfirmed booking is refused');
 
 select * from finish();
 rollback;

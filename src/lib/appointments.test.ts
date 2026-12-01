@@ -29,7 +29,7 @@ describe("TIME_SLOTS", () => {
   it("matches the grid book_appointment accepts: every half hour, 09:00 to 17:00", () => {
     expect(TIME_SLOTS[0]).toBe("09:00");
     expect(TIME_SLOTS[1]).toBe("09:30");
-    expect(TIME_SLOTS.at(-1)).toBe("17:00");
+    expect(TIME_SLOTS[TIME_SLOTS.length - 1]).toBe("17:00");
     expect(TIME_SLOTS).toHaveLength(17);
   });
 });

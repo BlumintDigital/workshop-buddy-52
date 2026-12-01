@@ -92,6 +92,10 @@ test.describe.serial("appointments", () => {
 
     await dialog.locator("input[type='time']").fill("10:30");
     await dialog.getByRole("button", { name: "Create Appointment" }).click();
+    // A rerun on the same day finds 10:30 taken: staff are warned and may book it anyway.
+    const anyway = dialog.getByRole("button", { name: "Save anyway" });
+    await expect(page.getByText(ADMIN_APPT).or(anyway).first()).toBeVisible({ timeout: 15_000 });
+    if (await anyway.isVisible()) await anyway.click();
     await expect(page.getByText(ADMIN_APPT)).toBeVisible({ timeout: 15_000 });
   });
 });

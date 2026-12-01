@@ -2,7 +2,7 @@
 --
 -- FH2  Reception and planning can see and update appointments.
 -- FH3  Clients book through book_appointment, which refuses a slot that's taken, a time in the
---      past or off the booking grid, and more than 3 open bookings. Clients can no longer insert
+--      past or off the booking grid, and a 4th booking waiting to be confirmed. Clients can no longer insert
 --      or update appointment rows directly. The workshop is told about new bookings (if "New
 --      appointments" is on), and the client is told when a booking is confirmed or cancelled.
 --      Staff may double-book on purpose (several bays): the app warns them, the database doesn't stop them.
@@ -85,9 +85,11 @@ BEGIN
   IF _time < time '09:00' OR _time > time '17:00' OR extract(minute FROM _time) NOT IN (0, 30) OR extract(second FROM _time) <> 0 THEN
     RAISE EXCEPTION 'Pick one of the times shown' USING ERRCODE = '22023';
   END IF;
+  -- Cap self-bookings nobody has looked at yet (the spam risk). Bookings the workshop confirmed or
+  -- made are its own choice, so they don't count.
   IF (SELECT count(*) FROM public.appointments
-      WHERE client_id = _uid AND status IN ('pending', 'confirmed') AND (appointment_date + appointment_time) > _now) >= 3 THEN
-    RAISE EXCEPTION 'You already have 3 bookings coming up. Contact the workshop to book more.' USING ERRCODE = '22023';
+      WHERE client_id = _uid AND status = 'pending' AND (appointment_date + appointment_time) > _now) >= 3 THEN
+    RAISE EXCEPTION 'You already have 3 bookings waiting to be confirmed. Contact the workshop to book more.' USING ERRCODE = '22023';
   END IF;
   IF _asset_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.assets WHERE id = _asset_id AND client_id = _uid) THEN
     RAISE EXCEPTION 'That asset isn''t yours' USING ERRCODE = '42501';
