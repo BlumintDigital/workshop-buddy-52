@@ -4,14 +4,16 @@
 -- only drafts can be deleted; new invoices get the workshop's how-to-pay text.
 
 begin;
-select plan(21);
+select plan(23);
 
 select public.provision_account('inv-admin@example.test', 'admin'),
-       public.provision_account('inv-client@example.test', 'client');
+       public.provision_account('inv-client@example.test', 'client'),
+       public.provision_account('inv-manager@example.test', 'manager');
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data, raw_app_meta_data, created_at, updated_at)
 values
   ('00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'inv-admin@example.test', 'x', now(), '{"full_name":"Ada Admin"}', '{}', now(), now()),
-  ('00000000-0000-0000-0000-0000000f0002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'inv-client@example.test', 'x', now(), '{"full_name":"Cara Client"}', '{}', now(), now());
+  ('00000000-0000-0000-0000-0000000f0002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'inv-client@example.test', 'x', now(), '{"full_name":"Cara Client"}', '{}', now(), now()),
+  ('00000000-0000-0000-0000-0000000f0003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'inv-manager@example.test', 'x', now(), '{"full_name":"Max Manager"}', '{}', now(), now());
 
 update public.workshop_settings set payment_terms_days = 14, default_payment_instructions = 'Bank transfer, ref the invoice number' where id = 1;
 
@@ -86,6 +88,23 @@ select results_eq(
 select is((select count(*)::int from public.invoices where id = '00000000-0000-0000-0000-0000000f1002'), 0,
   'clearing the sample invoices removes a sent sample invoice');
 select ok('invoice_events' = any(public.workshop_data_tables()), 'reset, backup and restore include the invoice history');
+
+
+-- Only an admin (or the server) can mark an invoice as a sample.
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000f0003',
+  'role', 'authenticated', 'aal', 'aal2', 'session_id', '00000000-0000-0000-0000-0000000f2003')::text, true);
+set local role authenticated;
+insert into public.invoices (id, invoice_number, client_id, status, is_demo)
+values ('00000000-0000-0000-0000-0000000f1003', 'INV-TEST-3', '00000000-0000-0000-0000-0000000f0002', 'draft', true);
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000f0001',
+  'role', 'authenticated', 'aal', 'aal2', 'session_id', '00000000-0000-0000-0000-0000000f2001')::text, true);
+insert into public.invoices (id, invoice_number, client_id, status, is_demo)
+values ('00000000-0000-0000-0000-0000000f1004', 'DEMO-TEST-4', '00000000-0000-0000-0000-0000000f0002', 'draft', true);
+reset role;
+select is((select is_demo from public.invoices where id = '00000000-0000-0000-0000-0000000f1003'), false,
+  'a manager can''t mark an invoice as a sample');
+select is((select is_demo from public.invoices where id = '00000000-0000-0000-0000-0000000f1004'), true,
+  'an admin can mark an invoice as a sample');
 
 select * from finish();
 rollback;

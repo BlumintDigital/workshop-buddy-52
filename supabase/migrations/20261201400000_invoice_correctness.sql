@@ -76,6 +76,12 @@ DECLARE
   _how_to_pay text;
 BEGIN
   IF TG_OP = 'UPDATE' THEN NEW.is_demo := OLD.is_demo; END IF;
+  -- Only an admin (Settings → demo data) or the server (no signed-in user:
+  -- service role, migrations) can make a sample invoice.
+  IF TG_OP = 'INSERT' AND NEW.is_demo AND auth.uid() IS NOT NULL
+     AND NOT public.has_role(auth.uid(), 'admin') THEN
+    NEW.is_demo := false;
+  END IF;
   SELECT payment_terms_days, NULLIF(trim(default_payment_instructions), '')
     INTO _terms, _how_to_pay
     FROM public.workshop_settings WHERE id = 1;
