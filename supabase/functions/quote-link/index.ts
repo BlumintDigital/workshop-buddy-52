@@ -85,15 +85,17 @@ Deno.serve(async (req) => {
       const typed = String(body.email ?? "").trim().toLowerCase();
       if (typed && !EMAIL.test(typed)) return json({ error: "That email address doesn't look right" }, 400);
 
-      // Who it goes to: the address typed, else the walk-in contact, else the portal client.
+      // Who it goes to: the address typed, else the registered client's own email, else the walk-in contact.
+      // A walk-in address can be stale once a client is assigned, so the account email wins.
       const { data: q } = await admin.from("project_quotes").select("id, job_id, kind, number, title, subtotal, currency, valid_until").eq("id", quoteId).maybeSingle();
       if (!q) return json({ error: "Quote not found" }, 404);
       const { data: job } = await admin.from("jobs").select("id, ref, title, contact_email, client_id").eq("id", q.job_id).maybeSingle();
-      let recipient = typed || job?.contact_email || "";
+      let recipient = typed;
       if (!recipient && job?.client_id) {
         const { data: u } = await admin.auth.admin.getUserById(job.client_id);
         recipient = u?.user?.email ?? "";
       }
+      if (!recipient) recipient = job?.contact_email || "";
 
       // The user's own session makes the link, so the database checks they may share quotes.
       const { data: token, error } = await db.rpc("create_quote_link", { _quote_id: quoteId, _sent_to: body.send ? recipient || null : null });
@@ -117,6 +119,7 @@ Deno.serve(async (req) => {
         headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           to: recipient,
+          from_name: workshop,
           subject: `Quote ${label} from ${workshop}`,
           html: emailHtml({
             workshop, label, total, url: link,

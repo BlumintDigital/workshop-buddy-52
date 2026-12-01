@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useFeature } from "@/hooks/useFeatureFlags";
 import { findAssets, type Asset } from "@/hooks/useAssets";
 import { assetSummary } from "@/lib/industry";
-import { appointmentStatusLabel } from "@/lib/appointments";
+import { appointmentStatusLabel, TIME_SLOTS } from "@/lib/appointments";
 import { formatDate } from "@/lib/format";
 import { Textarea } from "@/components/ui/textarea";
 import { format } from "date-fns";
@@ -26,11 +26,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const TIME_SLOTS = Array.from({ length: 17 }, (_, i) => {
-  const hour = Math.floor(i / 2) + 9;
-  const min = i % 2 === 0 ? "00" : "30";
-  return `${String(hour).padStart(2, "0")}:${min}`;
-});
 
 export default function ClientAppointments() {
   const { user } = useAuth();
@@ -197,7 +192,9 @@ export default function ClientAppointments() {
                     ) : (
                       <div className="grid grid-cols-4 gap-2">
                         {TIME_SLOTS.map((slot) => {
-                          const isBooked = bookedSlots.includes(slot);
+                          // Times already gone today count as taken (the server refuses them too).
+                          const isBooked = bookedSlots.includes(slot)
+                            || (format(selectedDate, "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd") && slot <= format(new Date(), "HH:mm"));
                           const isSelected = selectedTime === slot;
                           return (
                             <Button

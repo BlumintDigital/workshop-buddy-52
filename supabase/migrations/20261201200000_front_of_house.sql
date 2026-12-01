@@ -1,14 +1,20 @@
 -- Front of house fixes (workflow audit, November 2026).
 --
 -- FH2  Reception and planning can see and update appointments.
--- FH3  Clients book through book_appointment, which refuses a slot that's taken. The workshop is
---      told about new bookings (if "New appointments" is on), and the client is told when a
---      booking is confirmed or cancelled.
+-- FH3  Clients book through book_appointment, which refuses a slot that's taken, a time in the
+--      past or off the booking grid, and more than 3 open bookings. Clients can no longer insert
+--      or update appointment rows directly. The workshop is told about new bookings (if "New
+--      appointments" is on), and the client is told when a booking is confirmed or cancelled.
+--      Staff may double-book on purpose (several bays): the app warns them, the database doesn't stop them.
 -- FH9  Reception can accept a portal request and book the drop-off.
 -- FH10 Reception and planning can correct intake details after the project is logged.
 -- FH11 A spend limit and who agreed it can be recorded on a project.
 -- FH13 Reception can find returning one-off customers.
 -- FH14 A booking can name the asset it's for and the request it came from.
+
+-- Settings the app already reads. Prod has them; a database built only from migrations didn't.
+ALTER TABLE public.workshop_settings ADD COLUMN IF NOT EXISTS notify_new_appointment boolean DEFAULT true;
+ALTER TABLE public.workshop_settings ADD COLUMN IF NOT EXISTS notify_low_inventory boolean DEFAULT true;
 
 -- ============================================================ Appointments: new columns
 ALTER TABLE public.appointments ADD COLUMN IF NOT EXISTS asset_id uuid REFERENCES public.assets(id) ON DELETE SET NULL;
@@ -28,8 +34,11 @@ CREATE POLICY "Reception and planning update appointments" ON public.appointment
   WITH CHECK (public.has_permission((SELECT auth.uid()), 'reception') OR public.has_permission((SELECT auth.uid()), 'planning'));
 
 -- ============================================================ FH3: booking without clashes
--- Clients book through book_appointment only, so the clash check can't be skipped.
+-- Clients book through book_appointment only, so the clash check can't be skipped. They can't
+-- update their rows either: a direct update could move a booking onto a taken time, or change
+-- its status or links. (There is no client cancel in the app; add an RPC if one is wanted.)
 DROP POLICY IF EXISTS "Clients can create appointments" ON public.appointments;
+DROP POLICY IF EXISTS "Clients can update own appointments" ON public.appointments;
 
 -- Times already taken on a day. Only the times: never whose booking it is.
 CREATE OR REPLACE FUNCTION public.taken_appointment_slots(_date date)
@@ -60,6 +69,7 @@ DECLARE
   _uid uuid := auth.uid();
   _id uuid;
   _notify boolean;
+  _now timestamp := now() AT TIME ZONE 'Europe/London';
 BEGIN
   PERFORM public.assert_verified_session();
   IF _uid IS NULL OR NOT public.has_role(_uid, 'client'::public.app_role) THEN
@@ -70,12 +80,21 @@ BEGIN
   END IF;
   IF length(trim(COALESCE(_title, ''))) = 0 THEN RAISE EXCEPTION 'Say what the booking is for' USING ERRCODE = '22023'; END IF;
   IF _type NOT IN ('consultation', 'repair', 'inspection') THEN RAISE EXCEPTION 'Unknown booking type' USING ERRCODE = '22023'; END IF;
-  IF _date IS NULL OR _time IS NULL OR _date < current_date THEN RAISE EXCEPTION 'Pick a date from today on' USING ERRCODE = '22023'; END IF;
+  IF _date IS NULL OR _time IS NULL OR (_date + _time) <= _now THEN RAISE EXCEPTION 'Pick a time that hasn''t passed' USING ERRCODE = '22023'; END IF;
+  -- The same grid the booking screen offers: every half hour from 09:00 to 17:00.
+  IF _time < time '09:00' OR _time > time '17:00' OR extract(minute FROM _time) NOT IN (0, 30) OR extract(second FROM _time) <> 0 THEN
+    RAISE EXCEPTION 'Pick one of the times shown' USING ERRCODE = '22023';
+  END IF;
+  IF (SELECT count(*) FROM public.appointments
+      WHERE client_id = _uid AND status IN ('pending', 'confirmed') AND (appointment_date + appointment_time) > _now) >= 3 THEN
+    RAISE EXCEPTION 'You already have 3 bookings coming up. Contact the workshop to book more.' USING ERRCODE = '22023';
+  END IF;
   IF _asset_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.assets WHERE id = _asset_id AND client_id = _uid) THEN
     RAISE EXCEPTION 'That asset isn''t yours' USING ERRCODE = '42501';
   END IF;
 
-  -- One booking per slot. The lock makes two clients booking the same slot at once take turns.
+  -- One booking per slot for clients. The lock makes bookings for the same slot take turns
+  -- (book_request_dropoff takes it too), so two can't both see the slot free.
   PERFORM pg_advisory_xact_lock(hashtext('appointment-slot:' || _date::text || ' ' || _time::text));
   IF EXISTS (SELECT 1 FROM public.appointments WHERE appointment_date = _date AND appointment_time = _time AND status <> 'cancelled') THEN
     RAISE EXCEPTION 'That time has just been taken. Pick another.' USING ERRCODE = '23505';
@@ -138,10 +157,14 @@ DECLARE
 BEGIN
   PERFORM public.assert_verified_session();
   IF NOT public.has_permission(_uid, 'reception') THEN RAISE EXCEPTION 'Reception access required' USING ERRCODE = '42501'; END IF;
-  IF _date IS NULL OR _time IS NULL OR _date < current_date THEN RAISE EXCEPTION 'Pick a drop-off date from today on' USING ERRCODE = '22023'; END IF;
+  IF NOT public.is_feature_enabled('appointments') THEN RAISE EXCEPTION 'Appointments are switched off' USING ERRCODE = '42501'; END IF;
+  IF _date IS NULL OR _time IS NULL OR _date < (now() AT TIME ZONE 'Europe/London')::date THEN RAISE EXCEPTION 'Pick a drop-off date from today on' USING ERRCODE = '22023'; END IF;
   SELECT * INTO _r FROM public.client_requests WHERE id = _request_id FOR UPDATE;
   IF NOT FOUND OR _r.status <> 'pending' THEN RAISE EXCEPTION 'Request not found or already dealt with' USING ERRCODE = 'P0002'; END IF;
 
+  -- Staff may double-book on purpose (the app warns them), but take the slot lock so a client
+  -- booking the same time at once sees this drop-off.
+  PERFORM pg_advisory_xact_lock(hashtext('appointment-slot:' || _date::text || ' ' || _time::text));
   UPDATE public.client_requests SET status = 'approved', reviewed_by = _uid, reviewed_at = now(), updated_at = now() WHERE id = _request_id;
   INSERT INTO public.appointments (client_id, title, type, appointment_date, appointment_time, description, asset_id, request_id, status)
   VALUES (_r.client_id, left('Drop-off: ' || _r.title, 200), CASE WHEN _r.request_type = 'quote' THEN 'inspection' ELSE 'repair' END,
@@ -253,6 +276,8 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
+  -- DISTINCT ON keeps one row per person; the outer query keeps the newest 1000 people.
+  SELECT * FROM (
   SELECT DISTINCT ON (lower(COALESCE(NULLIF(regexp_replace(c.phone, '\D', '', 'g'), ''), c.email, c.name)))
          c.name, c.phone, c.email, c.seen
   FROM (
@@ -266,7 +291,30 @@ AS $$
   ) c
   WHERE public.session_verified() AND public.has_permission(auth.uid(), 'reception')
   ORDER BY lower(COALESCE(NULLIF(regexp_replace(c.phone, '\D', '', 'g'), ''), c.email, c.name)), c.seen DESC
+  ) x
+  ORDER BY x.seen DESC
   LIMIT 1000;
 $$;
 REVOKE ALL ON FUNCTION public.reception_recent_contacts() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.reception_recent_contacts() TO authenticated;
+
+-- ============================================================ Booking page: the client's name
+-- Staff without "view all profiles" (reception, planning) couldn't read it and saw "Unknown".
+CREATE OR REPLACE FUNCTION public.appointment_client_name(_appointment_id uuid)
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE(NULLIF(p.company_name, ''), p.full_name)
+  FROM public.appointments a
+  JOIN public.profiles p ON p.id = a.client_id
+  WHERE a.id = _appointment_id
+    AND public.session_verified()
+    AND (a.client_id = auth.uid()
+         OR public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'manager'::public.app_role)
+         OR public.has_permission(auth.uid(), 'reception') OR public.has_permission(auth.uid(), 'planning'));
+$$;
+REVOKE ALL ON FUNCTION public.appointment_client_name(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.appointment_client_name(uuid) TO authenticated;

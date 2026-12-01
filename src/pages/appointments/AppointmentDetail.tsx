@@ -73,12 +73,9 @@ export default function AppointmentDetail() {
       setNotes(apptData.notes || "");
 
       if (apptData.client_id) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("full_name")
-          .eq("id", apptData.client_id)
-          .maybeSingle();
-        setClientName(profile?.full_name || "Unknown");
+        // Reception and planning can't read client profiles directly, so ask the server.
+        const { data: name } = await supabase.rpc("appointment_client_name", { _appointment_id: apptData.id });
+        setClientName(name || "Unknown");
       }
 
       setLoading(false);
@@ -168,7 +165,8 @@ export default function AppointmentDetail() {
                 {appointmentStatusLabel(appt.status ?? "")}
               </Badge>
             )}
-            {canManage && (
+            {/* Logging happens at Reception, so only offer it to people who can open Reception. */}
+            {canManage && (appt.job_id || has("reception")) && (
               <Button size="sm" onClick={handleOpenCreateJob}>
                 <Briefcase className="mr-2 h-4 w-4" />{appt.job_id ? "Open its project" : "Log as a project"}
               </Button>

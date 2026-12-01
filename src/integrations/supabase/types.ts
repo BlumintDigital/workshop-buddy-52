@@ -3325,6 +3325,7 @@ export type Database = {
           portal: boolean;
         }[];
       };
+      appointment_client_name: { Args: { _appointment_id: string }; Returns: string };
       taken_appointment_slots: { Args: { _date: string }; Returns: string[] };
       update_project_intake: {
         Args: { _job_id: string; _p: Json; _update_asset?: boolean };

@@ -4,6 +4,7 @@ import { Inbox, PackagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useFeature } from "@/hooks/useFeatureFlags";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { PageBar } from "@/components/dashboard/PageBar";
 import { JobStatusPill, StatusPill } from "@/components/dashboard/StatusPill";
@@ -19,7 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/format";
 import { projectPath } from "@/lib/projects";
-import { localISODate, projectTitleFromBooking } from "@/lib/appointments";
+import { localISODate, projectTitleFromBooking, slotTaken } from "@/lib/appointments";
 import { requestApprovedEmailHtml, sendEmail } from "@/lib/email";
 import { Input } from "@/components/ui/input";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
@@ -68,6 +69,7 @@ function bookingPrefill(b: Pick<Booking, "id" | "client_id" | "title" | "descrip
  */
 export default function Reception() {
   const { has, loading: permLoading } = usePermissions();
+  const appointmentsOn = useFeature("appointments");
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "requests" ? "requests" : "log";
   const [clients, setClients] = useState<ReceptionClient[]>([]);
@@ -87,9 +89,10 @@ export default function Reception() {
       supabase.rpc("reception_clients"),
       supabase.from("client_requests").select("id, client_id, request_type, title, description, priority, preferred_date, created_at, asset_id, status").in("status", ["pending", "approved"]).order("created_at"),
       supabase.from("jobs").select("id, ref, title, status, intake_type, received_at, contact_name, client_id").gte("received_at", since).order("received_at", { ascending: false }).limit(10),
-      // Bookings not yet logged as projects, from today on.
+      // Bookings not yet logged as projects: from today on, plus any request's drop-off whatever
+      // its date, so a late arrival still links to its booking.
       supabase.from("appointments").select("id, client_id, title, description, appointment_date, appointment_time, asset_id, request_id")
-        .gte("appointment_date", localISODate()).is("job_id", null).neq("status", "cancelled")
+        .or(`appointment_date.gte.${localISODate()},request_id.not.is.null`).is("job_id", null).neq("status", "cancelled")
         .order("appointment_date").order("appointment_time").limit(200),
     ]);
     setClients((c.data ?? []) as ReceptionClient[]);
@@ -309,9 +312,11 @@ export default function Reception() {
                             <Button variant="outline" onClick={() => setDeclining(r)}>
                               Decline
                             </Button>
-                            <Button variant="outline" onClick={() => setAccepting(r)}>
-                              Accept and book drop-off
-                            </Button>
+                            {appointmentsOn && (
+                              <Button variant="outline" onClick={() => setAccepting(r)}>
+                                Accept and book drop-off
+                              </Button>
+                            )}
                           </>
                         )}
                         <Button onClick={() => (dropOff ? receiveBooking(dropOff) : receive(r))}>Receive item</Button>
@@ -354,8 +359,15 @@ function AcceptDialog({ request, onClose, onDone }: { request: Request; onClose:
   const [date, setDate] = useState(request.preferred_date && request.preferred_date >= localISODate() ? request.preferred_date : "");
   const [time, setTime] = useState("09:00");
   const [saving, setSaving] = useState(false);
+  // Staff may double-book on purpose (several bays), so a taken time is a warning, not a block.
+  const [clash, setClash] = useState(false);
   const submit = async () => {
     setSaving(true);
+    if (!clash && (await slotTaken(date, time))) {
+      setClash(true);
+      setSaving(false);
+      return;
+    }
     const { data: appointmentId, error } = await supabase.rpc("book_request_dropoff", { _request_id: request.id, _date: date, _time: time });
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -377,19 +389,20 @@ function AcceptDialog({ request, onClose, onDone }: { request: Request; onClose:
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="f-dropoff-date">Drop-off date</Label>
-            <DatePickerInput id="f-dropoff-date" value={date} onChange={setDate} />
+            <DatePickerInput id="f-dropoff-date" value={date} onChange={(v) => { setDate(v); setClash(false); }} />
           </div>
           <div>
             <Label htmlFor="f-dropoff-time">Time</Label>
-            <Input id="f-dropoff-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            <Input id="f-dropoff-time" type="time" value={time} onChange={(e) => { setTime(e.target.value); setClash(false); }} />
           </div>
         </div>
+        {clash && <p role="alert" className="text-sm text-warning">That time is already booked. Pick another, or book it anyway.</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={() => void submit()} disabled={saving || !date || !time}>
-            {saving ? "Booking…" : "Accept and book"}
+            {saving ? "Booking…" : clash ? "Book anyway" : "Accept and book"}
           </Button>
         </DialogFooter>
       </DialogContent>

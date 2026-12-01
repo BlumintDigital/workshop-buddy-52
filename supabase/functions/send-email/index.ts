@@ -262,6 +262,9 @@ serve(async (req) => {
     }
 
     from = (emailCfg as any)?.from_email || Deno.env.get("FROM_EMAIL") || "noreply@workshopmanager.com";
+    // Only the server may set a display name (quote-link uses the workshop's name), never a user.
+    const fromName = internal ? String(body.from_name ?? "").replace(/[\r\n<>"]+/g, " ").trim().slice(0, 100) : "";
+    if (fromName) from = `${fromName} <${from}>`;
 
     // Resolve email from user_id when the caller doesn't have the address directly
     if (!to && to_user_id) {

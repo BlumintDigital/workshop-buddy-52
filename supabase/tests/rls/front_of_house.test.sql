@@ -1,10 +1,10 @@
 -- Front of house (workflow audit FH2, FH3, FH13).
 -- Reception staff see bookings; other staff still don't. Clients book through book_appointment,
--- which refuses a taken slot, and can't insert bookings directly. Reception can list returning
--- one-off customers; other staff can't.
+-- which refuses a taken slot, a past or off-grid time and a 4th open booking. Clients can't insert
+-- or update bookings directly. Reception can list returning one-off customers; other staff can't.
 
 begin;
-select plan(9);
+select plan(15);
 
 select public.provision_account('foh-reception@example.test', 'staff'),
        public.provision_account('foh-plain@example.test', 'staff'),
@@ -30,6 +30,8 @@ select isnt_empty($$ select 1 from public.appointments where id = '00000000-0000
   'reception staff can see a client''s booking');
 select isnt_empty($$ select 1 from public.reception_recent_contacts() where name = 'Wanda Walkin' $$,
   'reception staff can find a returning one-off customer');
+select is(public.appointment_client_name('00000000-0000-0000-0000-0000000f1001'), 'Cara Client',
+  'reception staff see the booking''s client name');
 
 -- ---------------------------------------------------------------- staff without reception
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000f0002',
@@ -38,6 +40,16 @@ select is_empty($$ select 1 from public.appointments where id = '00000000-0000-0
   'staff without reception or planning still can''t see bookings');
 select is_empty($$ select 1 from public.reception_recent_contacts() $$,
   'staff without reception can''t list one-off customers');
+
+-- ---------------------------------------------------------------- clients can't edit bookings
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000f0003',
+  'role', 'authenticated', 'aal', 'aal1', 'session_id', '00000000-0000-0000-0000-0000000f2003')::text, true);
+update public.appointments set appointment_date = current_date + 31, appointment_time = '11:00', status = 'confirmed'
+  where id = '00000000-0000-0000-0000-0000000f1001';
+select results_eq($$ select appointment_date - current_date, appointment_time, status from public.appointments
+                     where id = '00000000-0000-0000-0000-0000000f1001' $$,
+  $$ values (30, '10:00'::time, 'pending'::text) $$,
+  'a client''s direct update of date, time or status changes nothing');
 
 -- ---------------------------------------------------------------- clients booking
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000f0004',
@@ -53,6 +65,15 @@ select throws_ok($$ insert into public.appointments (client_id, title, appointme
   'clients can''t insert bookings directly, so the clash check can''t be skipped');
 select isnt_empty($$ select 1 from public.appointments where title = 'Free slot' and status = 'pending' $$,
   'the client sees their new booking, waiting to be confirmed');
+select throws_ok($$ select public.book_appointment('Past', 'consultation', current_date - 1, '10:00') $$, '22023', null,
+  'a time in the past can''t be booked');
+select throws_ok($$ select public.book_appointment('Odd time', 'consultation', current_date + 30, '10:15') $$, '22023', null,
+  'a time off the booking grid can''t be booked');
+select lives_ok($$ select public.book_appointment('Second', 'consultation', current_date + 30, '11:00'),
+                          public.book_appointment('Third', 'consultation', current_date + 30, '11:30') $$,
+  'a client can have 3 open bookings');
+select throws_ok($$ select public.book_appointment('Fourth', 'consultation', current_date + 30, '12:00') $$, '22023', null,
+  'a 4th open booking is refused');
 
 select * from finish();
 rollback;
