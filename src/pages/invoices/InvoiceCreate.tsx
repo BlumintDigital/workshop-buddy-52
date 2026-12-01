@@ -41,6 +41,8 @@ export default function InvoiceCreate() {
 
   const [clientId, setClientId] = useState("");
   const [clientName, setClientName] = useState("");
+  // A walk-in project (no portal account) is billed to its contact.
+  const [walkIn, setWalkIn] = useState<{ name: string; email: string } | null>(null);
   const [clients, setClients] = useState<{ id: string; full_name: string }[]>([]);
   const [notes, setNotes] = useState("");
   const [taxRate, setTaxRate] = useState(0);
@@ -117,6 +119,8 @@ export default function InvoiceCreate() {
             setClientId(job.client_id);
             const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", job.client_id).single();
             setClientName(profile?.full_name || "");
+          } else {
+            setWalkIn({ name: job.contact_name ?? "", email: job.contact_email ?? "" });
           }
           // Start from what the client agreed, so prices aren't typed twice.
           const [fromQuotes, { data: invoices }] = await Promise.all([
@@ -154,7 +158,9 @@ export default function InvoiceCreate() {
 
   const handleSave = async () => {
     const validation = invoiceSchema.safeParse({
-      client_id: clientId,
+      client_id: walkIn ? null : clientId,
+      bill_to_name: walkIn ? walkIn.name : undefined,
+      bill_to_email: walkIn ? walkIn.email : undefined,
       due_date: dueDate || undefined,
       tax_rate: taxRate,
       items: items.map((i) => ({ ...i, quantity: Number(i.quantity), unit_price: Number(i.unit_price) })),
@@ -175,7 +181,9 @@ export default function InvoiceCreate() {
       .from("invoices")
       .insert({
         invoice_number: invoiceNumber,
-        client_id: clientId,
+        client_id: walkIn ? null : clientId,
+        bill_to_name: walkIn ? walkIn.name.trim() : null,
+        bill_to_email: walkIn ? walkIn.email.trim() || null : null,
         job_id: jobId || null,
         status: "draft",
         subtotal,
@@ -273,6 +281,18 @@ export default function InvoiceCreate() {
               <CardHeader><CardTitle>Invoice Details</CardTitle></CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {walkIn ? (
+                    <div className="space-y-2">
+                      <div>
+                        <Label htmlFor="f-bill-name">Walk-in customer</Label>
+                        <Input id="f-bill-name" value={walkIn.name} onChange={(e) => setWalkIn({ ...walkIn, name: e.target.value })} maxLength={200} />
+                      </div>
+                      <div>
+                        <Label htmlFor="f-bill-email">Their email (optional)</Label>
+                        <Input id="f-bill-email" type="email" value={walkIn.email} onChange={(e) => setWalkIn({ ...walkIn, email: e.target.value })} />
+                      </div>
+                    </div>
+                  ) : (
                   <div>
                     <Label htmlFor="f-client">Client</Label>
                     {clients.length === 0 ? (
@@ -294,6 +314,7 @@ export default function InvoiceCreate() {
                       </Select>
                     )}
                   </div>
+                  )}
                   <div>
                     <Label htmlFor="f-due-date">Due Date</Label>
                     <DatePickerInput id="f-due-date" value={dueDate} onChange={setDueDate} />
@@ -432,7 +453,7 @@ export default function InvoiceCreate() {
                   <Suspense fallback={<Skeleton className="h-[820px] w-full" />}>
                     <InvoicePdfPreview
                       invoice={previewInvoice}
-                      clientName={clientName}
+                      clientName={walkIn ? walkIn.name : clientName}
                       items={items}
                       workshop={workshop}
                       currency={currency}

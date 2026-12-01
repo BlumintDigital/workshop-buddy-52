@@ -40,8 +40,10 @@ type Invoice = {
   id: string;
   invoice_number: string | null;
   client_id: string | null;
+  bill_to_name: string | null;
   status: string;
   total: number;
+  amount_paid: number;
   currency: string | null;
   due_date: string | null;
   created_at: string;
@@ -60,6 +62,7 @@ function displayStatus(inv: Invoice): { label: string; tone: StatusTone } {
   if (inv.status === "overdue" || (inv.status === "sent" && inv.due_date && inv.due_date < todayIso())) {
     return { label: "Overdue", tone: "danger" };
   }
+  if (Number(inv.amount_paid) > 0 && inv.status !== "paid" && inv.status !== "cancelled") return { label: "Part paid", tone: "warning" };
   const tone: Record<string, StatusTone> = { draft: "neutral", sent: "info", paid: "success", cancelled: "neutral" };
   return { label: STATUS_LABEL[inv.status] ?? inv.status, tone: tone[inv.status] ?? "neutral" };
 }
@@ -151,7 +154,7 @@ export default function AdminInvoices() {
 
   const columns: Column<Invoice>[] = [
     { key: "number", header: "Invoice", cell: (inv) => inv.invoice_number || "Draft" },
-    { key: "client", header: "Client", cell: (inv) => (inv.client_id ? clientNames[inv.client_id] ?? "—" : "—"), hideBelow: "md" },
+    { key: "client", header: "Client", cell: (inv) => (inv.client_id ? clientNames[inv.client_id] ?? "—" : inv.bill_to_name ?? "—"), hideBelow: "md" },
     {
       key: "status",
       header: "Status",
@@ -212,7 +215,7 @@ export default function AdminInvoices() {
               return <StatusPill tone={s.tone}>{s.label}</StatusPill>;
             },
             meta: (inv) =>
-              [inv.client_id && clientNames[inv.client_id], inv.due_date && `Due ${formatDate(inv.due_date)}`].filter(Boolean).join(" · "),
+              [inv.client_id ? clientNames[inv.client_id] : inv.bill_to_name, inv.due_date && `Due ${formatDate(inv.due_date)}`].filter(Boolean).join(" · "),
           }}
           actions={(inv) => (
             <DropdownMenu>

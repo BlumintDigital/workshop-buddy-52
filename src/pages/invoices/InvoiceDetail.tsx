@@ -30,6 +30,8 @@ import { DiscountField } from "@/components/invoices/DiscountField";
 import { discountColumns, discountLabel, invoiceTotals, type InvoiceDiscount } from "@/lib/invoiceTotals";
 import { useBreadcrumbLabel } from "@/lib/breadcrumbs";
 import { useWorkshopDetails } from "@/hooks/useWorkshopDetails";
+import { InvoicePayments, RecordPaymentDialog, type PaymentResult } from "@/components/invoices/RecordPayment";
+import { amountLeft } from "@/lib/payments";
 
 const statusColors: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
   draft: "outline", sent: "secondary", paid: "default", overdue: "destructive", cancelled: "destructive",
@@ -118,6 +120,8 @@ export default function InvoiceDetail() {
       if (inv.client_id) {
         const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", inv.client_id).single();
         setClientName(profile?.full_name || "Unknown");
+      } else {
+        setClientName(inv.bill_to_name || "—");
       }
 
       const { data: lineItems } = await supabase.from("invoice_items").select("*").eq("invoice_id", id).order("id");
@@ -311,13 +315,18 @@ export default function InvoiceDetail() {
   }, [id, canManage]);
   useEffect(() => void loadHistory(), [loadHistory]);
 
+  const [paying, setPaying] = useState(false);
+  const [paymentsVersion, setPaymentsVersion] = useState(0);
+
   // Every status change goes through the server, which checks the move and keeps the trail.
+  // Paid records what was owed as a payment and un-paying voids it, so the payments list reloads.
   const changeStatus = async (status: string, reason?: string): Promise<boolean> => {
     if (!invoice) return false;
     const { error } = await supabase.rpc("set_invoice_status", { _invoice_id: invoice.id, _status: status, _reason: reason ?? null });
     if (error) { toast.error(friendlyErrorMessageSync(error, "Couldn't update invoice status.")); return false; }
     const { data: fresh } = await supabase.from("invoices").select("*").eq("id", invoice.id).single();
     setInvoice((prev: any) => ({ ...prev, ...(fresh ?? { status }) }));
+    setPaymentsVersion((n) => n + 1);
     pushToAccounting();
     void loadHistory();
     return true;
@@ -361,19 +370,21 @@ export default function InvoiceDetail() {
     }
   };
 
-  // Admin/manager confirms payment was received → status becomes paid.
-  const [confirmingPaid, setConfirmingPaid] = useState(false);
-  const markPaymentReceived = async () => {
+  // Billing records a payment (Record payment dialog). Once payments cover the total, it's paid.
+  const markPaymentReceived = (paid: PaymentResult) => {
     if (!invoice) return;
-    setConfirmingPaid(true);
-    try {
-      if (!(await changeStatus("paid"))) return;
-      // The server emails the receipt and writes the outcome to History.
-      toast.success(invoice.client_id ? "Marked as paid. The client's receipt shows in History." : "Marked as paid.");
-      if (invoice.client_id) setTimeout(() => void loadHistory(), 8000);
-    } finally {
-      setConfirmingPaid(false);
+    setPaying(false);
+    setPaymentsVersion((v) => v + 1);
+    setInvoice({ ...invoice, ...paid });
+    if (paid.status !== "paid") {
+      toast.success(`Payment recorded. ${fmt(amountLeft(invoice.total, paid.amount_paid), invoice.currency)} left to pay.`);
+      return;
     }
+    pushToAccounting();
+    void loadHistory();
+    // The server emails the receipt and writes the outcome to History.
+    toast.success(invoice.client_id ? "Marked as paid. The client's receipt shows in History." : "Marked as paid.");
+    if (invoice.client_id) setTimeout(() => void loadHistory(), 8000);
   };
 
 
@@ -457,14 +468,10 @@ export default function InvoiceDetail() {
               </Button>
             )}
 
-            {canManage && invoice.status !== "paid" && invoice.status !== "draft" && invoice.status !== "cancelled" && (
-              <Button
-                variant="default"
-                size="sm"
-                disabled={confirmingPaid}
-                onClick={() => void markPaymentReceived()}
-              >
-                {confirmingPaid ? "Saving..." : invoice.client_marked_paid_at ? "Confirm payment received" : "Mark payment received"}
+            {/* A walk-in's invoice can't be sent in the portal, so it can be paid as a draft. */}
+            {canManage && invoice.status !== "paid" && (invoice.status !== "draft" || !invoice.client_id) && invoice.status !== "cancelled" && (
+              <Button variant="default" size="sm" onClick={() => setPaying(true)}>
+                {invoice.client_marked_paid_at ? "Confirm payment received" : "Record payment"}
               </Button>
             )}
 
@@ -522,8 +529,8 @@ export default function InvoiceDetail() {
         {canManage && invoice.client_marked_paid_at && invoice.status !== "paid" && (
           <div className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm flex items-center justify-between gap-3 flex-wrap">
             <span>The client marked this invoice as paid on {new Date(invoice.client_marked_paid_at).toLocaleString()}.</span>
-            <Button size="sm" onClick={() => void markPaymentReceived()} disabled={confirmingPaid}>
-              {confirmingPaid ? "Saving..." : "Confirm payment received"}
+            <Button size="sm" onClick={() => setPaying(true)}>
+              Confirm payment received
             </Button>
           </div>
         )}
@@ -731,6 +738,12 @@ export default function InvoiceDetail() {
             )}
             <div className="flex justify-between text-sm"><span>Tax ({invoice.tax_rate ?? 0}%)</span><span>{fmt(taxAmount, invoice.currency)}</span></div>
             <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total</span><span>{fmt(total, invoice.currency)}</span></div>
+            {Number(invoice.amount_paid) > 0 && invoice.status !== "paid" && (
+              <>
+                <div className="flex justify-between text-sm"><span>Paid so far</span><span>{fmt(Number(invoice.amount_paid), invoice.currency)}</span></div>
+                <div className="flex justify-between text-sm font-semibold"><span>Left to pay</span><span>{fmt(amountLeft(invoice.total, invoice.amount_paid), invoice.currency)}</span></div>
+              </>
+            )}
             {invoice.currency && invoice.fx_rate && Number(invoice.fx_rate) !== 1 && (
               <div className="flex justify-between text-xs text-muted-foreground pt-1">
                 <span>Equivalent (rate {Number(invoice.fx_rate)})</span>
@@ -739,6 +752,21 @@ export default function InvoiceDetail() {
             )}
           </CardContent>
         </Card>
+
+        {canManage && (
+          <InvoicePayments
+            invoice={invoice}
+            version={paymentsVersion}
+            onChanged={(r) => {
+              setPaymentsVersion((v) => v + 1);
+              setInvoice({ ...invoice, ...r });
+              // A void that un-pays the invoice shows in History.
+              void loadHistory();
+              pushToAccounting();
+            }}
+          />
+        )}
+        {paying && <RecordPaymentDialog invoice={invoice} onClose={() => setPaying(false)} onRecorded={markPaymentReceived} />}
 
         {/* Notes */}
         {(canEdit || invoice.notes) && (

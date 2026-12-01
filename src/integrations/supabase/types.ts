@@ -975,6 +975,7 @@ export type Database = {
           notes: string | null;
           quantity: number;
           type: string;
+          unit_cost: number | null;
           user_id: string;
         };
         Insert: {
@@ -985,6 +986,7 @@ export type Database = {
           notes?: string | null;
           quantity: number;
           type: string;
+          unit_cost?: number | null;
           user_id: string;
         };
         Update: {
@@ -995,6 +997,7 @@ export type Database = {
           notes?: string | null;
           quantity?: number;
           type?: string;
+          unit_cost?: number | null;
           user_id?: string;
         };
         Relationships: [
@@ -1042,6 +1045,59 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "invoice_items_invoice_id_fkey";
+            columns: ["invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      invoice_payments: {
+        Row: {
+          amount: number;
+          auto: boolean;
+          created_at: string;
+          id: string;
+          invoice_id: string;
+          method: string;
+          paid_on: string;
+          recorded_by: string | null;
+          reference: string | null;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        Insert: {
+          amount: number;
+          auto?: boolean;
+          created_at?: string;
+          id?: string;
+          invoice_id: string;
+          method: string;
+          paid_on: string;
+          recorded_by?: string | null;
+          reference?: string | null;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Update: {
+          amount?: number;
+          auto?: boolean;
+          created_at?: string;
+          id?: string;
+          invoice_id?: string;
+          method?: string;
+          paid_on?: string;
+          recorded_by?: string | null;
+          reference?: string | null;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "invoice_payments_invoice_id_fkey";
             columns: ["invoice_id"];
             isOneToOne: false;
             referencedRelation: "invoices";
@@ -1136,9 +1192,12 @@ export type Database = {
       };
       invoices: {
         Row: {
+          amount_paid: number;
           auto_drafted: boolean;
           base_total: number | null;
-          client_id: string;
+          bill_to_email: string | null;
+          bill_to_name: string | null;
+          client_id: string | null;
           client_marked_paid_at: string | null;
           created_at: string;
           currency: string;
@@ -1164,9 +1223,12 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          amount_paid?: number;
           auto_drafted?: boolean;
           base_total?: never;
-          client_id: string;
+          bill_to_email?: string | null;
+          bill_to_name?: string | null;
+          client_id?: string | null;
           client_marked_paid_at?: string | null;
           created_at?: string;
           currency?: string;
@@ -1192,9 +1254,12 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          amount_paid?: number;
           auto_drafted?: boolean;
           base_total?: never;
-          client_id?: string;
+          bill_to_email?: string | null;
+          bill_to_name?: string | null;
+          client_id?: string | null;
           client_marked_paid_at?: string | null;
           created_at?: string;
           currency?: string;
@@ -3219,6 +3284,10 @@ export type Database = {
         };
         Returns: string;
       };
+      handover_balance: {
+        Args: { _job_id: string };
+        Returns: { can_take: boolean; currency: string | null; invoices: number; owed: number }[];
+      };
       handover_payment_policy: {
         Args: Record<PropertyKey, never>;
         Returns: string;
@@ -3396,6 +3465,14 @@ export type Database = {
           portal: boolean;
         }[];
       };
+      record_handover_payment: {
+        Args: { _amount: number; _job_id: string; _method: string; _reference?: string };
+        Returns: number;
+      };
+      record_invoice_payment: {
+        Args: { _amount: number; _invoice_id: string; _method: string; _paid_on: string; _reference?: string };
+        Returns: Json;
+      };
       appointment_client_name: { Args: { _appointment_id: string }; Returns: string };
       taken_appointment_slots: { Args: { _date: string }; Returns: string[] };
       update_project_intake: {
@@ -3512,6 +3589,10 @@ export type Database = {
       touch_profile_login: {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
+      };
+      void_invoice_payment: {
+        Args: { _payment_id: string; _reason: string };
+        Returns: Json;
       };
       withdraw_project_quote: {
         Args: { _quote_id: string };
