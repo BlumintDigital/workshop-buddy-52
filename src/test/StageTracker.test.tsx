@@ -12,6 +12,12 @@ describe("StageTracker", () => {
     render(<StageTracker status="review" callout />);
     expect(screen.queryByText("Quality check")).toBeNull();
     expect(screen.getByText("In progress").closest("li")?.getAttribute("aria-current")).toBe("step");
+    expect(screen.queryByText("Ready")).toBeNull();
     expect(screen.getByText("Signed off")).toBeTruthy();
+  });
+
+  it("shows a completed callout as signed off", () => {
+    render(<StageTracker status="completed" callout />);
+    expect(screen.getByText("Signed off").closest("li")?.textContent).toContain("(done)");
   });
 });
