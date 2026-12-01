@@ -1,5 +1,15 @@
 import { supabase } from "@/integrations/supabase/client";
-import { emailOutcomeNote, invoiceSentEmailHtml, sendEmail, type EmailOutcome } from "@/lib/email";
+import { emailOutcome, emailOutcomeNote, invoiceSentEmailHtml, sendEmail, type EmailOutcome } from "@/lib/email";
+
+/** send-email's invoice_sent mode: the server checks who may send it and writes the email from the invoice. */
+async function sendInvoiceSentEmail(invoiceId: string): Promise<EmailOutcome> {
+  try {
+    const { data, error } = await supabase.functions.invoke("send-email", { body: { mode: "invoice_sent", invoice_id: invoiceId } });
+    return emailOutcome(data, error);
+  } catch {
+    return "failed";
+  }
+}
 
 export type InvoiceToNotify = { id: string; client_id: string; invoice_number: string; total: number; currency: string | null };
 
@@ -7,9 +17,11 @@ export type InvoiceToNotify = { id: string; client_id: string; invoice_number: s
  * Tells a client about an invoice: in-app, then email (send-email, which respects the email
  * setting), then push (best-effort, 12s timeout so the caller never hangs). skipEmail when the
  * connected accounting system emails the invoice itself. Used by "Send to client" and
- * "Remind client" on the invoice page, and by callout sign-off.
+ * "Remind client" on the invoice page, and by callout sign-off. serverEmail: send-email writes
+ * the invoice email itself (mode invoice_sent), for people who may only send that one email
+ * (the crew at sign-off).
  */
-export async function notifyClientOfInvoice(invoice: InvoiceToNotify, title: string, body: string, skipEmail = false) {
+export async function notifyClientOfInvoice(invoice: InvoiceToNotify, title: string, body: string, skipEmail = false, serverEmail = false) {
   const link = `/invoices/${invoice.id}`;
 
   let inAppOk = false;
@@ -22,7 +34,9 @@ export async function notifyClientOfInvoice(invoice: InvoiceToNotify, title: str
 
   const email: EmailOutcome | null = skipEmail
     ? null
-    : await sendEmail({
+    : serverEmail
+      ? await sendInvoiceSentEmail(invoice.id)
+      : await sendEmail({
         to_user_id: invoice.client_id,
         subject: title,
         html: invoiceSentEmailHtml(invoice.invoice_number, Number(invoice.total) || 0, invoice.currency || "USD", `${window.location.origin}${link}`),

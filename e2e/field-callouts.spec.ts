@@ -103,9 +103,15 @@ test.describe.serial("field callouts", () => {
     await page.mouse.move(box.x + 160, box.y + box.height - 20, { steps: 5 });
     await page.mouse.up();
     await dialog.getByLabel("Note (optional)").fill("E2E: all working");
+    // The invoice email goes through send-email's fixed invoice_sent mode, which lets the crew
+    // send it (no 403). The test stack has no mail provider, so it can't actually deliver.
+    const invoiceEmail = page.waitForResponse((r) => r.url().includes("/functions/v1/send-email") && (r.request().postData() ?? "").includes("invoice_sent"), { timeout: 30_000 });
     await dialog.getByRole("button", { name: "Sign off", exact: true }).click();
+    expect((await invoiceEmail).status()).not.toBe(403);
     // The test workshop asks for payment before hand-over (Warn): signed, then a reason closes it.
     await expect(dialog.getByRole("heading", { name: "Finish sign-off" })).toBeVisible({ timeout: 15_000 });
+    // The client is told about the invoice sent at sign-off, as Send to client does.
+    await expect(page.getByText(/^Invoice INV-\S+ sent\. Client notified via in-app/)).toBeVisible({ timeout: 20_000 });
     await expect(dialog.getByRole("alert")).toContainText("hasn't been paid for yet");
     // The invoice was sent at sign-off, so what's owed shows straight away.
     await expect(dialog.getByRole("alert")).toContainText("Invoiced, not paid");

@@ -263,18 +263,52 @@ serve(async (req) => {
           bodyHtml: `<p>${escapeHtml(`${hello}${who} is on the way to you for ${j.title}.${visit}`)}</p>`,
         });
       }
+    } else if (mode === "invoice_sent") {
+      // invoice_sent: a sent invoice, to its client, written here from the invoice (never from
+      // the caller). For billing and the client-facing staff, and for the people on the callout
+      // the invoice is for (it's sent when the customer signs off on site).
+      const { data: inv } = await supabase.from("invoices")
+        .select("id, invoice_number, total, currency, status, client_id, job_id")
+        .eq("id", String(body.invoice_id ?? "")).maybeSingle();
+      const i = inv as any;
+      let may = !!roleRow && ["admin", "manager"].includes(roleRow.role);
+      if (!may && i && roleRow?.role === "staff") {
+        const { data: job } = i.job_id
+          ? await supabase.from("jobs").select("is_callout, callout_crew").eq("id", i.job_id).maybeSingle()
+          : { data: null };
+        may = !!(job as any)?.is_callout && ((job as any).callout_crew ?? []).includes(user.id);
+        if (!may) {
+          const perms = await Promise.all(["billing", "shipping", "reception", "planning"]
+            .map((p) => supabase.rpc("has_permission", { _user_id: user.id, _permission: p })));
+          may = perms.some((r) => r.data === true);
+        }
+      }
+      allowed = may && !!i && !!i.client_id && ["sent", "overdue"].includes(i.status);
+      if (allowed) {
+        recipientId = i.client_id;
+        to = undefined;
+        // The app's own address for the link: the configured site, else the caller's origin if it's an allowed one.
+        const base = (Deno.env.get("PUBLIC_SITE_URL") || cors["Access-Control-Allow-Origin"] || "").replace(/\/$/, "");
+        const link = `${base}/invoices/${i.id}`;
+        const amount = `${escapeHtml(String(i.currency || "USD"))} ${Number(i.total || 0).toFixed(2)}`;
+        const number = escapeHtml(String(i.invoice_number));
+        subject = `Invoice ${i.invoice_number}`;
+        html = wrapEmail({
+          preheader: `Invoice ${number} for ${amount} is ready.`,
+          eyebrow: `Invoice ${number}`,
+          headline: "You have a new invoice",
+          bodyHtml: `An invoice for <strong style="color:#0f172a;font-size:18px">${amount}</strong> has been issued for you. Open it in the portal to review the breakdown, settle payment, and download the PDF.`,
+          ctaLabel: "View invoice in portal",
+          ctaUrl: link,
+          footnoteHtml: `Inside the portal you can <strong>download a PDF copy</strong> of this invoice for your records.`,
+        });
+      }
     } else if (!allowed && roleRow?.role === "staff" && !to && to_user_id) {
       const [{ data: target }, ...perms] = await Promise.all([
         supabase.from("user_roles").select("role").eq("user_id", to_user_id).maybeSingle(),
         ...["shipping", "reception", "planning"].map((p) => supabase.rpc("has_permission", { _user_id: user.id, _permission: p })),
       ]);
       allowed = perms.some((r) => r.data === true) && target?.role === "client";
-      // Someone on a callout for this client (the invoice sent at sign-off).
-      if (!allowed && target?.role === "client") {
-        const { count } = await supabase.from("jobs").select("id", { count: "exact", head: true })
-          .eq("is_callout", true).eq("client_id", to_user_id).contains("callout_crew", [user.id]).neq("status", "cancelled");
-        allowed = (count ?? 0) > 0;
-      }
     }
     if (!allowed) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
