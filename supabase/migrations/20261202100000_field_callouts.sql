@@ -767,6 +767,17 @@ BEGIN
     UPDATE public.job_tasks SET status = 'completed', completed_at = now(), completed_by = COALESCE(completed_by, _uid)
       WHERE job_id = _job_id AND status <> 'completed';
     PERFORM public.set_project_stage(_job_id, ARRAY['pending', 'in_progress', 'review'], 'completed');
+    -- A portal client's automatic draft from this sign-off is sent at once, so it can be paid on
+    -- site. As set_invoice_status does (which needs Billing): invoice_status_guard records it in
+    -- invoice_events with the signer and reason, and invoice_fill_defaults sets the due date. A
+    -- walk-in's draft stays a draft, as Send to client leaves it; it can be paid as it is. An
+    -- empty draft (quoted on site, nothing agreed yet) waits for billing.
+    IF _job.client_id IS NOT NULL THEN
+      PERFORM set_config('app.invoice_status_reason', 'Sent at callout sign-off', true);
+      UPDATE public.invoices SET status = 'sent', updated_at = now()
+        WHERE job_id = _job_id AND status = 'draft' AND auto_drafted AND created_at = now() AND total > 0;
+      PERFORM set_config('app.invoice_status_reason', '', true);
+    END IF;
     PERFORM public.add_project_event(_job_id, 'signed_off',
       jsonb_build_object('name', _who, 'note', _why, 'signature_path', _signature_path), true);
     IF _job.client_id IS NOT NULL THEN
@@ -798,6 +809,31 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.sign_off_callout(uuid, text, text, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.sign_off_callout(uuid, text, text, text, text) TO authenticated;
+
+-- The invoice sent at sign-off, for the sign-off screen to tell the client as Send to client
+-- does. send_from: the connected accounting system's setting ('provider' means it emails the
+-- invoice), or null with none connected. For the people going, admins and managers.
+CREATE OR REPLACE FUNCTION public.callout_sent_invoice(_job_id uuid)
+RETURNS TABLE (id uuid, client_id uuid, invoice_number text, total numeric, currency text, send_from text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  PERFORM public.assert_verified_session();
+  IF NOT (public.is_callout_crew(auth.uid(), _job_id)
+          OR public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'manager'::public.app_role)) THEN
+    RETURN;
+  END IF;
+  RETURN QUERY
+    SELECT i.id, i.client_id, i.invoice_number, i.total, i.currency,
+           (SELECT COALESCE(c.settings->>'send_from', 'shoplane') FROM public.accounting_connections c
+            WHERE c.active AND c.status = 'connected' LIMIT 1)
+    FROM public.invoices i
+    WHERE i.job_id = _job_id AND i.client_id IS NOT NULL
+      AND EXISTS (SELECT 1 FROM public.invoice_events e WHERE e.invoice_id = i.id AND e.to_status = 'sent' AND e.reason = 'Sent at callout sign-off')
+    ORDER BY i.created_at DESC LIMIT 1;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.callout_sent_invoice(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.callout_sent_invoice(uuid) TO authenticated;
 
 -- ---------------------------------------------------------------- 7. Payment on site
 

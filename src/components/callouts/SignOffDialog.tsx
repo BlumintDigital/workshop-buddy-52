@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useCurrency } from "@/hooks/useCurrency";
 import { storeProjectFile } from "@/lib/attachments";
+import { kickAccountingSync } from "@/lib/accounting";
+import { notifyClientOfInvoice, notifyOutcomeMessage } from "@/lib/invoiceNotify";
 import { billingState, fetchHandoverPayment, type BillingStatus, type HandoverPayment } from "@/lib/billing";
 import { TakePayment } from "@/components/shipping/TakePayment";
 import { Button } from "@/components/ui/button";
@@ -67,6 +69,18 @@ export function SignOffDialog({
     if (isSigned && !signed) onSignedOff();
   };
 
+  const tellClient = async () => {
+    const { data } = await supabase.rpc("callout_sent_invoice", { _job_id: jobId });
+    const inv = data?.[0];
+    if (!inv) return;
+    // The connected accounting system emails it when it's set to; Shoplane still notifies in the app.
+    const viaBooks = inv.send_from === "provider";
+    if (inv.send_from) kickAccountingSync();
+    const result = await notifyClientOfInvoice(inv, `Invoice ${inv.invoice_number}`, `Total: ${format(Number(inv.total) || 0, inv.currency)} — view and pay online.`, viaBooks);
+    const msg = notifyOutcomeMessage(result, viaBooks ? " The accounting system will email it once the invoice syncs." : "");
+    toast[msg.tone](`Invoice ${inv.invoice_number} sent. ${msg.text}`);
+  };
+
   const submit = async () => {
     if (!user) return;
     if (!isSigned && (!signature || name.trim().length < 2)) return toast.error("Add the customer's name and signature.");
@@ -88,6 +102,8 @@ export function SignOffDialog({
         _reason: needsReason ? reason.trim() : undefined,
       });
       if (error) throw error;
+      // The first press sends a portal client's invoice: tell them as Send to client does.
+      if (!isSigned) void tellClient();
       if (data === "payment_due") {
         if (!isSigned) toast.info("Signed. This callout needs payment before it's closed.");
         setIsSigned(true);

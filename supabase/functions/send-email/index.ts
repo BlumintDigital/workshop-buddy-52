@@ -269,6 +269,12 @@ serve(async (req) => {
         ...["shipping", "reception", "planning"].map((p) => supabase.rpc("has_permission", { _user_id: user.id, _permission: p })),
       ]);
       allowed = perms.some((r) => r.data === true) && target?.role === "client";
+      // Someone on a callout for this client (the invoice sent at sign-off).
+      if (!allowed && target?.role === "client") {
+        const { count } = await supabase.from("jobs").select("id", { count: "exact", head: true })
+          .eq("is_callout", true).eq("client_id", to_user_id).contains("callout_crew", [user.id]).neq("status", "cancelled");
+        allowed = (count ?? 0) > 0;
+      }
     }
     if (!allowed) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {

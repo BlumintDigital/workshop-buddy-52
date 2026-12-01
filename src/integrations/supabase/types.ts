@@ -3270,6 +3270,10 @@ export type Database = {
           total: number;
         }[];
       };
+      callout_sent_invoice: {
+        Args: { _job_id: string };
+        Returns: { client_id: string; currency: string; id: string; invoice_number: string; send_from: string | null; total: number }[];
+      };
       stock_picker: {
         Args: Record<PropertyKey, never>;
         Returns: { id: string; name: string; quantity: number; unit: string }[];

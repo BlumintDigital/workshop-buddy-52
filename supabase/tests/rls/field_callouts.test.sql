@@ -5,20 +5,22 @@
 -- the draft invoice, and follows the workshop's "Payment before hand-over" rule.
 
 begin;
-select plan(57);
+select plan(66);
 
 select public.provision_account('fc-worker1@example.test', 'staff'),
        public.provision_account('fc-worker2@example.test', 'staff'),
        public.provision_account('fc-reception@example.test', 'staff'),
        public.provision_account('fc-tech@example.test', 'staff'),
-       public.provision_account('fc-admin@example.test', 'admin');
+       public.provision_account('fc-admin@example.test', 'admin'),
+       public.provision_account('fc-client@example.test', 'client');
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data, raw_app_meta_data, created_at, updated_at)
 values
   ('00000000-0000-0000-0000-0000000fc001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'fc-worker1@example.test', 'x', now(), '{"full_name":"Fern Field"}', '{}', now(), now()),
   ('00000000-0000-0000-0000-0000000fc002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'fc-worker2@example.test', 'x', now(), '{"full_name":"Wes Worker"}', '{}', now(), now()),
   ('00000000-0000-0000-0000-0000000fc003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'fc-reception@example.test', 'x', now(), '{"full_name":"Rita Reception"}', '{}', now(), now()),
   ('00000000-0000-0000-0000-0000000fc004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'fc-tech@example.test', 'x', now(), '{"full_name":"Tom Tech"}', '{}', now(), now()),
-  ('00000000-0000-0000-0000-0000000fc005', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'fc-admin@example.test', 'x', now(), '{"full_name":"Ada Admin"}', '{}', now(), now());
+  ('00000000-0000-0000-0000-0000000fc005', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'fc-admin@example.test', 'x', now(), '{"full_name":"Ada Admin"}', '{}', now(), now()),
+  ('00000000-0000-0000-0000-0000000fc006', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'fc-client@example.test', 'x', now(), '{"full_name":"Cleo Client"}', '{}', now(), now());
 update public.workshop_settings set timer_closing_time = null, handover_payment = 'off' where id = 1;
 
 -- A workshop project field worker 1 led before they became a field worker, with a team task.
@@ -78,6 +80,13 @@ select lives_ok($$ select set_config('fc.two', public.create_callout(jsonb_build
     'title', 'Leak check', 'contact_name', 'Ann Ash', 'site_address', '2 Low Road, York', 'visit_date', current_date,
     'crew', jsonb_build_array('00000000-0000-0000-0000-0000000fc002')))::text, true) $$,
   'reception books a quote-on-site callout for field worker 2');
+select lives_ok($$ select set_config('fc.three', public.create_callout(jsonb_build_object(
+    'title', 'Radiator swap', 'client_id', '00000000-0000-0000-0000-0000000fc006', 'site_address', '3 Mill Lane, Hull',
+    'visit_date', current_date, 'crew', jsonb_build_array('00000000-0000-0000-0000-0000000fc001'), 'fixed_price', 80))::text, true) $$,
+  'reception books a fixed-price callout for a portal client');
+select set_config('fc.four', public.create_callout(jsonb_build_object(
+    'title', 'Valve check', 'client_id', '00000000-0000-0000-0000-0000000fc006', 'site_address', '4 Mill Lane, Hull',
+    'visit_date', current_date, 'crew', jsonb_build_array('00000000-0000-0000-0000-0000000fc002'), 'fixed_price', 50))::text, true);
 select throws_ok($$ select public.create_callout(jsonb_build_object(
     'title', 'X', 'contact_name', 'Y', 'site_address', 'Z', 'visit_date', current_date,
     'crew', jsonb_build_array('00000000-0000-0000-0000-0000000fc004'))) $$, '22023', null,
@@ -94,14 +103,15 @@ select results_eq($$ select status, is_callout, callout_crew from public.jobs wh
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000fc001',
   'role', 'authenticated', 'aal', 'aal2', 'session_id', '00000000-0000-0000-0000-0000000fc302')::text, true);
 
-select results_eq($$ select id from public.jobs $$, $$ select current_setting('fc.one')::uuid $$,
-  'a field worker sees only their own callout: not the other callout, not the workshop project they lead');
+select results_eq($$ select id from public.jobs order by id $$,
+  $$ select x from unnest(array[current_setting('fc.one')::uuid, current_setting('fc.three')::uuid]) x order by x $$,
+  'a field worker sees only their own callouts: not the other callout, not the workshop project they lead');
 select is(public.can_view_job(auth.uid(), '00000000-0000-0000-0000-0000000fc101'), false,
   'can_view_job refuses the workshop project, even though they''re its lead');
 select is((select count(*)::int from public.project_people('00000000-0000-0000-0000-0000000fc101')), 0,
   'project_people refuses it too');
 select is(public.can_view_job(auth.uid(), current_setting('fc.two')::uuid), false, 'can_view_job refuses someone else''s callout');
-select is((select count(*)::int from public.job_tasks), 1, 'they see just their site-visit task');
+select is((select count(*)::int from public.job_tasks), 2, 'they see just their site-visit tasks');
 select is((select count(*)::int from pg_policies where tablename in ('job_updates', 'inventory_items', 'monthly_revenue_goals', 'department_permissions', 'department_members')
     and policyname = 'Field workers see only their callouts'),
   (select count(*)::int from unnest(array['job_updates', 'inventory_items', 'monthly_revenue_goals', 'department_permissions', 'department_members']) t
@@ -178,6 +188,42 @@ select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-
   'role', 'authenticated', 'aal', 'aal2', 'session_id', '00000000-0000-0000-0000-0000000fc304')::text, true);
 select is(public.sign_off_callout(current_setting('fc.two')::uuid, '', ''), 'payment_due', 'an admin without a reason can''t close it either');
 select is(public.sign_off_callout(current_setting('fc.two')::uuid, '', '', null, 'Agreed with the owner'), 'shipped', 'an admin with a reason closes it');
+
+-- A portal client's invoice is sent at sign-off, so it can be paid on site.
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into public.job_attachments (job_id, uploaded_by, file_name, file_path, file_type, file_size, kind) values
+  (current_setting('fc.three')::uuid, '00000000-0000-0000-0000-0000000fc001', 'signature.png', current_setting('fc.three') || '/delivery/sig.png', 'image/png', 100, 'delivery'),
+  (current_setting('fc.four')::uuid, '00000000-0000-0000-0000-0000000fc002', 'signature.png', current_setting('fc.four') || '/delivery/sig.png', 'image/png', 100, 'delivery');
+-- On the second one, billing had already made a draft by hand.
+insert into public.invoices (invoice_number, job_id, client_id, status, subtotal, total)
+  values ('FC-MANUAL-1', current_setting('fc.four')::uuid, '00000000-0000-0000-0000-0000000fc006', 'draft', 50, 50);
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000fc001',
+  'role', 'authenticated', 'aal', 'aal2', 'session_id', '00000000-0000-0000-0000-0000000fc302')::text, true);
+set local role authenticated;
+select is(public.sign_off_callout(current_setting('fc.three')::uuid, 'Cleo Client', current_setting('fc.three') || '/delivery/sig.png'),
+  'payment_due', 'Block: the portal client''s callout waits for payment');
+select set_config('fc.sent', (select id from public.callout_sent_invoice(current_setting('fc.three')::uuid))::text, true);
+select results_eq($$ select owed, can_take from public.handover_balance(current_setting('fc.three')::uuid) $$,
+  $$ values (80.00::numeric, true) $$,
+  'what''s owed shows straight away, and they can take it');
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000fc002',
+  'role', 'authenticated', 'aal', 'aal2', 'session_id', '00000000-0000-0000-0000-0000000fc303')::text, true);
+select is(public.sign_off_callout(current_setting('fc.four')::uuid, 'Cleo Client', current_setting('fc.four') || '/delivery/sig.png'),
+  'payment_due', 'the callout with a hand-made draft is signed too');
+reset role;
+select results_eq($$ select status, due_date is not null from public.invoices where job_id = current_setting('fc.three')::uuid $$,
+  $$ values ('sent'::text, true) $$, 'the automatic draft is sent, with a due date');
+select is(current_setting('fc.sent'), (select id::text from public.invoices where job_id = current_setting('fc.three')::uuid),
+  'the sign-off screen found the invoice it sent, to tell the client');
+select results_eq($$ select e.from_status, e.to_status, e.reason, e.actor_id from public.invoice_events e
+    join public.invoices i on i.id = e.invoice_id where i.job_id = current_setting('fc.three')::uuid $$,
+  $$ values ('draft'::text, 'sent'::text, 'Sent at callout sign-off'::text, '00000000-0000-0000-0000-0000000fc001'::uuid) $$,
+  'the send is in the invoice history, by the person who signed off');
+select results_eq($$ select invoice_number, status from public.invoices where job_id = current_setting('fc.four')::uuid $$,
+  $$ values ('FC-MANUAL-1'::text, 'draft'::text) $$, 'a draft made by hand is left alone');
+select is((select count(*)::int from public.invoice_events e join public.invoices i on i.id = e.invoice_id
+    where i.job_id = current_setting('fc.four')::uuid), 0, 'and has no new history');
 
 -- ---------------------------------------------------------------- After sign-off
 reset role;

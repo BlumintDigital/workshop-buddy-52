@@ -53,7 +53,8 @@ test.describe.serial("field callouts", () => {
     await page.getByRole("button", { name: "New callout" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("What's the job?").fill(CALLOUT);
-    await dialog.getByLabel("Customer name").fill("E2E site customer");
+    await dialog.getByLabel("Customer", { exact: true }).click();
+    await page.getByRole("option", { name: /Demo Client/ }).first().click();
     await dialog.getByLabel("Phone on the day").fill("07700 900123");
     await dialog.getByLabel("Site address").fill("1 High Street, Leeds LS1 1AA");
     await dialog.getByRole("button", { name: "Select date" }).click();
@@ -106,6 +107,9 @@ test.describe.serial("field callouts", () => {
     // The test workshop asks for payment before hand-over (Warn): signed, then a reason closes it.
     await expect(dialog.getByRole("heading", { name: "Finish sign-off" })).toBeVisible({ timeout: 15_000 });
     await expect(dialog.getByRole("alert")).toContainText("hasn't been paid for yet");
+    // The invoice was sent at sign-off, so what's owed shows straight away.
+    await expect(dialog.getByRole("alert")).toContainText("Invoiced, not paid");
+    await expect(dialog.getByRole("alert")).toContainText("still owed");
     await expect(dialog.getByRole("button", { name: "Finish", exact: true })).toBeDisabled();
     await dialog.getByLabel("Why is it closed before payment?").fill("E2E: customer pays by bank transfer");
     await dialog.getByRole("button", { name: "Finish", exact: true }).click();
@@ -113,7 +117,7 @@ test.describe.serial("field callouts", () => {
     await expect(card.getByText("Signed off")).toBeVisible({ timeout: 15_000 });
   });
 
-  test("the project shows the sign-off, has a draft invoice and never reaches Shipping", async ({ page }) => {
+  test("the project shows the sign-off, its invoice was sent at sign-off, and it never reaches Shipping", async ({ page }) => {
     await login(page, "ADMIN");
     await openProjectAsAdmin(page, CALLOUT);
     await expect(page.getByText("Signed off by E2E Signer")).toBeVisible({ timeout: 15_000 });
@@ -122,8 +126,13 @@ test.describe.serial("field callouts", () => {
     await expect(page.getByText("On the way to the site")).toBeVisible();
     await expect(page.getByText("Visit booked")).toBeVisible();
 
-    const invoices = await (await apiAsUser(page, "GET", `invoices?job_id=eq.${projectId}&select=status,subtotal`)).json();
-    expect(invoices).toEqual([{ status: "draft", subtotal: 150 }]);
+    // A portal client's invoice is sent at sign-off, with a due date and a line in its history.
+    const invoices = await (await apiAsUser(page, "GET", `invoices?job_id=eq.${projectId}&select=id,status,subtotal,due_date`)).json();
+    expect(invoices).toHaveLength(1);
+    expect(invoices[0]).toMatchObject({ status: "sent", subtotal: 150 });
+    expect(invoices[0].due_date).toBeTruthy();
+    const history = await (await apiAsUser(page, "GET", `invoice_events?invoice_id=eq.${invoices[0].id}&select=to_status,reason`)).json();
+    expect(history).toEqual([{ to_status: "sent", reason: "Sent at callout sign-off" }]);
     const shipments = await (await apiAsUser(page, "GET", `shipments?job_id=eq.${projectId}&select=id`)).json();
     expect(shipments).toEqual([]);
 

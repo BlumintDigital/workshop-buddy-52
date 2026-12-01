@@ -548,7 +548,7 @@ The field workers are told straight away, and so is a portal client. Callouts sh
 - **Hand off**, **Add photo** and **Parts used** work as on My day. Parts used asks stores for parts from stock.
 - **Sign off on site** finishes the callout: the customer types their name, signs on the screen and can add a note. Your timer stops and logs your time.
 
-A callout never goes to **Shipping** or the quality check. When it's signed, the draft invoice is made for billing as usual. Then the workshop's **Payment before hand-over** setting applies, as it does in Shipping:
+A callout never goes to **Shipping** or the quality check. When it's signed, the invoice is made from the agreed price. For a portal client it's sent straight away, and the client is told as with **Send to client** (in the app, by email if email is on, and by push), so it can be paid on the spot. If an accounting system is connected and set to send invoices, that system emails it. A walk-in's invoice stays a draft, which can still be paid on site. Then the workshop's **Payment before hand-over** setting applies, as it does in Shipping:
 
 - **Off**: the callout closes.
 - **Warn**: it closes if it's paid or the client says they've paid. Otherwise take payment, or say why it's unpaid, then press **Finish**.
