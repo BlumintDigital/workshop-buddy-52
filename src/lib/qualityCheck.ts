@@ -13,9 +13,12 @@ export function openWorkTasks<T extends { title: string; status: string }>(tasks
 /** Checklist items not yet ticked. */
 export const unticked = (checklist: string[], ticked: string[]) => checklist.filter((item) => !ticked.includes(item));
 
-/** Did this person hand off any task on the project? (A hand-off records them as completed_by.) */
-export const didWorkOn = (userId: string | undefined, tasks: { completed_by?: string | null }[]) =>
-  !!userId && tasks.some((t) => t.completed_by === userId);
+/** Did this person work on the project: handed off or was given a task, or logged time on it? */
+export const didWorkOn = (
+  userId: string | undefined,
+  tasks: { completed_by?: string | null; assigned_to?: string | null }[],
+  loggedTime = false,
+) => !!userId && (loggedTime || tasks.some((t) => t.completed_by === userId || t.assigned_to === userId));
 
 /** One checklist item per line: trimmed, blanks and repeats dropped, at most 30. */
 export function parseChecklist(text: string): string[] {

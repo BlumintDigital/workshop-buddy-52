@@ -54,10 +54,14 @@ describe("quality check", () => {
     expect(unticked(["Test run", "Guards on"], ["Guards on"])).toEqual(["Test run"]);
     expect(unticked([], [])).toEqual([]);
   });
-  it("spots someone who handed off work on the project", () => {
+  it("spots someone who worked on the project", () => {
     expect(didWorkOn("u1", [{ completed_by: "u2" }, { completed_by: "u1" }])).toBe(true);
-    expect(didWorkOn("u1", [{ completed_by: null }])).toBe(false);
-    expect(didWorkOn(undefined, [{ completed_by: null }])).toBe(false);
+    // Given a task, even one still open or handed off by a planner for them.
+    expect(didWorkOn("u1", [{ completed_by: "u2", assigned_to: "u1" }])).toBe(true);
+    // Logged time only.
+    expect(didWorkOn("u1", [{ completed_by: null }], true)).toBe(true);
+    expect(didWorkOn("u1", [{ completed_by: null, assigned_to: "u2" }])).toBe(false);
+    expect(didWorkOn(undefined, [{ completed_by: null }], true)).toBe(false);
   });
   it("parses a checklist one item per line", () => {
     expect(parseChecklist(" Test run \n\nGuards on\nTest run\n")).toEqual(["Test run", "Guards on"]);

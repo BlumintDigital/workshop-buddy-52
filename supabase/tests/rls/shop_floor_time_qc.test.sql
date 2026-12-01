@@ -5,7 +5,7 @@
 -- confirmed, the checklist ticked and (when asked) a different person.
 
 begin;
-select plan(19);
+select plan(24);
 
 select public.provision_account('sf-tech@example.test', 'staff'),
        public.provision_account('sf-planner@example.test', 'staff'),
@@ -30,6 +30,8 @@ insert into public.jobs (id, title, client_id, status) values
   ('00000000-0000-0000-0000-0000000f1002', 'Closed project', '00000000-0000-0000-0000-0000000f0004', 'in_progress'),
   ('00000000-0000-0000-0000-0000000f1003', 'QC project', '00000000-0000-0000-0000-0000000f0004', 'review');
 select set_config('shoplane.stage_rpc', 'off', true);
+-- No closing time, so the timers below log exactly what they ran whatever time the test runs.
+update public.workshop_settings set timer_closing_time = null where id = 1;
 insert into public.job_tasks (id, job_id, title, status, assigned_to) values
   ('00000000-0000-0000-0000-0000000f2001', '00000000-0000-0000-0000-0000000f1001', 'Strip gearbox', 'pending', '00000000-0000-0000-0000-0000000f0001'),
   ('00000000-0000-0000-0000-0000000f2002', '00000000-0000-0000-0000-0000000f1001', 'Fit bearings', 'pending', '00000000-0000-0000-0000-0000000f0001'),
@@ -65,6 +67,12 @@ select results_eq($$ select user_id, hours from public.time_entries where task_i
   'the entry is under the technician''s name');
 select lives_ok($$ select public.update_time_entry((select id from public.time_entries where task_id = '00000000-0000-0000-0000-0000000f2002'), 2, current_date, null) $$,
   'a planner corrects the technician''s hours');
+select throws_ok($$ select public.log_task_time('00000000-0000-0000-0000-0000000f2002', 0.001) $$, '22023', null,
+  'hours that round to nothing are refused');
+select throws_ok($$ select public.log_task_time('00000000-0000-0000-0000-0000000f2002', 1, current_date + 2) $$, '22023', null,
+  'time can''t be logged on a day in the future');
+select throws_ok($$ select public.log_task_time('00000000-0000-0000-0000-0000000f2002', 1, current_date - 400) $$, '22023', null,
+  'time can''t be logged more than a year back');
 
 -- ---------------------------------------------------------------- SF3: someone else
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000f0003',
@@ -75,6 +83,9 @@ select throws_ok($$ select public.update_time_entry((select id from public.time_
 -- ---------------------------------------------------------------- SF4
 -- Timers on the project to close and on a task to delete, started an hour ago.
 reset role;
+insert into public.job_attachments (job_id, task_id, uploaded_by, file_name, file_path, file_type, file_size, kind)
+values ('00000000-0000-0000-0000-0000000f1001', '00000000-0000-0000-0000-0000000f2001', '00000000-0000-0000-0000-0000000f0001',
+        'bench.jpg', '00000000-0000-0000-0000-0000000f1001/work/bench.jpg', 'image/jpeg', 10, 'work');
 update public.task_timers set started_at = now() - interval '1 hour' where user_id = '00000000-0000-0000-0000-0000000f0001';
 update public.job_tasks set assigned_to = '00000000-0000-0000-0000-0000000f0002', status = 'in_progress' where id = '00000000-0000-0000-0000-0000000f2003';
 insert into public.task_timers (user_id, task_id, job_id, started_at)
@@ -92,6 +103,8 @@ reset role;
 select is((select count(*)::int from public.task_timers), 0, 'no timers are left running');
 select is((select count(*)::int from public.time_entries where job_id = '00000000-0000-0000-0000-0000000f1001' and note = 'Timer (task deleted)'), 1,
   'the deleted task''s time stays on the project');
+select is((select count(*)::int from public.job_attachments where file_name = 'bench.jpg' and task_id is null), 1,
+  'the deleted task''s photo stays on the project');
 
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000f0002',
   'role', 'authenticated', 'aal', 'aal2', 'session_id', '00000000-0000-0000-0000-0000000f3002')::text, true);
@@ -111,6 +124,12 @@ set local role authenticated;
 select throws_ok($$ select public.quality_check('00000000-0000-0000-0000-0000000f1003', true, null, null, true, array['Torque checked']) $$, '42501', null,
   'someone who worked on the project can''t pass it when the workshop asks for that');
 
+reset role;
+delete from public.task_handoffs where from_user = '00000000-0000-0000-0000-0000000f0003';
+insert into public.time_entries (job_id, user_id, hours) values ('00000000-0000-0000-0000-0000000f1003', '00000000-0000-0000-0000-0000000f0003', 1);
+set local role authenticated;
+select throws_ok($$ select public.quality_check('00000000-0000-0000-0000-0000000f1003', true, null, null, true, array['Torque checked']) $$, '42501', null,
+  'logging time on the project counts as working on it');
 reset role;
 update public.workshop_settings set qc_block_self_pass = false where id = 1;
 set local role authenticated;

@@ -295,7 +295,6 @@ Things to know:
 - **Edit** changes the title, description, estimated hours, project lead, client, due date and priority. The **Project lead** is the person the client deals with; give out the work itself as tasks.
 - The **Status** menu can only move a project back a stage or cancel it, with a reason that's saved as a team note. Move forward with the buttons in the next step panel, so nothing skips its quote, quality check or handover.
 - **Close project** ends a project the client doesn't go ahead with. It keeps its ID and history, and your reason is kept as a team note. Any timer running on it is paused and its time so far is logged. Its tasks drop off My day, and can't be timed until it's reopened. A cancelled project can be reopened at Received.
-- Moving a project back a stage also pauses any timer on it. People press **Start** again when work carries on.
 - **Files** — upload drawings, photos and documents. Each file is **Team only** unless you mark it **Shared** with the client; files the client uploads show as **From client**. Photos added on a task (on My day or at hand-off) show here too, labelled with the task. They stay with the team.
 - **Conversation** — two tabs. **Team notes** are only seen by your team, never the client: record findings, decisions and progress there. **Client messages** go to the client, who's notified. Notes written on tasks also appear in Team notes, marked with the task.
 - **Activity** — the full timeline: received, lead changes, handoffs, rework, parts requested and issued, quotes and change requests, quality check, the client being told it's ready, their collection or delivery choice, and anything handed over before payment.
@@ -317,14 +316,14 @@ Things to know:
 - The person clicks **Start**, then **Hand off** when it's done: what was done, hours spent and the next step. Handoffs show in the project activity and on Goals, and tell whoever is next. **Start** runs the same timer as My day, and shows **Pause** while it runs. A task that was paused shows **Resume**.
 - If someone else takes a team task a moment before you, **Take it** says so and the task stays theirs.
 - **Time** in a task's menu lists the time logged on it: who, which day, how long, and whether it came from the timer, the hand-off or was typed in. Add time for any day, with a note. Hours must be between 0 and 24 a day. While a timer is running on the task, the person timing it can't add typed time too, so nothing is counted twice. Planners can log time for someone else, under that person's name.
-- Correct or remove a time entry with the pencil or bin. You can fix your own; planners, managers and admins can fix anyone's. The task shows the hours logged next to its estimate.
+- Correct or remove a time entry with the pencil or bin (press **Remove** to confirm). You can fix your own; planners, managers and admins can fix anyone's. Days must be in the last year and not in the future. A corrected timer entry is marked **corrected**. The task shows the hours logged next to its estimate.
 - If any photos fail to upload at hand-off, you're told how many. Add them again from the task or **Files**.
 - Each task's menu has **Edit task**, **Assign to someone in the team**, **Reopen task** and **Delete task**.
 - Give tasks estimated hours where you can: Goals uses them to share the quote's value between the tasks.
 - When every task is handed off, click **Start quality check**. Someone with the Quality check permission (usually the Management team) checks the finished work:
   - **Pass quality check** — the project becomes **Ready to ship**, shipping is told, and a draft invoice is made (see 5.7). If the workshop has a checklist, tick every item first. If a task is still open (for example one added during the check), Pass lists it. Send the project back so it gets done, or tick **Close it without doing it**.
   - **Send back for rework** — tick the tasks that need rework and say **What needs fixing**. Each ticked task gets a rework task for the same team and person, marked **Rework**. If tasks are still open, you can send it back without ticking any: the open tasks are the work.
-- If you handed off work on the project yourself, the Pass window warns you. An admin can make it a rule that someone else must pass it.
+- If you worked on the project yourself (you were given a task on it, handed one off or logged time), the Pass window warns you. An admin can make it a rule that someone else must pass it.
 - Admins set the checklist and that rule in **Settings → General → Quality check**. The ticked checklist is kept in the project's activity.
 
 ### 5.5 Inventory

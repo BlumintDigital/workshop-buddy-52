@@ -2,9 +2,11 @@
 --
 -- SF3  Logged time can be corrected, and a planner can log it for someone else.
 --      Typed time can't be added while that person's timer runs on the task,
---      so the same hours are never counted twice.
--- SF4  Closing a project, moving it back or deleting a task pauses any timer
---      on it and logs the time so far. A closed project's tasks can't be timed.
+--      so the same hours are never counted twice. Corrections record who and when.
+-- SF4  Closing a project, moving it back out of the work stages or deleting a
+--      task pauses any timer on it and logs the time so far. A closed project's
+--      tasks can't be timed. No stop logs past closing time. Task photos
+--      survive their task being deleted.
 -- SF11 Pass refuses while tasks are still open, unless the inspector confirms
 --      closing them. Send back works with no rework tasks when tasks are open.
 -- SF15 A per-workshop quality-check checklist that must be ticked on Pass, and
@@ -59,6 +61,48 @@ DROP POLICY IF EXISTS "People fix their own time" ON public.time_entries;
 CREATE POLICY "People fix their own time" ON public.time_entries
   FOR DELETE TO authenticated USING (public.can_fix_time((SELECT auth.uid()), user_id));
 
+-- Who last corrected an entry, and when.
+ALTER TABLE public.time_entries
+  ADD COLUMN IF NOT EXISTS edited_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS edited_at timestamptz;
+
+-- Hours rounded to 2 decimals first, then checked, so 0.001 can't slip through as 0. Internal.
+CREATE OR REPLACE FUNCTION public._check_hours(_hours numeric)
+RETURNS numeric
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = public
+AS $$
+DECLARE
+  _h numeric := round(_hours, 2);
+BEGIN
+  IF _h IS NULL OR _h <= 0 OR _h > 24 THEN
+    RAISE EXCEPTION 'Hours must be between 0 and 24' USING ERRCODE = '22023';
+  END IF;
+  RETURN _h;
+END;
+$$;
+REVOKE ALL ON FUNCTION public._check_hours(numeric) FROM PUBLIC, anon, authenticated;
+
+-- The day must be in the last year and not in the future (the workshop's day). Internal.
+CREATE OR REPLACE FUNCTION public._check_work_date(_work_date date)
+RETURNS date
+LANGUAGE plpgsql
+STABLE
+SET search_path = public
+AS $$
+DECLARE
+  _today date := (now() AT TIME ZONE 'Europe/London')::date;
+BEGIN
+  IF _work_date IS NULL THEN RETURN _today; END IF;
+  IF _work_date > _today OR _work_date < _today - 365 THEN
+    RAISE EXCEPTION 'Pick a day in the last year, not in the future' USING ERRCODE = '22023';
+  END IF;
+  RETURN _work_date;
+END;
+$$;
+REVOKE ALL ON FUNCTION public._check_work_date(date) FROM PUBLIC, anon, authenticated;
+
 -- Log time on a task. Planners can log it for someone else (it goes under that
 -- person's name); everyone else logs their own.
 CREATE OR REPLACE FUNCTION public.log_task_time(
@@ -95,13 +139,8 @@ BEGIN
       RAISE EXCEPTION 'Choose someone on the team' USING ERRCODE = '22023';
     END IF;
   END IF;
-  IF _hours IS NULL OR _hours <= 0 OR _hours > 24 THEN
-    RAISE EXCEPTION 'Hours must be between 0 and 24' USING ERRCODE = '22023';
-  END IF;
-
   INSERT INTO public.time_entries (job_id, task_id, user_id, hours, work_date, note)
-  VALUES (_task.job_id, _task_id, _who, round(_hours, 2),
-          COALESCE(_work_date, (now() AT TIME ZONE 'Europe/London')::date),
+  VALUES (_task.job_id, _task_id, _who, public._check_hours(_hours), public._check_work_date(_work_date),
           NULLIF(left(trim(COALESCE(_note, '')), 500), ''))
   RETURNING id INTO _id;
   RETURN _id;
@@ -120,19 +159,24 @@ AS $$
 DECLARE
   _uid uuid := auth.uid();
   _e public.time_entries%ROWTYPE;
+  _h numeric;
+  _n text;
 BEGIN
   PERFORM public.assert_verified_session();
   SELECT * INTO _e FROM public.time_entries WHERE id = _id FOR UPDATE;
   IF NOT FOUND OR NOT public.can_fix_time(_uid, _e.user_id) THEN
     RAISE EXCEPTION 'You can''t change this time entry' USING ERRCODE = '42501';
   END IF;
-  IF _hours IS NULL OR _hours <= 0 OR _hours > 24 THEN
-    RAISE EXCEPTION 'Hours must be between 0 and 24' USING ERRCODE = '22023';
-  END IF;
+  _h := public._check_hours(_hours);
+  _n := NULLIF(left(trim(COALESCE(_note, '')), 500), '');
+  -- A corrected timer entry no longer shows what the timer measured.
+  IF _h <> _e.hours AND _n LIKE 'Timer%' THEN _n := 'Timer (corrected)'; END IF;
   UPDATE public.time_entries
-    SET hours = round(_hours, 2),
-        work_date = COALESCE(_work_date, work_date),
-        note = NULLIF(left(trim(COALESCE(_note, '')), 500), '')
+    SET hours = _h,
+        work_date = CASE WHEN _work_date IS NULL OR _work_date = _e.work_date THEN _e.work_date ELSE public._check_work_date(_work_date) END,
+        note = _n,
+        edited_by = _uid,
+        edited_at = now()
     WHERE id = _id;
 END;
 $$;
@@ -140,6 +184,72 @@ REVOKE ALL ON FUNCTION public.update_time_entry(uuid, numeric, date, text) FROM 
 GRANT EXECUTE ON FUNCTION public.update_time_entry(uuid, numeric, date, text) TO authenticated;
 
 -- ---------------------------------------------------------------- SF4 timers on closed work
+
+-- As in timer_closing_time, plus: a stop with no _until (Pause, hand-off, a
+-- closed project) never logs past the workshop's closing time either, so a
+-- timer the 15-minute job hasn't reached yet can't log the evening. When the
+-- cap applies, the entry gets the closing-time note. auto_pause_task_timers
+-- passes _until, so it's unchanged.
+CREATE OR REPLACE FUNCTION public._stop_task_timer(
+  _user_id uuid,
+  _task_id uuid DEFAULT NULL,
+  _until timestamptz DEFAULT NULL,
+  _note text DEFAULT 'Timer'
+)
+RETURNS numeric
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  _t public.task_timers%ROWTYPE;
+  _cutoff timestamptz;
+  _end timestamptz := COALESCE(_until, now());
+  _minutes numeric;
+  _hours numeric;
+BEGIN
+  DELETE FROM public.task_timers
+    WHERE user_id = _user_id AND (_task_id IS NULL OR task_id = _task_id)
+    RETURNING * INTO _t;
+  IF NOT FOUND THEN RETURN 0; END IF;
+
+  IF _until IS NULL THEN
+    _cutoff := public.timer_closing_cutoff(_t.started_at, (SELECT timer_closing_time FROM public.workshop_settings WHERE id = 1));
+    IF _cutoff IS NOT NULL AND _cutoff < now() THEN
+      _end := _cutoff;
+      _note := 'Timer (paused at closing time)';
+    END IF;
+  END IF;
+
+  _minutes := LEAST(round(extract(epoch FROM (LEAST(_end, now()) - _t.started_at)) / 60), 24 * 60);
+  IF _minutes < 1 THEN RETURN 0; END IF;
+  _hours := round(_minutes / 60, 2);
+
+  INSERT INTO public.time_entries (job_id, task_id, user_id, hours, work_date, note)
+  -- The workshop's day, not UTC's: a timer started at 00:30 in summer belongs to that day.
+  VALUES (_t.job_id, _t.task_id, _t.user_id, _hours, (_t.started_at AT TIME ZONE 'Europe/London')::date, _note);
+  RETURN _hours;
+END;
+$$;
+REVOKE ALL ON FUNCTION public._stop_task_timer(uuid, uuid, timestamptz, text) FROM PUBLIC, anon, authenticated;
+
+-- My day photos are saved on a task; deleting the task must not delete them.
+DO $$
+DECLARE
+  _name text;
+BEGIN
+  SELECT c.conname INTO _name
+  FROM pg_constraint c
+  JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+  WHERE c.conrelid = 'public.job_attachments'::regclass AND c.contype = 'f'
+    AND c.confrelid = 'public.job_tasks'::regclass AND a.attname = 'task_id'
+  LIMIT 1;
+  IF _name IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE public.job_attachments DROP CONSTRAINT %I', _name);
+  END IF;
+  ALTER TABLE public.job_attachments
+    ADD CONSTRAINT job_attachments_task_id_fkey FOREIGN KEY (task_id) REFERENCES public.job_tasks(id) ON DELETE SET NULL;
+END $$;
 
 -- Pauses every timer on a project and logs the time so far. Internal.
 CREATE OR REPLACE FUNCTION public._stop_job_timers(_job_id uuid, _note text)
@@ -197,6 +307,7 @@ DECLARE
   _uid uuid := auth.uid();
   _task public.job_tasks%ROWTYPE;
   _started timestamptz;
+  _stage text;
 BEGIN
   PERFORM public.assert_verified_session();
   IF _uid IS NULL THEN RAISE EXCEPTION 'Sign in to start a task' USING ERRCODE = '42501'; END IF;
@@ -206,7 +317,9 @@ BEGIN
     RAISE EXCEPTION 'You can only time your own tasks' USING ERRCODE = '42501';
   END IF;
   IF _task.status = 'completed' THEN RAISE EXCEPTION 'This task is already handed off' USING ERRCODE = '22023'; END IF;
-  IF (SELECT status FROM public.jobs WHERE id = _task.job_id) IN ('cancelled', 'completed', 'shipped') THEN
+  -- FOR SHARE: a close or stage move running now waits for this start, or this waits for it.
+  SELECT status INTO _stage FROM public.jobs WHERE id = _task.job_id FOR SHARE;
+  IF _stage IN ('cancelled', 'completed', 'shipped') THEN
     RAISE EXCEPTION 'This project is closed for work, so its tasks can''t be timed' USING ERRCODE = '22023';
   END IF;
 
@@ -292,7 +405,11 @@ BEGIN
   ELSIF COALESCE(array_position(_order, _to), 0) >= COALESCE(array_position(_order, _job.status), 0) THEN
     RAISE EXCEPTION 'A project can only move back a stage here. Use the stage buttons to move it forward' USING ERRCODE = '22023';
   END IF;
-  PERFORM public._stop_job_timers(_job_id, 'Timer (paused: project moved back)');
+  -- Every stage before Ready to ship can be worked on (assessment included), so
+  -- only a move back to Ready to ship leaves the work stages and stops timers.
+  IF NOT (_to = ANY (ARRAY['received', 'evaluation', 'quote', 'pending', 'in_progress', 'review'])) THEN
+    PERFORM public._stop_job_timers(_job_id, 'Timer (paused: project moved back)');
+  END IF;
   PERFORM public.set_project_stage(_job_id, ARRAY[_job.status], _to);
   INSERT INTO public.job_comments (job_id, user_id, body, is_internal)
   VALUES (_job_id, _uid, left('Moved back from ' || (_labels->>_job.status) || ' to ' || (_labels->>_to) || ': ' || _why, 2000), true);
@@ -374,8 +491,10 @@ BEGIN
       FROM public.workshop_settings WHERE id = 1;
     _list := COALESCE(_list, '{}');
     IF COALESCE(_block, false) AND (
-      EXISTS (SELECT 1 FROM public.job_tasks WHERE job_id = _job_id AND completed_by = _uid)
+      -- Did the work in any way: handed off, was given a task (open or done), or logged time.
+      EXISTS (SELECT 1 FROM public.job_tasks WHERE job_id = _job_id AND (completed_by = _uid OR assigned_to = _uid))
       OR EXISTS (SELECT 1 FROM public.task_handoffs WHERE job_id = _job_id AND from_user = _uid)
+      OR EXISTS (SELECT 1 FROM public.time_entries WHERE job_id = _job_id AND user_id = _uid)
     ) THEN
       RAISE EXCEPTION 'You did work on this project, so someone else must pass its quality check' USING ERRCODE = '42501';
     END IF;

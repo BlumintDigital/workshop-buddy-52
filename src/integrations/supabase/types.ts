@@ -2631,6 +2631,8 @@ export type Database = {
       time_entries: {
         Row: {
           created_at: string;
+          edited_at: string | null;
+          edited_by: string | null;
           hours: number;
           id: string;
           job_id: string;
@@ -2641,6 +2643,8 @@ export type Database = {
         };
         Insert: {
           created_at?: string;
+          edited_at?: string | null;
+          edited_by?: string | null;
           hours: number;
           id?: string;
           job_id: string;
@@ -2651,6 +2655,8 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          edited_at?: string | null;
+          edited_by?: string | null;
           hours?: number;
           id?: string;
           job_id?: string;

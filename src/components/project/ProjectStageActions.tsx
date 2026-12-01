@@ -21,7 +21,7 @@ import { notifyJobStatusChange } from "@/lib/jobNotifications";
 import { useAuth } from "@/hooks/useAuth";
 import { didWorkOn, openWorkTasks, unticked } from "@/lib/qualityCheck";
 
-type Task = { id: string; title: string; status: string; completed_by?: string | null };
+type Task = { id: string; title: string; status: string; completed_by?: string | null; assigned_to?: string | null };
 
 interface Props {
   project: { id: string; ref: string; title: string; status: string; client_id: string | null; assigned_staff_id: string | null };
@@ -131,6 +131,7 @@ export default function ProjectStageActions({ project, tasks, can, onChanged }: 
       )}
       {passing && (
         <PassDialog
+          projectId={project.id}
           tasks={tasks}
           onClose={() => setPassing(false)}
           onSendBack={() => {
@@ -233,11 +234,13 @@ function SendBackDialog({ tasks, onClose, onConfirm }: { tasks: Task[]; onClose:
  * needs a tick of its own), and a warning or a stop if you did some of the work yourself.
  */
 function PassDialog({
+  projectId,
   tasks,
   onClose,
   onSendBack,
   onConfirm,
 }: {
+  projectId: string;
   tasks: Task[];
   onClose: () => void;
   onSendBack: () => void;
@@ -247,16 +250,25 @@ function PassDialog({
   const [settings, setSettings] = useState<{ checklist: string[]; blockSelfPass: boolean } | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
   const [closeOpen, setCloseOpen] = useState(false);
+  const [loggedTime, setLoggedTime] = useState(false);
   useEffect(() => {
     void supabase.rpc("quality_check_settings").then(({ data, error }) => {
       if (error) toast.error("Couldn't load the checklist. You can still pass; the server checks it.");
       const row = data?.[0];
       setSettings({ checklist: row?.checklist ?? [], blockSelfPass: !!row?.block_self_pass });
     });
-  }, []);
+    // Time you logged on the project counts as working on it.
+    if (user)
+      void supabase
+        .from("time_entries")
+        .select("id", { count: "exact", head: true })
+        .eq("job_id", projectId)
+        .eq("user_id", user.id)
+        .then(({ count }) => setLoggedTime((count ?? 0) > 0));
+  }, [projectId, user]);
 
   const open = openWorkTasks(tasks);
-  const mine = didWorkOn(user?.id, tasks);
+  const mine = didWorkOn(user?.id, tasks, loggedTime);
   const blocked = mine && !!settings?.blockSelfPass;
   const ready = !!settings && !blocked && unticked(settings.checklist, ticked).length === 0 && (open.length === 0 || closeOpen);
 
@@ -273,12 +285,12 @@ function PassDialog({
           <div className="space-y-4">
             {blocked ? (
               <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                You handed off work on this project, so someone else must pass it.
+                You worked on this project, so someone else must pass it.
               </p>
             ) : (
               mine && (
                 <p role="status" className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
-                  You handed off work on this project. If you can, ask someone else to check it.
+                  You worked on this project. If you can, ask someone else to check it.
                 </p>
               )
             )}

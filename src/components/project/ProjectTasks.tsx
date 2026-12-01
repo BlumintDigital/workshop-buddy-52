@@ -21,6 +21,7 @@ import { formatDate } from "@/lib/format";
 import { formatMinutes, hoursByTask, loggedLabel, minutesToLog, timeSource } from "@/lib/timer";
 import { uploadProjectFile } from "@/lib/attachments";
 import { cn } from "@/lib/utils";
+import { isWorkStage } from "@/lib/workStages";
 import { isReservedTaskTitle, RESERVED_TASK_TITLE_MESSAGE } from "@/lib/taskTitles";
 
 export type Task = {
@@ -277,7 +278,7 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
                                 Pause
                               </Button>
                             )}
-                            {mine && open && myTimerTask !== task.id && (
+                            {mine && open && myTimerTask !== task.id && isWorkStage(project.status) && (
                               <Button size="sm" variant="outline" className="h-9" disabled={busy === task.id} onClick={() => void startTimer(task)}>
                                 <Play className="mr-1 h-3.5 w-3.5" aria-hidden />
                                 {task.status === "pending" ? "Start" : "Resume"}
@@ -787,7 +788,11 @@ function TimeDialog({
     onChanged();
   };
 
+  // The bin asks once more before removing: a second press on the same entry removes it.
+  const [confirming, setConfirming] = useState<string | null>(null);
   const remove = async (e: TimeEntry) => {
+    if (confirming !== e.id) return setConfirming(e.id);
+    setConfirming(null);
     const { error } = await supabase.from("time_entries").delete().eq("id", e.id);
     if (error) return toast.error(error.message);
     toast.success("Time entry removed");
@@ -827,15 +832,21 @@ function TimeDialog({
                     <Button size="icon" variant="ghost" className="h-9 w-9" aria-label={`Correct ${Number(e.hours)} h on ${formatDate(e.work_date)}`} onClick={() => edit(e)}>
                       <Pencil className="h-4 w-4" aria-hidden />
                     </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-9 w-9 text-destructive hover:text-destructive"
-                      aria-label={`Remove ${Number(e.hours)} h on ${formatDate(e.work_date)}`}
-                      onClick={() => void remove(e)}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden />
-                    </Button>
+                    {confirming === e.id ? (
+                      <Button size="sm" variant="destructive" className="h-9" onClick={() => void remove(e)}>
+                        Remove
+                      </Button>
+                    ) : (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-9 w-9 text-destructive hover:text-destructive"
+                        aria-label={`Remove ${Number(e.hours)} h on ${formatDate(e.work_date)}`}
+                        onClick={() => void remove(e)}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </Button>
+                    )}
                   </div>
                 )}
               </li>

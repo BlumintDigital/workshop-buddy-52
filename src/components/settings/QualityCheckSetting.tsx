@@ -52,7 +52,7 @@ export default function QualityCheckSetting() {
       setBlockSelf(!v);
       return toast.error(error.message);
     }
-    toast.success(v ? "People can no longer pass work they handed off" : "Anyone with Quality can pass any project");
+    toast.success(v ? "People can no longer pass a project they worked on" : "Anyone with Quality can pass any project");
   };
 
   return (
@@ -82,7 +82,7 @@ export default function QualityCheckSetting() {
         <div className="flex items-start gap-2">
           <Switch id="qc-block-self" checked={blockSelf} disabled={!loaded || saving} onCheckedChange={(v) => void toggle(v)} />
           <Label htmlFor="qc-block-self" className="leading-snug">
-            Someone else must pass work you handed off
+            Someone else must pass a project you worked on
           </Label>
         </div>
       </CardContent>
