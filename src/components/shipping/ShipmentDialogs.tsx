@@ -13,6 +13,7 @@ import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { sendEmail, readyToShipEmailHtml, shippedEmailHtml } from "@/lib/email";
 import { projectPath } from "@/lib/projects";
 import { cn } from "@/lib/utils";
+import { TakePayment } from "@/components/shipping/TakePayment";
 import { billingState, fetchBillingStatus, fetchHandoverPayment, type BillingStatus, type HandoverPayment } from "@/lib/billing";
 
 export type Shipment = {
@@ -178,9 +179,10 @@ export function ShipDialog({ project, shipment, onClose, onDone }: { project: Pr
   // Payment before hand-over, as the workshop has set it. mark_shipped checks it again.
   const [billing, setBilling] = useState<{ status: BillingStatus | undefined; policy: HandoverPayment } | null>(null);
   const [unpaidReason, setUnpaidReason] = useState("");
+  const [paidVersion, setPaidVersion] = useState(0);
   useEffect(() => {
     void Promise.all([fetchBillingStatus([project.id]), fetchHandoverPayment()]).then(([m, policy]) => setBilling({ status: m[project.id], policy }));
-  }, [project.id]);
+  }, [project.id, paidVersion]);
   const pay = billing === null ? null : billingState(billing.status, !project.client_id, billing.policy);
   const override = !!pay?.blocked && role === "admin";
   const refused = !!pay?.blocked && !override;
@@ -247,6 +249,7 @@ export function ShipDialog({ project, shipment, onClose, onDone }: { project: Pr
                     ? ". It hasn't been paid for yet."
                     : ""}
               </p>
+              <TakePayment key={paidVersion} jobId={project.id} onPaid={() => setPaidVersion((v) => v + 1)} />
               {needsReason && (
                 <>
                   <Label htmlFor="f-unpaid-reason" className="text-sm">Why is it leaving before payment?</Label>

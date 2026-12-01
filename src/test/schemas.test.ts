@@ -50,6 +50,27 @@ describe("invoiceSchema", () => {
     expect(result.success).toBe(false);
   });
 
+  it("accepts a walk-in billed by name, with no client", () => {
+    const result = invoiceSchema.safeParse({
+      client_id: null,
+      bill_to_name: "Wendy Walkin",
+      bill_to_email: "",
+      tax_rate: 0,
+      items: [validItem],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects a walk-in with no name", () => {
+    const result = invoiceSchema.safeParse({
+      client_id: null,
+      bill_to_name: "  ",
+      tax_rate: 0,
+      items: [validItem],
+    });
+    expect(result.success).toBe(false);
+  });
+
   it("rejects a due date in the past", () => {
     const result = invoiceSchema.safeParse({
       client_id: validUuid,

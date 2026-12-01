@@ -163,6 +163,7 @@ New admins also see a setup checklist on Today. It can be brought back from **Se
   - **Shipping** — tell clients items are ready, record collections and courier shipments.
   - **Reports and costs** — reports, project profit and loss, and labour rates.
   - **Billing** — create, send and confirm invoices, the same as a manager.
+  - **Take payment** — take payment at the counter when handing over. Give it with **Shipping**.
 - **Edit access** for one person — tick extra permissions for just them. Permissions they already get from a team show ticked and greyed out.
 - **Hourly cost** — each person's labour cost per hour, used for project profit and loss and team reports. People without a rate show no labour cost. Hourly costs are private: only admins and people with Reports and costs see them.
 
@@ -232,7 +233,7 @@ Each code shows its uses and status: **Active**, **Disabled**, **Expired** or **
 **Reports** needs the **Reports and costs** permission. Admins and managers have it. It has three tabs:
 
 - **Profit and loss** — every project, with what was charged against what it cost. Pick the **Received from** dates; filter by **Projects** (All, Still open, Finished, Cancelled) and **Outcome** (Profit, Loss, At risk, On track, Not priced); **Group by** client, stage, month received or person; and choose the **Columns**. The columns include:
-  - **Charged** — accepted quotes, less discounts. **Quoted, not accepted**, **Invoiced** and **Paid** sit alongside.
+  - **Charged** — once a project is invoiced, what its invoices come to before tax, after discounts and including any extra lines, in your base currency. Until then, its accepted quotes. **Paid** counts part payments too. **Quoted, not accepted**, **Invoiced** and **Paid** sit alongside.
   - **Materials** — parts issued, less returns, at cost. **Parts still needed** shows what's requested but not yet issued.
   - **Labour** — hours × each person's hourly cost. **Estimated hours** and **Hours** compare plan with reality.
   - **Shipping**, **Overhead** (your Settings percentage), **Total cost**, **Profit** and **Margin**.
@@ -342,20 +343,24 @@ Things to know:
    - **Delivery** — the courier, tracking number and an optional tracking link (starting with https://), plus the shipping cost.
    - Add any documents; the client can see them on their project. The project becomes **Shipped**.
 
-Each card shows whether the project is **paid**, **invoiced but unpaid**, **not invoiced yet**, or a walk-in to bill directly. Handing over something that isn't paid for asks **Why is it leaving before payment?**; the reason is kept as a team note and in the project activity. The client's collection or delivery date also appears in the calendar and follows any change they make.
+Each card shows whether the project is **paid**, **invoiced but unpaid**, **not invoiced yet**, or a walk-in to bill directly. Handing over something that isn't paid for asks **Why is it leaving before payment?**; the reason is kept as a team note and in the project activity.
+
+**Take payment** — if the customer pays at the counter, press **Take payment** in the hand-over box. Enter the amount (it starts at what's owed), how they paid and an optional reference, then **Record payment**. A part payment is fine; the rest stays owed. If a project has more than one invoice, the oldest is paid first. You need the **Billing** permission, or **Shipping** with **Take payment**. The client's collection or delivery date also appears in the calendar and follows any change they make.
 
 ### 5.7 Invoices
 
 **Invoices** lists all invoices with tabs for **Overdue**, **Drafts**, **Sent** and **Paid**, and search.
 
 - **Automatic drafts** — when a project passes its quality check, a draft invoice is made from the accepted quote and approved changes, and everyone who handles billing is told. Check it and send it.
+- **Walk-in customers** — a project with no portal account gets an invoice too, billed to the name and email Reception took. You can't send it in the portal, so download the **PDF** and give or email it to them. You can record its payment while it's still a draft.
 - **Create invoice** on a project also starts from the accepted quote. It warns if the lines differ from the agreed price, and if the project already has an invoice. If the project has no accepted quote, add the lines yourself.
 - **New invoice** starts one from scratch: choose the client, due date, tax rate, currency and notes, and add line items (description, quantity, unit price). A **Live Preview** updates as you type. For a currency other than your base currency, the exchange rate is filled in automatically, or enter it yourself.
 - **Discount** — none, a percentage or a fixed amount, with a reason.
 - **Payment Link** — paste any payment page address (for example a Stripe payment link). The client sees a **Pay Now** button once the invoice is sent. Without a link, the **Payment Instructions** (for example your bank details) are shown instead.
 - **Send to client** — marks it sent and notifies the client in the app, by email, and by push if they've turned it on. **Resend to client** sends it again.
 - **Remind client** — sends a reminder with the total.
-- **Mark payment received** records payment. If the client has already pressed **I've paid**, it shows **Confirm payment received** instead.
+- **Record payment** records money received: the amount, the date it was paid, how (card, cash, bank transfer, cheque or other) and an optional reference. Record part of the total if that's all they paid; the invoice shows **Part paid** and what's left. It becomes **Paid** once its payments cover the total, dated the day the last payment arrived. Each invoice lists its payments. If the client has already pressed **I've paid**, the button shows **Confirm payment received** instead. Marking an invoice **Paid** from the status menu records whatever was still owed as one payment.
+- **Void** a payment that was entered by mistake or bounced, and say why. It stays in the list, struck through, and no longer counts; a paid invoice goes back to **Sent**. Moving a paid invoice back to unpaid from the status menu voids all its payments. An invoice with payments on it can't be cancelled until they're voided. If an accounting system is connected, remove the payment there too.
 - **PDF** downloads the invoice; each PDF is saved as a version you can download again later.
 - **Mark as** changes the status from the list. Admins can **Delete** an invoice; this can't be undone.
 - Statuses: **Draft** (the client can't see it), **Sent**, **Paid**, **Overdue** (past its due date and unpaid) and **Cancelled**.

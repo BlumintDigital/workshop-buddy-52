@@ -30,6 +30,8 @@ import { DiscountField } from "@/components/invoices/DiscountField";
 import { discountColumns, discountLabel, invoiceTotals, type InvoiceDiscount } from "@/lib/invoiceTotals";
 import { useBreadcrumbLabel } from "@/lib/breadcrumbs";
 import { useWorkshopDetails } from "@/hooks/useWorkshopDetails";
+import { InvoicePayments, RecordPaymentDialog, type PaymentResult } from "@/components/invoices/RecordPayment";
+import { amountLeft } from "@/lib/payments";
 
 const statusColors: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
   draft: "outline", sent: "secondary", paid: "default", overdue: "destructive", cancelled: "destructive",
@@ -118,6 +120,8 @@ export default function InvoiceDetail() {
       if (inv.client_id) {
         const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", inv.client_id).single();
         setClientName(profile?.full_name || "Unknown");
+      } else {
+        setClientName(inv.bill_to_name || "—");
       }
 
       const { data: lineItems } = await supabase.from("invoice_items").select("*").eq("invoice_id", id).order("id");
@@ -323,32 +327,31 @@ export default function InvoiceDetail() {
     }
   };
 
-  // Admin/manager confirms payment was received → status becomes paid.
-  const [confirmingPaid, setConfirmingPaid] = useState(false);
-  const markPaymentReceived = async () => {
+  // Billing records a payment (Record payment dialog). Once payments cover the total, it's paid.
+  const [paying, setPaying] = useState(false);
+  const [paymentsVersion, setPaymentsVersion] = useState(0);
+  const markPaymentReceived = (paid: PaymentResult) => {
     if (!invoice) return;
-    setConfirmingPaid(true);
-    try {
-      const paidAt = new Date().toISOString();
-      const { error } = await supabase.from("invoices").update({ status: "paid", paid_at: paidAt }).eq("id", invoice.id);
-      if (error) { toast.error(friendlyErrorMessageSync(error, "Couldn't mark as paid.")); return; }
-      setInvoice({ ...invoice, status: "paid", paid_at: paidAt });
-      toast.success("Marked as paid.");
-      pushToAccounting();
-      if (invoice.client_id) {
-        sendEmail({
-          to_user_id: invoice.client_id,
-          subject: `Payment received — ${invoice.invoice_number}`,
-          html: invoiceSentEmailHtml(
-            invoice.invoice_number,
-            total,
-            invoice.currency ?? "USD",
-            `${window.location.origin}/invoices/${invoice.id}`,
-          ),
-        }).catch(() => {});
-      }
-    } finally {
-      setConfirmingPaid(false);
+    setPaying(false);
+    setPaymentsVersion((v) => v + 1);
+    setInvoice({ ...invoice, ...paid });
+    if (paid.status !== "paid") {
+      toast.success(`Payment recorded. ${fmt(amountLeft(invoice.total, paid.amount_paid), invoice.currency)} left to pay.`);
+      return;
+    }
+    toast.success("Marked as paid.");
+    pushToAccounting();
+    if (invoice.client_id) {
+      sendEmail({
+        to_user_id: invoice.client_id,
+        subject: `Payment received — ${invoice.invoice_number}`,
+        html: invoiceSentEmailHtml(
+          invoice.invoice_number,
+          total,
+          invoice.currency ?? "USD",
+          `${window.location.origin}/invoices/${invoice.id}`,
+        ),
+      }).catch(() => {});
     }
   };
 
@@ -433,14 +436,10 @@ export default function InvoiceDetail() {
               </Button>
             )}
 
-            {canManage && invoice.status !== "paid" && invoice.status !== "draft" && invoice.status !== "cancelled" && (
-              <Button
-                variant="default"
-                size="sm"
-                disabled={confirmingPaid}
-                onClick={() => void markPaymentReceived()}
-              >
-                {confirmingPaid ? "Saving..." : invoice.client_marked_paid_at ? "Confirm payment received" : "Mark payment received"}
+            {/* A walk-in's invoice can't be sent in the portal, so it can be paid as a draft. */}
+            {canManage && invoice.status !== "paid" && (invoice.status !== "draft" || !invoice.client_id) && invoice.status !== "cancelled" && (
+              <Button variant="default" size="sm" onClick={() => setPaying(true)}>
+                {invoice.client_marked_paid_at ? "Confirm payment received" : "Record payment"}
               </Button>
             )}
 
@@ -498,8 +497,8 @@ export default function InvoiceDetail() {
         {canManage && invoice.client_marked_paid_at && invoice.status !== "paid" && (
           <div className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm flex items-center justify-between gap-3 flex-wrap">
             <span>The client marked this invoice as paid on {new Date(invoice.client_marked_paid_at).toLocaleString()}.</span>
-            <Button size="sm" onClick={() => void markPaymentReceived()} disabled={confirmingPaid}>
-              {confirmingPaid ? "Saving..." : "Confirm payment received"}
+            <Button size="sm" onClick={() => setPaying(true)}>
+              Confirm payment received
             </Button>
           </div>
         )}
@@ -549,7 +548,10 @@ export default function InvoiceDetail() {
                       if (v === "paid") update.paid_at = new Date().toISOString();
                       const { error } = await supabase.from("invoices").update(update).eq("id", invoice.id);
                       if (error) { toast.error(friendlyErrorMessageSync(error, "Couldn't update invoice status.")); return; }
-                      setInvoice({ ...invoice, status: v });
+                      // Paid records what was owed as a payment; un-paying voids the payments.
+                      const { data: fresh } = await supabase.from("invoices").select("status, amount_paid, paid_at").eq("id", invoice.id).single();
+                      setInvoice({ ...invoice, status: v, ...(fresh ?? {}) });
+                      setPaymentsVersion((n) => n + 1);
                       toast.success(`Status updated to ${v}`);
                       pushToAccounting();
                       if (v === "sent" && invoice.client_id) {
@@ -722,6 +724,12 @@ export default function InvoiceDetail() {
             )}
             <div className="flex justify-between text-sm"><span>Tax ({invoice.tax_rate ?? 0}%)</span><span>{fmt(taxAmount, invoice.currency)}</span></div>
             <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total</span><span>{fmt(total, invoice.currency)}</span></div>
+            {Number(invoice.amount_paid) > 0 && invoice.status !== "paid" && (
+              <>
+                <div className="flex justify-between text-sm"><span>Paid so far</span><span>{fmt(Number(invoice.amount_paid), invoice.currency)}</span></div>
+                <div className="flex justify-between text-sm font-semibold"><span>Left to pay</span><span>{fmt(amountLeft(invoice.total, invoice.amount_paid), invoice.currency)}</span></div>
+              </>
+            )}
             {invoice.currency && invoice.fx_rate && Number(invoice.fx_rate) !== 1 && (
               <div className="flex justify-between text-xs text-muted-foreground pt-1">
                 <span>Equivalent (rate {Number(invoice.fx_rate)})</span>
@@ -730,6 +738,18 @@ export default function InvoiceDetail() {
             )}
           </CardContent>
         </Card>
+
+        {canManage && (
+          <InvoicePayments
+            invoice={invoice}
+            version={paymentsVersion}
+            onChanged={(r) => {
+              setPaymentsVersion((v) => v + 1);
+              setInvoice({ ...invoice, ...r });
+            }}
+          />
+        )}
+        {paying && <RecordPaymentDialog invoice={invoice} onClose={() => setPaying(false)} onRecorded={markPaymentReceived} />}
 
         {/* Notes */}
         {(canEdit || invoice.notes) && (
