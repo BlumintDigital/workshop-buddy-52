@@ -25,9 +25,9 @@ import { isAssessmentStage, isWorkStage } from "@/lib/workStages";
 import { cn } from "@/lib/utils";
 
 type ProjectRef = { id: string; ref: string; title: string; priority: string | null; due_date: string | null; status: string };
-type MyTask = Task & { jobs: ProjectRef | null };
+export type MyTask = Task & { jobs: ProjectRef | null };
 type Appointment = { id: string; title: string | null; appointment_time: string; duration_minutes: number | null };
-type Timer = { task_id: string; started_at: string; job_tasks?: { title: string } | null };
+export type Timer = { task_id: string; started_at: string; job_tasks?: { title: string } | null };
 
 /** The note the server writes when it pauses a timer at closing time (timer_closing_time migration). */
 const CLOSING_NOTE = "Timer (paused at closing time)";
@@ -395,7 +395,7 @@ function ForgottenTimer({ startedAt }: { startedAt: string }) {
 }
 
 /** The header's reminder that a timer is running, and on what. */
-function RunningTimer({ timer, title, onPause, busy }: { timer: Timer; title?: string; onPause?: () => void; busy?: boolean }) {
+export function RunningTimer({ timer, title, onPause, busy }: { timer: Timer; title?: string; onPause?: () => void; busy?: boolean }) {
   return (
     <div className={cn("flex max-w-[18rem] items-center gap-2 rounded-full bg-success-soft py-1.5 pl-3 text-success", onPause ? "pr-1.5" : "pr-4")}>
       <Clock className="h-4 w-4 shrink-0" aria-hidden />
@@ -422,7 +422,7 @@ function RunningTimer({ timer, title, onPause, busy }: { timer: Timer; title?: s
   );
 }
 
-function TaskInHand({
+export function TaskInHand({
   task,
   team,
   timer,
@@ -431,6 +431,7 @@ function TaskInHand({
   onPause,
   onHandOff,
   onRequestPart,
+  partLabel = "Request part",
 }: {
   task: MyTask;
   team?: string;
@@ -440,6 +441,7 @@ function TaskInHand({
   onPause: () => void;
   onHandOff: () => void;
   onRequestPart: () => void;
+  partLabel?: string;
 }) {
   const { user } = useAuth();
   const due = dueLabel(dueOf(task));
@@ -536,7 +538,7 @@ function TaskInHand({
         </Button>
         <Button variant="outline" className="h-16 flex-col gap-1 px-1 text-sm [&_svg]:size-5" onClick={onRequestPart}>
           <Package aria-hidden />
-          Request part
+          {partLabel}
         </Button>
         {working && (
           <Button asChild variant="outline" className="h-16 flex-col gap-1 px-1 text-sm [&_svg]:size-5">

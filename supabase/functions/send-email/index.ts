@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkRateLimit } from "../_shared/rate-limit.ts";
 import { buildCorsHeaders } from "../_shared/mfa-cors.ts";
 import { MFA_REQUIRED, isServiceCall, sessionVerified } from "../_shared/session.ts";
+import { wrapEmail } from "../_shared/emailLayout.ts";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -211,7 +212,98 @@ serve(async (req) => {
     // Staff who deal with clients (shipping, reception, project planning) may also email a
     // client (by user id only, never a typed address), so status updates reach the client.
     let allowed = internal || (!!roleRow && ["admin", "manager"].includes(roleRow.role));
-    if (!allowed && roleRow?.role === "staff" && !to && to_user_id) {
+    let recipientId: string | undefined = to_user_id;
+    // on_my_way: someone going on a callout tells the customer. The server picks the
+    // recipient (the portal client, or the walk-in's email) and writes the email.
+    if (mode === "on_my_way") {
+      const { data: job } = await supabase.from("jobs")
+        .select("ref, title, is_callout, callout_crew, client_id, contact_email, contact_name, visit_from, visit_to, status")
+        .eq("id", String(body.job_id ?? "")).maybeSingle();
+      const j = job as any;
+      const crew: string[] = j?.callout_crew ?? [];
+      allowed = !!j && j.is_callout && !["shipped", "cancelled"].includes(j.status)
+        && (crew.includes(user.id) || ["admin", "manager"].includes(roleRow?.role ?? ""));
+      // One email per "On my way" (callout_on_my_way allows one every 15 minutes): claim the
+      // latest event's email, so repeat calls send nothing.
+      if (allowed) {
+        const since = new Date(Date.now() - 15 * 60_000).toISOString();
+        const { data: ev } = await supabase.from("project_events").select("id, data")
+          .eq("job_id", String(body.job_id)).eq("kind", "on_my_way").gte("created_at", since)
+          .order("created_at", { ascending: false }).limit(1).maybeSingle();
+        const e = ev as { id: number; data: Record<string, unknown> } | null;
+        const claimed = e && !e.data?.emailed
+          ? (await supabase.from("project_events").update({ data: { ...e.data, emailed: true } })
+            .eq("id", e.id).is("data->emailed", null).select("id")).data?.length
+          : 0;
+        if (!claimed) {
+          return new Response(JSON.stringify({ ok: true, skipped: "already_sent" }), {
+            status: 200, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+      }
+      if (allowed) {
+        recipientId = j.client_id ?? undefined;
+        to = j.client_id ? undefined : (j.contact_email || undefined);
+        if (!recipientId && !to) {
+          return new Response(JSON.stringify({ ok: true, skipped: "no_recipient" }), {
+            status: 200, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+        const { data: me } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+        const who = (me as any)?.full_name?.trim() || "Our team";
+        const visit = j.visit_from
+          ? ` We planned to arrive between ${String(j.visit_from).slice(0, 5)}${j.visit_to ? ` and ${String(j.visit_to).slice(0, 5)}` : ""}.`
+          : "";
+        const hello = j.contact_name && !j.client_id ? `Hello ${j.contact_name}, ` : "";
+        subject = `On our way: ${j.ref}`;
+        html = wrapEmail({
+          preheader: `${who} is on the way to you.`,
+          eyebrow: j.ref,
+          headline: "We're on our way",
+          bodyHtml: `<p>${escapeHtml(`${hello}${who} is on the way to you for ${j.title}.${visit}`)}</p>`,
+        });
+      }
+    } else if (mode === "invoice_sent") {
+      // invoice_sent: a sent invoice, to its client, written here from the invoice (never from
+      // the caller). For billing and the client-facing staff, and for the people on the callout
+      // the invoice is for (it's sent when the customer signs off on site).
+      const { data: inv } = await supabase.from("invoices")
+        .select("id, invoice_number, total, currency, status, client_id, job_id")
+        .eq("id", String(body.invoice_id ?? "")).maybeSingle();
+      const i = inv as any;
+      let may = !!roleRow && ["admin", "manager"].includes(roleRow.role);
+      if (!may && i && roleRow?.role === "staff") {
+        const { data: job } = i.job_id
+          ? await supabase.from("jobs").select("is_callout, callout_crew").eq("id", i.job_id).maybeSingle()
+          : { data: null };
+        may = !!(job as any)?.is_callout && ((job as any).callout_crew ?? []).includes(user.id);
+        if (!may) {
+          const perms = await Promise.all(["billing", "shipping", "reception", "planning"]
+            .map((p) => supabase.rpc("has_permission", { _user_id: user.id, _permission: p })));
+          may = perms.some((r) => r.data === true);
+        }
+      }
+      allowed = may && !!i && !!i.client_id && ["sent", "overdue"].includes(i.status);
+      if (allowed) {
+        recipientId = i.client_id;
+        to = undefined;
+        // The app's own address for the link: the configured site, else the caller's origin if it's an allowed one.
+        const base = (Deno.env.get("PUBLIC_SITE_URL") || cors["Access-Control-Allow-Origin"] || "").replace(/\/$/, "");
+        const link = `${base}/invoices/${i.id}`;
+        const amount = `${escapeHtml(String(i.currency || "USD"))} ${Number(i.total || 0).toFixed(2)}`;
+        const number = escapeHtml(String(i.invoice_number));
+        subject = `Invoice ${i.invoice_number}`;
+        html = wrapEmail({
+          preheader: `Invoice ${number} for ${amount} is ready.`,
+          eyebrow: `Invoice ${number}`,
+          headline: "You have a new invoice",
+          bodyHtml: `An invoice for <strong style="color:#0f172a;font-size:18px">${amount}</strong> has been issued for you. Open it in the portal to review the breakdown, settle payment, and download the PDF.`,
+          ctaLabel: "View invoice in portal",
+          ctaUrl: link,
+          footnoteHtml: `Inside the portal you can <strong>download a PDF copy</strong> of this invoice for your records.`,
+        });
+      }
+    } else if (!allowed && roleRow?.role === "staff" && !to && to_user_id) {
       const [{ data: target }, ...perms] = await Promise.all([
         supabase.from("user_roles").select("role").eq("user_id", to_user_id).maybeSingle(),
         ...["shipping", "reception", "planning"].map((p) => supabase.rpc("has_permission", { _user_id: user.id, _permission: p })),
@@ -267,9 +359,9 @@ serve(async (req) => {
     if (fromName) from = `${fromName} <${from}>`;
 
     // Resolve email from user_id when the caller doesn't have the address directly
-    if (!to && to_user_id) {
+    if (!to && recipientId) {
       const { data: { user: targetUser }, error: lookupError } =
-        await supabase.auth.admin.getUserById(to_user_id);
+        await supabase.auth.admin.getUserById(recipientId);
       if (lookupError || !targetUser?.email) {
         return new Response(JSON.stringify({ error: "Could not resolve recipient email" }), {
           status: 400, headers: { ...cors, "Content-Type": "application/json" },

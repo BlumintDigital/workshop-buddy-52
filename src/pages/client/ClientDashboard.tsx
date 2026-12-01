@@ -8,6 +8,7 @@ import NotificationsPanel from "@/components/client/NotificationsPanel";
 import { PageBar } from "@/components/dashboard/PageBar";
 import { Panel } from "@/components/dashboard/Panel";
 import { JobStatusPill, StatusPill } from "@/components/dashboard/StatusPill";
+import { CalloutStatusPill } from "@/components/callouts/CalloutStatusPill";
 import { StepTracker } from "@/components/dashboard/StepTracker";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,7 +45,7 @@ type Quote = {
   jobs: { ref: string; title: string } | null;
   project_quote_items: { description: string; quantity: number; unit_price: number; position: number }[];
 };
-type Order = { id: string; ref: string; title: string; status: string; due_date: string | null; updated_at: string };
+type Order = { id: string; ref: string; title: string; status: string; due_date: string | null; updated_at: string; is_callout: boolean };
 type Invoice = {
   id: string;
   invoice_number: string | null;
@@ -118,7 +119,7 @@ export default function ClientDashboard() {
           .order("sent_at", { ascending: true }),
         supabase
           .from("jobs")
-          .select("id, ref, title, status, due_date, updated_at")
+          .select("id, ref, title, status, due_date, updated_at, is_callout")
           .eq("client_id", user.id)
           .or(`status.in.(received,evaluation,quote,pending,in_progress,review,completed),and(status.eq.shipped,updated_at.gte.${recent})`)
           .order("due_date", { ascending: true, nullsFirst: false }),
@@ -276,7 +277,7 @@ export default function ClientDashboard() {
                       <Link to={`/projects/${o.id}`} className="block space-y-2.5 px-4 py-3.5 hover:bg-secondary/60">
                         <div className="flex items-start justify-between gap-3">
                           <span className="min-w-0 text-sm font-semibold"><span className="block font-mono text-xs font-normal text-muted-foreground">{o.ref}</span>{o.title}</span>
-                          <JobStatusPill status={o.status} />
+                          {o.is_callout ? <CalloutStatusPill status={o.status} /> : <JobStatusPill status={o.status} />}
                         </div>
                         <StepTracker steps={ORDER_STEPS} current={ORDER_STEP[o.status] ?? 0} />
                         {!["completed", "shipped"].includes(o.status) && o.due_date && (

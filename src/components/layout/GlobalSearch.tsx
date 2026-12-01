@@ -9,7 +9,7 @@ import { useAuth, type AppRole } from "@/hooks/useAuth";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { projectPath, projectSearchFilter, projectStatusLabel } from "@/lib/projects";
 import { usePermissions } from "@/hooks/usePermissions";
-import { NAV_GROUPS, isItemEnabled } from "@/lib/navigation";
+import { NAV_GROUPS, isItemEnabled, navKey } from "@/lib/navigation";
 
 type Result = { id: string; label: string; detail?: string; to: string };
 type Results = { jobs: Result[]; invoices: Result[]; requests: Result[]; clients: Result[] };
@@ -70,7 +70,7 @@ async function search(q: string, role: AppRole): Promise<Results> {
 export function GlobalSearch() {
   const { role } = useAuth();
   const { flags } = useFeatureFlags();
-  const { has } = usePermissions();
+  const { has, isFieldWorker } = usePermissions();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -119,11 +119,11 @@ export function GlobalSearch() {
   const pages = useMemo(() => {
     if (!role) return [];
     const q = query.trim().toLowerCase();
-    return NAV_GROUPS[role]
+    return NAV_GROUPS[navKey(role, isFieldWorker)]
       .flatMap((g) => g.items)
       .filter((item) => isItemEnabled(item, flags, has))
       .filter((item) => !q || item.title.toLowerCase().includes(q));
-  }, [role, flags, query, has]);
+  }, [role, isFieldWorker, flags, query, has]);
 
   const go = (to: string) => {
     setOpen(false);

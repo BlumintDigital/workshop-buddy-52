@@ -8,6 +8,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { PageBar } from "@/components/dashboard/PageBar";
 import { JobStatusPill, StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
+import { CalloutStatusPill } from "@/components/callouts/CalloutStatusPill";
 import { ListControls } from "@/components/list/ListControls";
 import { DataList, type Column } from "@/components/list/DataList";
 import { EmptyState } from "@/components/list/EmptyState";
@@ -17,7 +18,7 @@ import { formatDate } from "@/lib/format";
 import { declinedQuote } from "@/lib/quotes";
 import { projectPath } from "@/lib/projects";
 
-type Project = { id: string; ref: string | null; title: string; status: string; due_date: string | null; created_at: string };
+type Project = { id: string; ref: string | null; title: string; status: string; due_date: string | null; created_at: string; is_callout: boolean };
 type Request = {
   id: string;
   request_type: "quote" | "job";
@@ -72,7 +73,7 @@ export default function ClientJobs() {
     if (!user) return;
     const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString();
     const [j, r] = await Promise.all([
-      supabase.from("jobs").select("id, ref, title, status, due_date, created_at").eq("client_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("jobs").select("id, ref, title, status, due_date, created_at, is_callout").eq("client_id", user.id).order("created_at", { ascending: false }),
       supabase
         .from("client_requests")
         .select("id, request_type, title, description, preferred_date, status, decline_reason, created_at, reviewed_at")
@@ -123,7 +124,7 @@ export default function ClientJobs() {
   const count = (group: string) => projects.filter((p) => GROUPS[group].includes(p.status)).length;
   const refOf = Object.fromEntries(projects.map((p) => [p.id, p.ref ?? p.title]));
 
-  const stagePill = (p: Project) => (declinedJobs.has(p.id) ? <StatusPill tone="neutral">Quote declined</StatusPill> : <JobStatusPill status={p.status} />);
+  const stagePill = (p: Project) => (declinedJobs.has(p.id) ? <StatusPill tone="neutral">Quote declined</StatusPill> : p.is_callout ? <CalloutStatusPill status={p.status} /> : <JobStatusPill status={p.status} />);
 
   const columns: Column<Project>[] = [
     { key: "title", header: "Project", cell: (p) => <ProjectName refId={p.ref} title={p.title} /> },

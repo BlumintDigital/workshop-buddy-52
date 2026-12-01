@@ -22,7 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { toast } from "sonner";
 import { friendlyErrorMessage, friendlyErrorMessageSync } from "@/lib/friendlyError";
-import { sendEmail, emailOutcomeNote, invoiceSentEmailHtml } from "@/lib/email";
+import { notifyClientOfInvoice, notifyOutcomeMessage } from "@/lib/invoiceNotify";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useCurrency } from "@/hooks/useCurrency";
 import InvoicePdfVersions from "@/components/invoices/InvoicePdfVersions";
@@ -248,52 +248,12 @@ export default function InvoiceDetail() {
       return;
     }
     setNotifying(true);
-    const link = `/invoices/${invoice.id}`;
-
-    // 1) In-app notification — primary, always attempt
-    let inAppOk = false;
-    try {
-      const { error } = await supabase.from("notifications").insert({
-        user_id: invoice.client_id, title, message: body, link, read: false,
-      });
-      inAppOk = !error;
-    } catch { /* ignore */ }
-
-    // 2) Email — via send-email edge function (server resolves recipient)
-    const email = skipEmail ? null : await sendEmail({
-      to_user_id: invoice.client_id,
-      subject: title,
-      html: invoiceSentEmailHtml(
-        invoice.invoice_number,
-        Number(invoice.total) || 0,
-        invoice.currency || "USD",
-        `${window.location.origin}${link}`,
-      ),
-    });
-
-    // 3) Push — best-effort with 12s timeout so the button never hangs
-    let pushSent = 0;
-    try {
-      const pushPromise = supabase.functions.invoke("send-push", {
-        body: { user_ids: [invoice.client_id], title, body, url: link },
-      });
-      const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 12000));
-      const res: any = await Promise.race([pushPromise, timeout]);
-      if (!res?.error) pushSent = res?.data?.sent ?? 0;
-    } catch { /* timeout or function error */ }
-
+    const result = await notifyClientOfInvoice(invoice, title, body, skipEmail);
     setNotifying(false);
-
-    const channels: string[] = [];
-    if (inAppOk) channels.push("in-app");
-    if (email === "sent") channels.push("email");
-    if (pushSent > 0) channels.push(`push (${pushSent})`);
     // The accounting sync sends that email later, so don't claim it went yet.
     const later = skipEmail && accounting ? ` ${PROVIDER_LABEL[accounting.provider]} will email it once the invoice syncs.` : "";
-    const note = email ? emailOutcomeNote(email) : "";
-    if (channels.length === 0) toast.error(`Couldn't notify the client. ${note || "Please try again."}`);
-    else if (note) toast.warning(`Client notified via ${channels.join(", ")}. ${note}`);
-    else toast.success(`Client notified via ${channels.join(", ")}.${later}`);
+    const msg = notifyOutcomeMessage(result, later);
+    toast[msg.tone](msg.text);
   };
 
   // Who changed the status, when and why.

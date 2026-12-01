@@ -20,7 +20,7 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { resolveLogoUrl, useDefaultLogoOnError } from "@/lib/branding";
-import { NAV_GROUPS, isItemActive, isItemEnabled, type NavGroup, type NavItem } from "@/lib/navigation";
+import { NAV_GROUPS, isItemActive, isItemEnabled, navKey, type NavGroup, type NavItem } from "@/lib/navigation";
 
 const COLLAPSE_KEY = "nav-collapsed-groups";
 
@@ -83,15 +83,16 @@ export function AppSidebar() {
   const navigate = useNavigate();
   const { role, profile, signOut } = useAuth();
   const { theme, setTheme } = useTheme();
-  const { has } = usePermissions();
+  const { has, isFieldWorker } = usePermissions();
   const { flags } = useFeatureFlags();
   const counts = useNavCounts();
   const { data: settings } = useWorkshopSettings();
   const workshopName = settings?.workshop_name || "Shoplane";
   const logoUrl = settings?.logo_url ?? null;
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(readCollapsed);
+  const roleName = isFieldWorker ? "Field worker" : role;
 
-  const groups: NavGroup[] = NAV_GROUPS[role || "client"]
+  const groups: NavGroup[] = NAV_GROUPS[navKey(role || "client", isFieldWorker)]
     .map((g) => ({ ...g, items: g.items.filter((item) => isItemEnabled(item, flags, has)) }))
     .filter((g) => g.items.length > 0);
 
@@ -124,7 +125,7 @@ export function AppSidebar() {
               {!collapsed && (
                 <div className="flex flex-col gap-0.5 leading-none">
                   <span className="font-semibold text-sidebar-accent-foreground">{workshopName}</span>
-                  <span className="text-xs capitalize text-sidebar-foreground">{role || "user"}</span>
+                  <span className="text-xs capitalize text-sidebar-foreground">{roleName || "user"}</span>
                 </div>
               )}
             </SidebarMenuButton>
@@ -187,7 +188,7 @@ export function AppSidebar() {
                   {!collapsed && (
                     <div className="flex flex-1 flex-col gap-0.5 leading-none">
                       <span className="text-sm font-medium text-sidebar-accent-foreground">{profile?.full_name || "User"}</span>
-                      <span className="text-xs capitalize text-sidebar-foreground">{role}</span>
+                      <span className="text-xs capitalize text-sidebar-foreground">{roleName}</span>
                     </div>
                   )}
                   {!collapsed && <ChevronDown className="ml-auto h-4 w-4 text-sidebar-foreground" />}

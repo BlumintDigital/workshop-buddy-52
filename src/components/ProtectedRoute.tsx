@@ -1,5 +1,7 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
+import { fieldWorkerMayOpen } from "@/lib/callouts";
 import LoadingScreen from "@/components/LoadingScreen";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle } from "lucide-react";
@@ -13,10 +15,13 @@ interface ProtectedRouteProps {
 
 export default function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
   const { user, role, loading, mfaCheckPending, needsMfaVerification, signOut } = useAuth();
+  const { isFieldWorker, loading: permissionsLoading } = usePermissions();
+  const { pathname } = useLocation();
 
   // Hold while auth state is loading or the MFA requirement is still being
   // evaluated — otherwise the dashboard can flash before the 2FA redirect.
-  if (loading || mfaCheckPending) {
+  // Staff also wait for their permissions, so a field worker never sees My day first.
+  if (loading || mfaCheckPending || (role === "staff" && permissionsLoading)) {
     return <LoadingScreen />;
   }
 
@@ -48,6 +53,8 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
   if (allowedRoles && !allowedRoles.includes(role)) {
     return <Navigate to={`/${role}/dashboard`} replace />;
   }
+
+  if (isFieldWorker && !fieldWorkerMayOpen(pathname)) return <Navigate to="/staff/callouts" replace />;
 
   return <>{children}</>;
 }

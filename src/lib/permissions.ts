@@ -13,6 +13,11 @@ export const PERMISSIONS = [
   { key: "take_payment", label: "Take payment", description: "Take payment at the counter when handing over. Needs Shipping too." },
 ] as const;
 
-export type Permission = (typeof PERMISSIONS)[number]["key"];
+// field_work isn't in the list above: it makes a staff member a "Field worker", which is set
+// as a role from the People screens, never per team.
+export type Permission = (typeof PERMISSIONS)[number]["key"] | "field_work";
 
-export const PERMISSION_LABEL: Record<Permission, string> = Object.fromEntries(PERMISSIONS.map((p) => [p.key, p.label])) as Record<Permission, string>;
+export const PERMISSION_LABEL: Record<Permission, string> = {
+  ...(Object.fromEntries(PERMISSIONS.map((p) => [p.key, p.label])) as Record<(typeof PERMISSIONS)[number]["key"], string>),
+  field_work: "Field worker",
+};

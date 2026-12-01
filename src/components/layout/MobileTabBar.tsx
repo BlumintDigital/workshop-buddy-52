@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useNavCounts } from "@/hooks/useNavCounts";
-import { isItemActive, tabBarItems } from "@/lib/navigation";
+import { isItemActive, navKey, tabBarItems } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 /**
@@ -16,13 +16,13 @@ import { cn } from "@/lib/utils";
 export function MobileTabBar() {
   const { role } = useAuth();
   const { flags } = useFeatureFlags();
-  const { has } = usePermissions();
+  const { has, isFieldWorker } = usePermissions();
   const counts = useNavCounts();
   const { setOpenMobile, openMobile } = useSidebar();
   const { pathname } = useLocation();
 
   if (!role) return null;
-  const items = tabBarItems(role, flags, has);
+  const items = tabBarItems(navKey(role, isFieldWorker), flags, has);
   const anyActive = items.some((item) => isItemActive(item, pathname));
 
   const tabClass = (active: boolean) =>

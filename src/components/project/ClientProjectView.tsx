@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { JobStatusPill, StatusPill } from "@/components/dashboard/StatusPill";
 import StageTracker from "@/components/project/StageTracker";
+import { CalloutStatusPill } from "@/components/callouts/CalloutStatusPill";
 import ProjectFiles from "@/components/project/ProjectFiles";
 import ProjectConversation from "@/components/project/ProjectConversation";
 import ClientQuotes from "@/components/project/ClientQuotes";
@@ -31,6 +32,7 @@ export interface ClientProject extends IntakeFields {
   created_at: string;
   client_id: string | null;
   assigned_staff_id: string | null;
+  is_callout?: boolean;
 }
 
 /**
@@ -81,7 +83,7 @@ export default function ClientProjectView({ project, onStatusChange }: { project
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded bg-primary-soft px-2 py-0.5 font-mono text-sm font-medium text-primary">{project.ref}</span>
-          <JobStatusPill status={project.status} />
+          {project.is_callout ? <CalloutStatusPill status={project.status} /> : <JobStatusPill status={project.status} />}
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">{project.title}</h1>
         {project.description && <p className="max-w-prose whitespace-pre-line text-sm text-muted-foreground">{project.description}</p>}
@@ -93,7 +95,7 @@ export default function ClientProjectView({ project, onStatusChange }: { project
 
       <Card>
         <CardContent className="pt-6">
-          <StageTracker status={project.status} dates={stageDates} />
+          <StageTracker status={project.status} dates={stageDates} callout={project.is_callout} />
         </CardContent>
       </Card>
 
