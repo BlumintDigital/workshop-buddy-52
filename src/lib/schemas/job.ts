@@ -13,14 +13,14 @@ export const jobEditSchema = z.object({
     .positive("Estimated hours must be greater than 0")
     .optional()
     .nullable(),
-  assigned_staff_id: z.string().uuid().optional().nullable(),
-  client_id: z.string().uuid().optional().nullable(),
+  assigned_staff_id: z.guid().optional().nullable(),
+  client_id: z.guid().optional().nullable(),
 });
 
 export const taskSchema = z.object({
   title: z.string().min(1, "Task title is required"),
   description: z.string().optional(),
-  assigned_to: z.string().uuid().optional().nullable(),
+  assigned_to: z.guid().optional().nullable(),
   status: z.enum(JOB_STATUSES),
   due_date: z.string().optional().nullable(),
   value: z.number().min(0),
