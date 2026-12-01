@@ -33,6 +33,7 @@ type WaitingQuote = { id: string; job_id: string; kind: string; number: number; 
 
 const REQUEST_STATE: Record<string, { label: string; tone: StatusTone }> = {
   pending: { label: "Waiting for the workshop", tone: "info" },
+  approved: { label: "Accepted: bring it in", tone: "success" },
   declined: { label: "Declined by the workshop", tone: "danger" },
 };
 
@@ -76,7 +77,7 @@ export default function ClientJobs() {
         .from("client_requests")
         .select("id, request_type, title, description, preferred_date, status, decline_reason, created_at, reviewed_at")
         .eq("client_id", user.id)
-        .or(`status.eq.pending,and(status.eq.declined,reviewed_at.gte.${monthAgo})`)
+        .or(`status.in.(pending,approved),and(status.eq.declined,reviewed_at.gte.${monthAgo})`)
         .order("created_at", { ascending: false }),
     ]);
     const rows = (j.data ?? []) as Project[];
@@ -186,6 +187,12 @@ export default function ClientJobs() {
                       <StatusPill tone={state.tone}>{state.label}</StatusPill>
                     </div>
                     {r.status === "declined" && r.decline_reason && <p className="rounded-md bg-secondary px-3 py-2 text-sm">Workshop's reason: {r.decline_reason}</p>}
+                    {r.status === "approved" && (
+                      <p className="text-sm">
+                        Please bring it in at the time we booked.{" "}
+                        <Link to="/client/appointments" className="font-medium text-primary hover:underline">See your appointments</Link>
+                      </p>
+                    )}
                     {r.status === "pending" && (
                       <Button size="sm" variant="ghost" onClick={() => void cancelRequest(r)}>
                         Cancel request

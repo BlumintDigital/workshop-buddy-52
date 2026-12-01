@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useFeature } from "@/hooks/useFeatureFlags";
+import { findAssets, type Asset } from "@/hooks/useAssets";
+import { assetSummary } from "@/lib/industry";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -31,8 +34,16 @@ export default function NewRequestDialog({ open, onOpenChange, onCreated, asset,
   const [priority, setPriority] = useState("medium");
   const [preferredDate, setPreferredDate] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const assetsOn = useFeature("assets");
+  const [myAssets, setMyAssets] = useState<Asset[]>([]);
+  const [assetId, setAssetId] = useState("");
+  useEffect(() => {
+    if (!open || asset || !assetsOn || !user) return;
+    void findAssets({ clientId: user.id }).then(setMyAssets);
+  }, [open, asset, assetsOn, user]);
 
   const reset = () => {
+    setAssetId("");
     setType(asset ? "job" : "quote");
     setTitle(initialTitle ?? "");
     setDescription("");
@@ -54,7 +65,7 @@ export default function NewRequestDialog({ open, onOpenChange, onCreated, asset,
       description: description.trim() || null,
       priority,
       preferred_date: preferredDate || null,
-      asset_id: asset?.id ?? null,
+      asset_id: asset?.id ?? (assetId || null),
     });
     setSubmitting(false);
     if (error) {
@@ -110,6 +121,19 @@ export default function NewRequestDialog({ open, onOpenChange, onCreated, asset,
             <Input id="f-title" value={title} onChange={(e) => setTitle(e.target.value.slice(0, 120))} placeholder="e.g. Lathe spindle rebuild" />
             <p className="mt-1 text-xs text-muted-foreground text-right">{title.length}/120</p>
           </div>
+
+          {!asset && myAssets.length > 0 && (
+            <div>
+              <Label htmlFor="f-request-asset">Which one is it for? (optional)</Label>
+              <Select value={assetId || "none"} onValueChange={(v) => setAssetId(v === "none" ? "" : v)}>
+                <SelectTrigger id="f-request-asset"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Not listed</SelectItem>
+                  {myAssets.map((a) => <SelectItem key={a.id} value={a.id}>{assetSummary(a)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div>
             <Label htmlFor="f-details">Details</Label>
