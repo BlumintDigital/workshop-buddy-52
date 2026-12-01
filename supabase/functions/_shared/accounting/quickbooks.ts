@@ -194,6 +194,12 @@ export const quickbooks: AccountingProvider = {
     return { id: String(saved.Payment.Id) };
   },
 
+  async voidPayment(ctx, payment) {
+    const current = (await api(ctx, "GET", `payment/${payment.id}`, undefined, "Reading the payment"))?.Payment;
+    if (!current) return;
+    await api(ctx, "POST", "payment?operation=delete", { Id: current.Id, SyncToken: current.SyncToken }, "Removing the payment");
+  },
+
   async getInvoiceStatus(ctx, invoice) {
     const current = (await api(ctx, "GET", `invoice/${invoice.id}`, undefined, "Checking the invoice"))?.Invoice;
     const total = Number(current?.TotalAmt ?? 0);

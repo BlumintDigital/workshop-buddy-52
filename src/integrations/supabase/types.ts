@@ -1090,6 +1090,50 @@ export type Database = {
           },
         ];
       };
+      invoice_events: {
+        Row: {
+          actor_id: string | null;
+          created_at: string;
+          from_status: string | null;
+          id: number;
+          invoice_id: string;
+          kind: string;
+          reason: string | null;
+          source: string | null;
+          to_status: string | null;
+        };
+        Insert: {
+          actor_id?: string | null;
+          created_at?: string;
+          from_status?: string | null;
+          id?: never;
+          invoice_id: string;
+          kind?: string;
+          reason?: string | null;
+          source?: string | null;
+          to_status?: string | null;
+        };
+        Update: {
+          actor_id?: string | null;
+          created_at?: string;
+          from_status?: string | null;
+          id?: never;
+          invoice_id?: string;
+          kind?: string;
+          reason?: string | null;
+          source?: string | null;
+          to_status?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "invoice_events_invoice_id_fkey";
+            columns: ["invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       invoices: {
         Row: {
           auto_drafted: boolean;
@@ -1106,6 +1150,7 @@ export type Database = {
           fx_rate: number;
           id: string;
           invoice_number: string;
+          is_demo: boolean;
           job_id: string | null;
           notes: string | null;
           paid_at: string | null;
@@ -1133,6 +1178,7 @@ export type Database = {
           fx_rate?: number;
           id?: string;
           invoice_number: string;
+          is_demo?: boolean;
           job_id?: string | null;
           notes?: string | null;
           paid_at?: string | null;
@@ -1160,6 +1206,7 @@ export type Database = {
           fx_rate?: number;
           id?: string;
           invoice_number?: string;
+          is_demo?: boolean;
           job_id?: string | null;
           notes?: string | null;
           paid_at?: string | null;
@@ -2752,8 +2799,11 @@ export type Database = {
           brand_primary_hsl: string | null;
           contact_email: string | null;
           currency: string | null;
+          default_payment_instructions: string | null;
           default_tax_rate: number | null;
           email_notifications_enabled: boolean | null;
+          payment_terms_days: number;
+          vat_number: string | null;
           enabled_currencies: string[];
           enabled_industries: string[];
           feature_flags: Json | null;
@@ -2782,8 +2832,11 @@ export type Database = {
           brand_primary_hsl?: string | null;
           contact_email?: string | null;
           currency?: string | null;
+          default_payment_instructions?: string | null;
           default_tax_rate?: number | null;
           email_notifications_enabled?: boolean | null;
+          payment_terms_days?: number;
+          vat_number?: string | null;
           enabled_currencies?: string[];
           enabled_industries?: string[];
           feature_flags?: Json | null;
@@ -2812,8 +2865,11 @@ export type Database = {
           brand_primary_hsl?: string | null;
           contact_email?: string | null;
           currency?: string | null;
+          default_payment_instructions?: string | null;
           default_tax_rate?: number | null;
           email_notifications_enabled?: boolean | null;
+          payment_terms_days?: number;
+          vat_number?: string | null;
           enabled_currencies?: string[];
           enabled_industries?: string[];
           feature_flags?: Json | null;
@@ -2847,6 +2903,7 @@ export type Database = {
           brand_primary_hsl: string | null;
           contact_email: string | null;
           currency: string | null;
+          default_tax_rate: number | null;
           enabled_currencies: string[] | null;
           id: number | null;
           industry: string | null;
@@ -2854,6 +2911,7 @@ export type Database = {
           logo_url: string | null;
           phone: string | null;
           vapid_public_key: string | null;
+          vat_number: string | null;
           workshop_name: string | null;
         };
         Relationships: [];
@@ -2975,6 +3033,7 @@ export type Database = {
         Returns: boolean;
       };
       can_bill: { Args: { _uid: string }; Returns: boolean };
+      clear_demo_invoices: { Args: Record<PropertyKey, never>; Returns: number };
       can_manage_assets: { Args: { _uid: string }; Returns: boolean };
       can_quote: { Args: { _user_id: string }; Returns: boolean };
       can_run_job: { Args: { _user_id: string }; Returns: boolean };
@@ -3125,6 +3184,7 @@ export type Database = {
           brand_primary_hsl: string;
           contact_email: string;
           currency: string;
+          default_tax_rate: number;
           enabled_currencies: string[];
           id: number;
           industry: string;
@@ -3132,6 +3192,7 @@ export type Database = {
           logo_url: string;
           phone: string;
           vapid_public_key: string;
+          vat_number: string;
           workshop_name: string;
         }[];
       };
@@ -3173,6 +3234,7 @@ export type Database = {
         };
         Returns: boolean;
       };
+      invoice_status_move_allowed: { Args: { _from: string; _to: string }; Returns: boolean };
       is_feature_enabled: { Args: { feature_key: string }; Returns: boolean };
       is_reserved_task_title: { Args: { _title: string }; Returns: boolean };
       is_storekeeper: { Args: { _user_id: string }; Returns: boolean };
@@ -3395,12 +3457,14 @@ export type Database = {
           status: string;
         }[];
       };
+      save_invoice: { Args: { _invoice_id: string; _header: Json; _items?: Json | null }; Returns: undefined };
       save_project_quote: {
         Args: { _fields: Json; _job_id: string; _kind: string; _lines: Json; _quote_id: string | null };
         Returns: string;
       };
       send_project_quote: { Args: { _quote_id: string }; Returns: string };
       session_verified: { Args: Record<PropertyKey, never>; Returns: boolean };
+      set_invoice_status: { Args: { _invoice_id: string; _status: string; _reason?: string | null }; Returns: undefined };
       set_feature_flag: {
         Args: { feature_enabled: boolean; feature_key: string };
         Returns: {
