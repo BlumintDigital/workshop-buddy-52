@@ -468,7 +468,7 @@ export default function JobDetail() {
           </CardContent>
         </Card>
 
-        <ProjectQuotes project={job} canQuote={canQuote} onChanged={reloadJob} />
+        <ProjectQuotes project={job} canQuote={canQuote} customerName={clientName !== "—" ? clientName : null} onChanged={reloadJob} />
 
         <ProjectTasks
           project={job}

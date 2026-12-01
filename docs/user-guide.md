@@ -301,11 +301,15 @@ Things to know:
 
 ### 5.3 Quotes and change requests
 
-- From a project in **Evaluation**, click **New quote**. Add lines (work or part, quantity and price), choose the currency, and optionally a discount (percentage or fixed, before tax, with a reason), a **Valid until** date and **Notes for the client**. Evaluation itself is free.
+- From a project in **Evaluation**, click **New quote**. Add lines (work or part, quantity and price), choose the currency, and optionally a **Valid until** date and **Notes for the client**. Quotes have no discount; add one on the invoice. Evaluation itself is free.
 - Save it as a draft, check it, then press **Send to client**. Shoplane emails the client a link to the quote, using the email on the project (one-off customers) or the client's own email. The message says who it went to. If there's no email, or emails are off, it says so: press **Share link** in the message to copy the link and send it yourself. The client can accept or decline from the link, or in their portal if they use it. Accepting moves the project to **Approved**.
+- Tax is added at your workshop's default tax rate. The client sees the subtotal, the tax and the total they'll be invoiced, in the portal, on the link page and in the email. The rate is fixed when the quote is sent.
+- **PDF** downloads the quote as a PDF, in the same layout as an invoice. Clients can download it from the portal too, for example to raise a purchase order.
+- After the **Valid until** date, the client can't accept the quote in the portal or by link. They're asked to get an updated quote. You can still record an acceptance you've agreed.
+- If the client declines, the next step panel shows the quote and their reason. Send a new quote, call the client, or close the project and arrange to return the item.
 - **Share link** — share a sent quote by secure link again, or with someone else. **Email it** (leave the address blank to use the email on file), or **Copy a link** to send by WhatsApp or text. They open it, see the lines and total, type their name and press **Approve** or **Decline**; no account needed. You're notified straight away, the project moves on, and the activity shows who decided by link. The link works until the quote's valid-until date (or 30 days), can only be used once, and making a new one stops the old one.
 - If the client tells you their decision by phone or email, use **Record acceptance** or **Record decline** so the project moves on. **Withdraw** takes back a quote you no longer stand by.
-- If the client agreed without a written quote, **Approve without a quote** moves the project straight to Approved.
+- If the client agreed without a written quote, **Approve without a quote** moves the project straight to Approved. Any quote still waiting for the client is withdrawn and its link stops working.
 - If the work changes after it has started, add a **Change request**: say **Why it's needed**, add the lines and any **Extra days needed**. An admin signs it off (**Sign off and send**, or **Don't approve**), then the client accepts or declines it, and the agreed total updates.
 - A quote or change request shows its status: **Draft**, **Waiting for admin sign-off**, **Waiting for client**, **Accepted**, **Declined** or **Withdrawn**. **Agreed with client** shows the running total of everything accepted.
 
@@ -499,7 +503,7 @@ The client portal is your window into the work the workshop is doing for you.
 
 **Your orders** is your home page:
 
-- **Quotes waiting for your decision**, with **See the lines and details**, accept, and **Decline** (with an optional reason, for example price or timing). **Keep quote** goes back without declining.
+- **Quotes waiting for your decision**, with the total including tax, **See the lines and details**, accept (you see every line and the total before you confirm), and **Decline** (with an optional reason, for example price or timing). **Keep quote** goes back without declining.
 - **In progress** — your projects and where each one is.
 - **Coming up** — your next appointments.
 - Invoices to pay, with links to **All projects**, **All invoices** and **All bookings**.
@@ -515,7 +519,7 @@ Open a project to see:
 
 - Where it is: Received, Evaluation, Quote, In progress, Quality check, Ready, Shipped.
 - The photos taken when your machine arrived (**Condition on arrival**).
-- **Quotes and changes** to **accept or decline**, with the total agreed so far. Telling the workshop why you declined helps them send a better option.
+- **Quotes and changes** to **accept or decline**, with the tax and total, a **Download PDF** button and the total agreed so far. You confirm an acceptance after checking the lines. A quote past its valid-until date can't be accepted: ask the workshop for an updated one. Telling the workshop why you declined helps them send a better option. After you decline, the project shows **Quote declined** until the workshop gets in touch.
 - **Messages** — the conversation with the workshop. Questions go straight to the team. You can add files too.
 - **Files** the workshop has shared with you.
 - **Invoices** for the project.

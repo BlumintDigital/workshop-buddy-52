@@ -1903,6 +1903,7 @@ export type Database = {
           sent_at: string | null;
           status: string;
           subtotal: number;
+          tax_rate: number | null;
           title: string;
           updated_at: string;
           valid_until: string | null;
@@ -1926,6 +1927,7 @@ export type Database = {
           sent_at?: string | null;
           status?: string;
           subtotal?: number;
+          tax_rate?: number | null;
           title?: string;
           updated_at?: string;
           valid_until?: string | null;
@@ -1949,6 +1951,7 @@ export type Database = {
           sent_at?: string | null;
           status?: string;
           subtotal?: number;
+          tax_rate?: number | null;
           title?: string;
           updated_at?: string;
           valid_until?: string | null;
@@ -3385,6 +3388,10 @@ export type Database = {
           id: string;
           status: string;
         }[];
+      };
+      save_project_quote: {
+        Args: { _fields: Json; _job_id: string; _kind: string; _lines: Json; _quote_id: string | null };
+        Returns: string;
       };
       send_project_quote: { Args: { _quote_id: string }; Returns: string };
       session_verified: { Args: Record<PropertyKey, never>; Returns: boolean };
