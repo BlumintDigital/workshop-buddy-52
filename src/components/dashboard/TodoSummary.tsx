@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
-import { CheckCircle2, ChevronRight } from "lucide-react";
+import { CheckCircle2, ChevronRight, ListTodo } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CardError } from "./CardError";
+import { IconChip } from "./Figures";
 import { Panel } from "./Panel";
 import { StatusPill, type StatusTone } from "./StatusPill";
 import type { TodoItem, TodoSeverity } from "@/lib/dashboardTodo";
@@ -29,9 +30,19 @@ interface TodoSummaryProps {
  */
 export function TodoSummary({ items, isLoading, isError, onRetry }: TodoSummaryProps) {
   const ready = !isLoading && !isError;
+  const total = items.reduce((sum, i) => sum + (i.count ?? 1), 0);
   return (
     <Panel
       title="To do"
+      icon={<IconChip icon={ListTodo} />}
+      badge={
+        ready && total > 0 ? (
+          <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+            {total}
+            <span className="sr-only"> waiting</span>
+          </span>
+        ) : undefined
+      }
       description={ready && items.length > 0 ? "Most urgent first. Each line opens the list behind it" : "What needs a decision or a chase"}
     >
       {isLoading ? (
