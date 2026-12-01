@@ -16,12 +16,13 @@ export interface WrapperOpts {
 }
 
 export function wrapEmail(o: WrapperOpts): string {
-  const cta = o.ctaUrl && o.ctaLabel
+  const url = o.ctaUrl ? escapeHtml(o.ctaUrl) : "";
+  const cta = url && o.ctaLabel
     ? `<tr><td align="center" style="padding:8px 0 4px">
-         <a href="${o.ctaUrl}" style="display:inline-block;background:#3f6b52;color:#ffffff;padding:13px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif">${o.ctaLabel}</a>
+         <a href="${url}" style="display:inline-block;background:#3f6b52;color:#ffffff;padding:13px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif">${o.ctaLabel}</a>
        </td></tr>
        <tr><td align="center" style="padding:10px 0 0;color:#94a3b8;font-size:12px;font-family:system-ui,sans-serif">
-         If the button doesn't work, paste this link: <br/><a href="${o.ctaUrl}" style="color:#3f6b52;word-break:break-all">${o.ctaUrl}</a>
+         If the button doesn't work, paste this link: <br/><a href="${url}" style="color:#3f6b52;word-break:break-all">${url}</a>
        </td></tr>`
     : "";
   const footnote = o.footnoteHtml

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   appointmentEmail,
+  invoiceSentEmail,
   projectStatusEmail,
   quoteRecipient,
   readyToShipEmail,
@@ -41,6 +42,17 @@ describe("client emails written from database rows", () => {
     expect(appointmentEmail({ ...a, status: "pending" })).toBeNull();
     expect(appointmentEmail({ ...a, status: "cancelled" })!.subject).toBe("Booking cancelled: MOT");
     expect(appointmentEmail({ ...a, status: "confirmed" })!.html).toContain("2 Dec 2026");
+  });
+  it("escapes the link once, in href and text", () => {
+    const { html } = projectStatusEmail({ title: "Pump", status: "review" }, `https://x/p?a=1&b="><script>`);
+    expect(html).not.toContain("<script>");
+    expect(html).toContain('href="https://x/p?a=1&amp;b=&quot;&gt;&lt;script&gt;"');
+    expect(html).not.toContain("&amp;amp;");
+  });
+  it("an invoice reminder only changes the subject", () => {
+    const i = { invoice_number: "INV-1", total: 10, currency: "GBP" };
+    expect(invoiceSentEmail(i, "l").subject).toBe("Invoice INV-1");
+    expect(invoiceSentEmail(i, "l", true).subject).toBe("Invoice INV-1 reminder");
   });
   it("hand-over detail comes from the shipment", () => {
     expect(shippedEmail({ title: "Pump" }, { method: "pickup", collector_name: "Ann" }, "l").html).toContain("Collected by Ann");

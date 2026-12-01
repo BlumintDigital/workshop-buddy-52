@@ -8,9 +8,9 @@ export type InvoiceToNotify = { id: string; client_id: string; invoice_number: s
  * setting), then push (best-effort, 12s timeout so the caller never hangs). skipEmail when the
  * connected accounting system emails the invoice itself. Used by "Send to client" and
  * "Remind client" on the invoice page, and by callout sign-off. send-email writes the email
- * itself from the invoice (mode invoice_sent).
+ * itself from the invoice (mode invoice_sent); `reminder` makes its subject "Invoice N reminder".
  */
-export async function notifyClientOfInvoice(invoice: InvoiceToNotify, title: string, body: string, skipEmail = false) {
+export async function notifyClientOfInvoice(invoice: InvoiceToNotify, title: string, body: string, skipEmail = false, reminder = false) {
   const link = `/invoices/${invoice.id}`;
 
   let inAppOk = false;
@@ -21,7 +21,7 @@ export async function notifyClientOfInvoice(invoice: InvoiceToNotify, title: str
     /* ignore */
   }
 
-  const email: EmailOutcome | null = skipEmail ? null : await sendClientEmail({ mode: "invoice_sent", invoice_id: invoice.id });
+  const email: EmailOutcome | null = skipEmail ? null : await sendClientEmail({ mode: "invoice_sent", invoice_id: invoice.id, reminder });
 
   let pushSent = 0;
   try {

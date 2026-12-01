@@ -5,7 +5,7 @@ export type EmailOutcome = "sent" | "skipped" | "failed";
 export type ClientEmailRequest =
   | { mode: "project_status" | "ready_to_ship" | "shipped"; job_id: string }
   | { mode: "appointment" | "request_approved"; appointment_id: string }
-  | { mode: "invoice_sent"; invoice_id: string };
+  | { mode: "invoice_sent"; invoice_id: string; reminder?: boolean };
 
 /**
  * Emails a client through the send-email Edge Function (Resend). The server checks the sender

@@ -18,6 +18,15 @@ const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
+/** scheme://host[:port] of an origin, or "" if it isn't a URL. */
+function safeOrigin(value: string | undefined): string {
+  try {
+    return value && value !== "*" ? new URL(value).origin : "";
+  } catch {
+    return "";
+  }
+}
+
 const CLIENT_MODES = ["project_status", "ready_to_ship", "shipped", "appointment", "request_approved"];
 
 /**
@@ -33,7 +42,7 @@ async function buildClientEmail(db: any, mode: string, body: any, site: string):
     if (!a) return null;
     return withClient(a.client_id, mode === "appointment"
       ? appointmentEmail(a)
-      : a.status === "cancelled" ? null : requestApprovedEmail(a, `${site}/appointments/${a.id}`));
+      : a.status === "confirmed" ? requestApprovedEmail(a, `${site}/appointments/${a.id}`) : null);
   }
   const { data: j } = await db.from("jobs").select("id, ref, title, status, client_id")
     .eq("id", String(body.job_id ?? "")).maybeSingle();
@@ -263,8 +272,9 @@ serve(async (req) => {
     const hasAnyPermission = async (perms: string[]) => roleRow?.role === "staff" &&
       (await Promise.all(perms.map((p) => supabase.rpc("has_permission", { _user_id: user.id, _permission: p }))))
         .some((r) => r.data === true);
-    // The app's own address for links: the configured site, else the caller's origin if it's an allowed one.
-    const site = (Deno.env.get("PUBLIC_SITE_URL") || cors["Access-Control-Allow-Origin"] || "").replace(/\/$/, "");
+    // The app's own address for links: the configured site; failing that, only the origin part of
+    // the caller's allowed origin (never a path or anything else from the request).
+    const site = (Deno.env.get("PUBLIC_SITE_URL") || "").replace(/\/$/, "") || safeOrigin(cors["Access-Control-Allow-Origin"]);
     // on_my_way: someone going on a callout tells the customer. The server picks the
     // recipient (the portal client, or the walk-in's email) and writes the email.
     if (mode === "on_my_way") {
@@ -334,7 +344,7 @@ serve(async (req) => {
       allowed = may && !!i && !!i.client_id && ["sent", "overdue"].includes(i.status);
       if (allowed) {
         recipientId = i.client_id;
-        ({ subject, html } = invoiceSentEmail(i, `${site}/invoices/${i.id}`));
+        ({ subject, html } = invoiceSentEmail(i, `${site}/invoices/${i.id}`, body.reminder === true));
       }
     } else if (!internal && CLIENT_MODES.includes(mode)) {
       // Client updates from the client-facing teams (shipping, reception, project planning).
@@ -422,6 +432,8 @@ serve(async (req) => {
     );
   }
 
+  // Subjects carry database text (titles, refs): never let a line break into the header.
+  subject = subject.replace(/[\r\n]+/g, " ");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {

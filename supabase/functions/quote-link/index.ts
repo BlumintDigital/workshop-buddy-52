@@ -27,7 +27,7 @@ function emailHtml(o: { workshop: string; label: string; title: string; total: s
     headline: "Your quote is ready to approve",
     bodyHtml: `${escapeHtml(o.title)}<br><strong>${escapeHtml(o.label)} · ${escapeHtml(o.total)}</strong>${o.validUntil ? `<br>Valid until ${escapeHtml(o.validUntil)}` : ""}`,
     ctaLabel: "View and approve the quote",
-    ctaUrl: escapeHtml(o.url),
+    ctaUrl: o.url,
     footnoteHtml: `You don't need an account. Open the link, check the lines and press Approve or Decline. If you have questions, call ${escapeHtml(o.workshop)}.`,
   });
 }

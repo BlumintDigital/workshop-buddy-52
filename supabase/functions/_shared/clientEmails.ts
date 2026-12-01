@@ -145,10 +145,11 @@ export function requestApprovedEmail(a: Appointment, link: string): ClientEmail 
   };
 }
 
-export function invoiceSentEmail(i: { invoice_number: string; total: number; currency: string | null }, link: string): ClientEmail {
+/** A sent invoice; `reminder` only changes the subject. */
+export function invoiceSentEmail(i: { invoice_number: string; total: number; currency: string | null }, link: string, reminder = false): ClientEmail {
   const amount = `${i.currency || "USD"} ${Number(i.total || 0).toFixed(2)}`;
   return {
-    subject: `Invoice ${i.invoice_number}`,
+    subject: `Invoice ${i.invoice_number}${reminder ? " reminder" : ""}`,
     html: wrapEmail({
       preheader: `Invoice ${i.invoice_number} for ${amount} is ready.`,
       eyebrow: `Invoice ${i.invoice_number}`,
