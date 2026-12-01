@@ -55,6 +55,8 @@ function describe(e: EventRow, names: Record<string, string>, callout = false): 
       return { label: `${str(d.label) ?? "Quote"} link opened by the customer`, tone: "neutral" };
     case "change_request":
       return { label: `Change request ${str(d.label) ?? ""} ${str(d.action) ?? "updated"}`.trim(), tone: "neutral" };
+    case "work_planned":
+      return { label: `Work planned from ${str(d.label) ?? "the quote"}`, sub: `${Number(d.tasks) || 0} tasks, ${Number(d.parts) || 0} parts`, tone: "neutral" };
     case "intake_edited":
       return { label: "Intake details corrected", tone: "neutral" };
     case "authorised":

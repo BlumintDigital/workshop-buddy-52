@@ -1469,6 +1469,7 @@ export type Database = {
           id: string;
           job_id: string;
           order_index: number | null;
+          quote_item_id: string | null;
           rework_of: string | null;
           status: string;
           title: string;
@@ -1487,6 +1488,7 @@ export type Database = {
           id?: string;
           job_id: string;
           order_index?: number | null;
+          quote_item_id?: string | null;
           rework_of?: string | null;
           status?: string;
           title: string;
@@ -1505,6 +1507,7 @@ export type Database = {
           id?: string;
           job_id?: string;
           order_index?: number | null;
+          quote_item_id?: string | null;
           rework_of?: string | null;
           status?: string;
           title?: string;
@@ -1531,6 +1534,13 @@ export type Database = {
             columns: ["job_id"];
             isOneToOne: false;
             referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "job_tasks_quote_item_id_fkey";
+            columns: ["quote_item_id"];
+            isOneToOne: false;
+            referencedRelation: "project_quote_items";
             referencedColumns: ["id"];
           },
           {
@@ -2546,6 +2556,7 @@ export type Database = {
           item_id: string | null;
           quantity: number;
           quantity_issued: number;
+          quote_item_id: string | null;
           request_id: string;
           status: string;
         };
@@ -2556,6 +2567,7 @@ export type Database = {
           item_id?: string | null;
           quantity: number;
           quantity_issued?: number;
+          quote_item_id?: string | null;
           request_id: string;
           status?: string;
         };
@@ -2566,6 +2578,7 @@ export type Database = {
           item_id?: string | null;
           quantity?: number;
           quantity_issued?: number;
+          quote_item_id?: string | null;
           request_id?: string;
           status?: string;
         };
@@ -2575,6 +2588,13 @@ export type Database = {
             columns: ["item_id"];
             isOneToOne: false;
             referencedRelation: "inventory_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_request_items_quote_item_id_fkey";
+            columns: ["quote_item_id"];
+            isOneToOne: false;
+            referencedRelation: "project_quote_items";
             referencedColumns: ["id"];
           },
           {
@@ -3583,6 +3603,10 @@ export type Database = {
           valid: boolean;
         }[];
       };
+      plan_work_from_quote: {
+        Args: { _parts?: Json; _quote_id: string; _tasks?: Json };
+        Returns: Json;
+      };
       refresh_stock_request: {
         Args: { _request_id: string };
         Returns: undefined;
@@ -3658,6 +3682,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      shop_board: { Args: Record<PropertyKey, never>; Returns: Json };
       start_quality_check: { Args: { _job_id: string }; Returns: string };
       start_task_timer: { Args: { _task_id: string }; Returns: string };
       stop_task_timer: { Args: Record<PropertyKey, never>; Returns: number };

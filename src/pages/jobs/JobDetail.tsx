@@ -35,6 +35,7 @@ import ClientProjectView from "@/components/project/ClientProjectView";
 import { JobStatusPill } from "@/components/dashboard/StatusPill";
 import { manualStatusOptions, projectPath, projectsListPath, projectStatusLabel } from "@/lib/projects";
 import ProjectQuotes from "@/components/project/ProjectQuotes";
+import QuoteWorkPrompt from "@/components/project/QuoteWorkPrompt";
 import ProjectStageActions from "@/components/project/ProjectStageActions";
 import IntakeDetails from "@/components/project/IntakeDetails";
 import { useBreadcrumbLabel } from "@/lib/breadcrumbs";
@@ -80,6 +81,8 @@ export default function JobDetail() {
   const canPlan = canEdit || has("planning");
   const canQuote = canEdit || has("reception") || has("planning");
   const canQuality = canEdit || has("quality");
+  // Bumped when tasks and parts are made from a quote, so the parts list reloads.
+  const [partsVersion, setPartsVersion] = useState(0);
   const isStores = has("inventory");
   const [receivedBy, setReceivedBy] = useState<string | undefined>();
   const canAddUpdate = role === "admin" || role === "manager" || role === "staff";
@@ -472,6 +475,8 @@ export default function JobDetail() {
 
         <ProjectQuotes project={job} canQuote={canQuote} customerName={clientName !== "—" ? clientName : null} onChanged={reloadJob} />
 
+        <QuoteWorkPrompt project={job} canPlan={canPlan} onPlanned={() => setPartsVersion((v) => v + 1)} />
+
         <ProjectTasks
           project={job}
           canPlan={canPlan}
@@ -479,7 +484,7 @@ export default function JobDetail() {
           onOpenTask={(task) => { setViewTask(task); setNewTaskNote(""); fetchTaskDetails(task.id); }}
         />
 
-        <FeatureGate feature="inventory"><ProjectParts project={job} isStores={isStores} onChanged={reloadJob} /></FeatureGate>
+        <FeatureGate feature="inventory"><ProjectParts key={partsVersion} project={job} isStores={isStores} onChanged={reloadJob} /></FeatureGate>
 
         <ProjectConversation
           project={job}
