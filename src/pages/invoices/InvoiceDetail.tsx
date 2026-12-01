@@ -22,7 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { toast } from "sonner";
 import { friendlyErrorMessage, friendlyErrorMessageSync } from "@/lib/friendlyError";
-import { sendEmail, invoiceSentEmailHtml } from "@/lib/email";
+import { sendEmail, emailOutcomeNote, invoiceSentEmailHtml } from "@/lib/email";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useCurrency } from "@/hooks/useCurrency";
 import InvoicePdfVersions from "@/components/invoices/InvoicePdfVersions";
@@ -248,20 +248,16 @@ export default function InvoiceDetail() {
     } catch { /* ignore */ }
 
     // 2) Email — via send-email edge function (server resolves recipient)
-    let emailOk = false;
-    if (!skipEmail) try {
-      await sendEmail({
-        to_user_id: invoice.client_id,
-        subject: title,
-        html: invoiceSentEmailHtml(
-          invoice.invoice_number,
-          Number(invoice.total) || 0,
-          invoice.currency || "USD",
-          `${window.location.origin}${link}`,
-        ),
-      });
-      emailOk = true;
-    } catch { /* swallow */ }
+    const email = skipEmail ? null : await sendEmail({
+      to_user_id: invoice.client_id,
+      subject: title,
+      html: invoiceSentEmailHtml(
+        invoice.invoice_number,
+        Number(invoice.total) || 0,
+        invoice.currency || "USD",
+        `${window.location.origin}${link}`,
+      ),
+    });
 
     // 3) Push — best-effort with 12s timeout so the button never hangs
     let pushSent = 0;
@@ -278,11 +274,14 @@ export default function InvoiceDetail() {
 
     const channels: string[] = [];
     if (inAppOk) channels.push("in-app");
-    if (emailOk) channels.push("email");
+    if (email === "sent") channels.push("email");
     if (pushSent > 0) channels.push(`push (${pushSent})`);
-    if (skipEmail && accounting) channels.push(`email from ${PROVIDER_LABEL[accounting.provider]}`);
-    if (channels.length === 0) toast.error("Couldn't notify the client. Please try again.");
-    else toast.success(`Client notified via ${channels.join(", ")}.`);
+    // The accounting sync sends that email later, so don't claim it went yet.
+    const later = skipEmail && accounting ? ` ${PROVIDER_LABEL[accounting.provider]} will email it once the invoice syncs.` : "";
+    const note = email ? emailOutcomeNote(email) : "";
+    if (channels.length === 0) toast.error(`Couldn't notify the client. ${note || "Please try again."}`);
+    else if (note) toast.warning(`Client notified via ${channels.join(", ")}. ${note}`);
+    else toast.success(`Client notified via ${channels.join(", ")}.${later}`);
   };
 
   // Explicit Send/Resend to client: marks status `sent`, then notifies via in-app + email (+ push best-effort).

@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
-import { sendEmail, readyToShipEmailHtml, shippedEmailHtml } from "@/lib/email";
+import { sendEmail, emailOutcomeNote, readyToShipEmailHtml, shippedEmailHtml } from "@/lib/email";
 import { projectPath } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 import { billingState, fetchBillingStatus, fetchHandoverPayment, type BillingStatus, type HandoverPayment } from "@/lib/billing";
@@ -53,16 +53,20 @@ export function NotifyDialog({ project, onClose, onDone }: { project: ProjectRef
   const send = async () => {
     setSaving(true);
     const { error } = await supabase.rpc("notify_ready_to_ship", { _job_id: project.id, _message: message.trim() || undefined });
-    setSaving(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      setSaving(false);
+      return toast.error(error.message);
+    }
     if (project.client_id) {
-      sendEmail({
+      const email = await sendEmail({
         to_user_id: project.client_id,
         subject: `Ready: ${project.ref} · ${project.title}`,
         html: readyToShipEmailHtml(`${project.ref} · ${project.title}`, `${window.location.origin}${projectPath(project.id)}`, message.trim() || undefined),
-      }).catch(() => {});
-    }
-    toast.success(project.client_id ? "The client has been told it's ready" : "Marked as told. This is a walk-in customer, so call them.");
+      });
+      // The in-app notification always goes; say so when the email didn't.
+      if (email === "sent") toast.success("The client has been told it's ready, in the app and by email.");
+      else toast.warning(`The client has been told in the app. ${emailOutcomeNote(email)}`);
+    } else toast.success("Marked as told. This is a walk-in customer, so call them.");
     onDone();
   };
   return (
@@ -168,7 +172,7 @@ export function ChoiceDialog({ projectId, current, byStaff, onClose, onDone }: {
 /** Record the handover: who collected it (and the signed ticket), or the courier and tracking. */
 export function ShipDialog({ project, shipment, onClose, onDone }: { project: ProjectRef; shipment: Shipment; onClose: () => void; onDone: () => void }) {
   const { user, role } = useAuth();
-  const { currency } = useCurrency();
+  const { currency, format } = useCurrency();
   const [method, setMethod] = useState<"pickup" | "courier">(shipment.method ?? "pickup");
   const [f, setF] = useState({ collector_name: "", collector_id_number: "", collector_phone: "", vehicle_make: "", vehicle_registration: "", carrier: "", tracking_number: "", tracking_url: "", shipping_cost: "" });
   const [files, setFiles] = useState<File[]>([]);
@@ -190,7 +194,7 @@ export function ShipDialog({ project, shipment, onClose, onDone }: { project: Pr
     if (method === "courier" && f.tracking_url && !/^https?:\/\//i.test(f.tracking_url)) return toast.error("The tracking link must start with https://");
     if (needsReason && !unpaidReason.trim()) return toast.error("Say why it's leaving before it's paid for");
     setSaving(true);
-    const { data: shippedNow, error } = await supabase.rpc("mark_shipped", { _job_id: project.id, _d: { method, ...f, currency }, _reason: needsReason ? unpaidReason.trim() : undefined });
+    const { data: shippedNow, error } = await supabase.rpc("mark_shipped", { _job_id: project.id, _d: { method, ...f, shipping_cost: method === "courier" ? f.shipping_cost : "", currency }, _reason: needsReason ? unpaidReason.trim() : undefined });
     if (error) {
       setSaving(false);
       return toast.error(error.message);
@@ -241,6 +245,7 @@ export function ShipDialog({ project, shipment, onClose, onDone }: { project: Pr
               <p className="text-sm font-medium text-foreground">
                 {needsReason || pay.blocked ? pay.label.replace(/\.$/, "") : pay.label}
                 {billing?.status?.invoice_number ? ` · ${billing.status.invoice_number}` : ""}
+                {Number(billing?.status?.outstanding) > 0 ? ` · ${format(Number(billing?.status?.outstanding), billing?.status?.currency ?? undefined)} still owed` : ""}
                 {pay.blocked
                   ? `. This workshop needs payment before hand-over. ${override ? "As an admin, you can let it go if you say why." : "Confirm the payment on the invoice, or ask an admin."}`
                   : needsReason
@@ -308,7 +313,8 @@ export function ShipDialog({ project, shipment, onClose, onDone }: { project: Pr
               </div>
               <div>
                 <Label htmlFor="f-ship-cost">Shipping cost ({currency})</Label>
-                <Input id="f-ship-cost" type="number" min={0} step={0.01} value={f.shipping_cost} onChange={(e) => set("shipping_cost", e.target.value)} />
+                <Input id="f-ship-cost" type="number" min={0} step={0.01} value={f.shipping_cost} onChange={(e) => set("shipping_cost", e.target.value)} aria-describedby="f-ship-cost-help" />
+                <p id="f-ship-cost-help" className="mt-1 text-xs text-muted-foreground">Billing gets a note so they can charge it.</p>
               </div>
             </div>
           )}

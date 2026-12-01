@@ -47,7 +47,7 @@ const STATUS: Record<Run["status"], { tone: StatusTone; label: string }> = {
 };
 
 /** Settings > Notifications: the automatic reminder switches, recent runs and failed sends. Admins only. */
-export default function AutomaticReminders() {
+export default function AutomaticReminders({ emailOn = true }: { emailOn?: boolean }) {
   const { role } = useAuth();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -85,6 +85,11 @@ export default function AutomaticReminders() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
+        {!emailOn && (
+          <p role="alert" className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm font-medium text-foreground">
+            Email is off, so no reminders are sent, even when a switch here is on. Turn email on in the Email section.
+          </p>
+        )}
         {RECIPES.map((def) => {
           const r = recipes.find((x) => x.recipe === def.id);
           if (!r) return null;
