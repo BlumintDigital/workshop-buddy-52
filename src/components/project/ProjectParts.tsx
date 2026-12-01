@@ -144,7 +144,7 @@ export default function ProjectParts({ project, isStores, onChanged }: { project
                         </span>
                         <span className="flex shrink-0 items-center gap-1">
                           <StatusPill tone={(LINE[l.status] ?? LINE.open).tone}>{(LINE[l.status] ?? LINE.open).label}</StatusPill>
-                          {l.status === "open" && (isStores || (user && r.requested_by === user.id)) && (
+                          {l.status === "open" && (isStores || (user && r.requested_by === user.id && Number(l.quantity_issued) === 0)) && (
                             <Button size="sm" variant="ghost" onClick={() => void cancelLine(l)}>
                               Cancel<span className="sr-only"> {l.description}</span>
                             </Button>

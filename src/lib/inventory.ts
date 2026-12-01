@@ -17,5 +17,6 @@ export const projectCost = (m: Movement, currentUnitCost: number | string | null
 
 /** Purchase order lines where more is entered than is still to come. */
 export function overReceived<L extends { id?: string; quantity: number; quantity_received: number }>(lines: L[], entered: Record<string, string>): L[] {
-  return lines.filter((l) => Number(entered[l.id!] ?? 0) > Math.max(l.quantity - l.quantity_received, 0));
+  // Compared at 3 decimals, so 0.3 still to come after receiving 0.1 + 0.2 isn't "over".
+  return lines.filter((l) => Number(formatQty(Number(entered[l.id!] ?? 0))) > Number(formatQty(Math.max(l.quantity - l.quantity_received, 0))));
 }

@@ -2042,6 +2042,7 @@ export type Database = {
           quote_file_path: string | null;
           received_at: string | null;
           status: string;
+          submitted_by: string | null;
           subtotal: number;
           supplier_id: string | null;
           updated_at: string;
@@ -2066,6 +2067,7 @@ export type Database = {
           quote_file_path?: string | null;
           received_at?: string | null;
           status?: string;
+          submitted_by?: string | null;
           subtotal?: number;
           supplier_id?: string | null;
           updated_at?: string;
@@ -2090,6 +2092,7 @@ export type Database = {
           quote_file_path?: string | null;
           received_at?: string | null;
           status?: string;
+          submitted_by?: string | null;
           subtotal?: number;
           supplier_id?: string | null;
           updated_at?: string;
@@ -3357,6 +3360,10 @@ export type Database = {
       };
       review_change_request: {
         Args: { _approve: boolean; _note?: string; _quote_id: string };
+        Returns: string;
+      };
+      save_purchase_order_draft: {
+        Args: { _fields: Json; _lines: Json; _po_id: string | null };
         Returns: string;
       };
       send_asset_reminders: {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -56,26 +56,25 @@ export default function RequestsSection({ canManage, suppliers }: { canManage: b
   const [issuing, setIssuing] = useState<{ request: Request; line: Line } | null>(null);
   const [ordering, setOrdering] = useState<{ request: Request; line: Line } | null>(null);
 
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const run = ++latest.current;
     // Filtered on the server: waiting requests oldest first, all of them; finished ones newest first, a page at a time.
     const base = supabase
       .from("stock_requests")
       .select("id, job_id, status, needed_by, notes, requested_by, created_at, jobs(ref, title), stock_request_items(id, item_id, description, quantity, quantity_issued, status)");
-    const [r, s, c] = await Promise.all([
+    const [r, s, c, onPo] = await Promise.all([
       filter === "open"
         ? base.in("status", ["open", "partial"]).order("created_at", { ascending: true })
         : base.in("status", ["fulfilled", "cancelled"]).order("created_at", { ascending: false }).limit(doneLimit),
       supabase.from("inventory_items").select("id, name, sku, unit, unit_cost, quantity, min_stock, supplier_id").order("name"),
       supabase.from("stock_requests").select("id", { count: "exact", head: true }).in("status", ["open", "partial"]),
+      // Asked from the order side: only lines on live orders, so no long list of ids in the URL.
+      supabase.from("purchase_order_items").select("request_item_id, purchase_orders!inner(po_number, status)").not("request_item_id", "is", null).in("purchase_orders.status", LIVE_PO),
     ]);
     const rows = (r.data ?? []) as unknown as Request[];
-    const lineIds = rows.flatMap((x) => x.stock_request_items.filter((l) => l.status === "open" || l.status === "ordering").map((l) => l.id));
-    const [names, onPo] = await Promise.all([
-      fetchProfileNames(rows.map((x) => x.requested_by)),
-      lineIds.length
-        ? supabase.from("purchase_order_items").select("request_item_id, purchase_orders!inner(po_number, status)").in("request_item_id", lineIds).in("purchase_orders.status", LIVE_PO)
-        : Promise.resolve({ data: [] }),
-    ]);
+    const names = await fetchProfileNames(rows.map((x) => x.requested_by));
+    if (run !== latest.current) return; // the tab changed while this was loading
     setNames(names);
     setPoByLine(Object.fromEntries(((onPo.data ?? []) as unknown as { request_item_id: string; purchase_orders: { po_number: string } }[]).map((p) => [p.request_item_id, p.purchase_orders.po_number])));
     setRequests(rows);

@@ -37,6 +37,7 @@ type PO = {
   decision_note: string | null;
   cancel_note: string | null;
   created_by: string | null;
+  submitted_by: string | null;
   created_at: string;
   jobs: { ref: string } | null;
   purchase_order_items: POLine[];
@@ -74,7 +75,9 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
   const [rejecting, setRejecting] = useState<PO | null>(null);
   const [cancelling, setCancelling] = useState<PO | null>(null);
 
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const run = ++latest.current;
     const statuses = FILTERS.find((f) => f.value === filter)?.statuses ?? [];
     // Filtered on the server, so open orders never fall off the end of a capped list. Only closed ones are capped.
     const rows = supabase
@@ -87,6 +90,7 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
       canManage ? supabase.from("inventory_items").select("id, name, unit, unit_cost, quantity, min_stock, supplier_id").order("name") : Promise.resolve({ data: [] }),
       ...FILTERS.map((f) => supabase.from("purchase_orders").select("id", { count: "exact", head: true }).in("status", f.statuses)),
     ]);
+    if (run !== latest.current) return; // the tab changed while this was loading
     setCounts(Object.fromEntries(FILTERS.map((f, i) => [f.value, c[i].count ?? 0])));
     setOrders(
       ((o.data ?? []) as unknown as PO[]).map((p) => ({
@@ -195,9 +199,9 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
                   )}
                   {canApprove && po.status === "pending_approval" && (
                     <>
-                      {/* Only an admin approves an order they started; the server checks this too. */}
-                      {po.created_by === user?.id && role !== "admin" ? (
-                        <span className="self-center text-sm text-muted-foreground">You started this order, so someone else approves it.</span>
+                      {/* Only an admin approves an order they started or submitted; the server checks this too. */}
+                      {user && (po.created_by === user.id || po.submitted_by === user.id) && role !== "admin" ? (
+                        <span className="self-center text-sm text-muted-foreground">You started or submitted this order, so someone else approves it.</span>
                       ) : (
                         <Button size="sm" onClick={() => void call(() => supabase.rpc("decide_purchase_order", { _po_id: po.id, _approve: true }), `${po.po_number} approved`)}>
                           Approve
@@ -228,6 +232,11 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
             );
           })}
         </ul>
+      )}
+      {!loading && filter === "done" && (counts.done ?? 0) > shown.length && (
+        <p className="text-center text-sm text-muted-foreground">
+          Showing the newest {shown.length} of {counts.done} closed orders.
+        </p>
       )}
 
       {editing && (
@@ -288,7 +297,6 @@ type EditLine = { item_id: string; description: string; quantity: string; unit_c
 const FREE = "__free__";
 
 function OrderEditor({ po, suppliers, stock, onClose, onSaved }: { po: PO | null; suppliers: Supplier[]; stock: StockItem[]; onClose: () => void; onSaved: () => void }) {
-  const { user } = useAuth();
   const { currency: base, enabled, format: fmt } = useCurrency();
   const [supplierId, setSupplierId] = useState(po?.supplier_id ?? suppliers[0]?.id ?? "");
   const [currency, setCurrency] = useState(po?.currency ?? base);
@@ -315,43 +323,27 @@ function OrderEditor({ po, suppliers, stock, onClose, onSaved }: { po: PO | null
     const valid = lines.filter((l) => l.description.trim() && Number(l.quantity) > 0);
     if (valid.length === 0) return toast.error("Add at least one line with a quantity");
     setSaving(true);
-    const fields = { supplier_id: supplierId, currency, expected_at: expected || null, notes: notes.trim() || null };
-    let id = po?.id;
-    if (po) {
-      const { error } = await supabase.from("purchase_orders").update(fields).eq("id", po.id);
-      if (error) {
-        setSaving(false);
-        return toast.error(error.message);
-      }
-      await supabase.from("purchase_order_items").delete().eq("po_id", po.id);
-    } else {
-      const { data, error } = await supabase.from("purchase_orders").insert({ ...fields, created_by: user?.id }).select("id").single();
-      if (error || !data) {
-        setSaving(false);
-        return toast.error(error?.message ?? "Couldn't save");
-      }
-      id = data.id;
-    }
-    const { error: lineErr } = await supabase.from("purchase_order_items").insert(
-      valid.map((l, i) => ({
-        po_id: id!,
+    // One transaction on the server, so a failed save never leaves the order without its lines.
+    const { data: id, error } = await supabase.rpc("save_purchase_order_draft", {
+      _po_id: po?.id ?? null,
+      _fields: { supplier_id: supplierId, currency, expected_at: expected || null, notes: notes.trim() || null },
+      _lines: valid.map((l) => ({
         item_id: l.item_id === FREE ? null : l.item_id,
         request_item_id: l.request_item_id ?? null,
         description: l.description.trim(),
         quantity: Number(l.quantity),
         unit_cost: Number(l.unit_cost) || 0,
-        position: i,
       })),
-    );
-    if (lineErr) {
+    });
+    if (error || !id) {
       setSaving(false);
-      return toast.error(lineErr.message);
+      return toast.error(error?.message ?? "Couldn't save");
     }
     if (file) {
       const path = `po/${id}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
       const { error: upErr } = await supabase.storage.from("inventory-docs").upload(path, file);
       if (upErr) toast.error(`The order is saved, but the quote didn't upload: ${upErr.message}`);
-      else await supabase.from("purchase_orders").update({ quote_file_path: path, quote_file_name: file.name }).eq("id", id!);
+      else await supabase.from("purchase_orders").update({ quote_file_path: path, quote_file_name: file.name }).eq("id", id);
     }
     setSaving(false);
     toast.success("Saved as a draft");
@@ -468,7 +460,7 @@ function OrderEditor({ po, suppliers, stock, onClose, onSaved }: { po: PO | null
 }
 
 function ReceiveDialog({ po, onClose, onDone }: { po: PO; onClose: () => void; onDone: () => void }) {
-  const [qty, setQty] = useState<Record<string, string>>(Object.fromEntries(po.purchase_order_items.map((l) => [l.id!, String(Math.max(l.quantity - l.quantity_received, 0))])));
+  const [qty, setQty] = useState<Record<string, string>>(Object.fromEntries(po.purchase_order_items.map((l) => [l.id!, formatQty(Math.max(l.quantity - l.quantity_received, 0))])));
   const [saving, setSaving] = useState(false);
   const [extra, setExtra] = useState(false);
   const [issue, setIssue] = useState(true);

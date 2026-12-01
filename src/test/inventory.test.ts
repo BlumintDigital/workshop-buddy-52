@@ -38,4 +38,10 @@ describe("overReceived", () => {
     expect(overReceived(lines, { a: "2", b: "1", c: "" }).map((l) => l.id)).toEqual([]);
     expect(overReceived(lines, { a: "20", b: "2", c: "0.5" }).map((l) => l.id)).toEqual(["a", "b", "c"]);
   });
+
+  it("ignores float noise in what is still to come", () => {
+    // 1 - 0.7 is 0.30000000000000004 in floating point; 0.3 typed is not over.
+    expect(overReceived([{ id: "d", quantity: 1, quantity_received: 0.7 }], { d: "0.3" })).toEqual([]);
+    expect(overReceived([{ id: "e", quantity: 0.3, quantity_received: 0.1 + 0.2 - 0.3 }], { e: "0.3" })).toEqual([]);
+  });
 });
