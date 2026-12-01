@@ -82,7 +82,8 @@ test.describe.serial("payment before hand-over", () => {
   test("Block: payment taken at the counter lets it go", async ({ page }) => {
     const title = `E2E counter payment ${Date.now()}`;
     const jobId = await readyToShip(page, title);
-    sql(`update invoices set subtotal = 120, total = 120 where job_id = '${jobId}'`);
+    // A registered client's invoice must be sent before it can be paid at the counter.
+    sql(`update invoices set subtotal = 120, total = 120, status = 'sent' where job_id = '${jobId}'`);
     setPolicy("block");
 
     await page.goto("/shipping");
@@ -98,7 +99,7 @@ test.describe.serial("payment before hand-over", () => {
     await dialog.getByRole("button", { name: /^Take payment/ }).click();
     await dialog.getByRole("button", { name: "Record payment" }).click();
     await expect(dialog.getByRole("button", { name: /^Take payment/ })).toHaveCount(0, { timeout: 15_000 });
-    expect(sql(`select status || ' ' || amount_paid from invoices where job_id = '${jobId}'`)).toBe("paid 120");
+    expect(sql(`select status || ' ' || amount_paid from invoices where job_id = '${jobId}'`)).toBe("paid 120.00");
     expect(sql(`select count(*) from invoice_payments p join invoices i on i.id = p.invoice_id where i.job_id = '${jobId}'`)).toBe("2");
 
     await dialog.getByLabel("Collected by").fill("E2E driver Pat");
