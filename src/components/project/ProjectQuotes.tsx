@@ -284,7 +284,7 @@ export default function ProjectQuotes({ project, canQuote, customerName, onChang
         open={!!sharing}
         onOpenChange={(v) => !v && setSharing(null)}
         quote={sharing ? { id: sharing.id, label: quoteLabel(project.ref, sharing) } : null}
-        defaultEmail={project.contact_email ?? null}
+        defaultEmail={project.client_id ? null : (project.contact_email ?? null)}
       />
 
       {editing && (

@@ -242,13 +242,13 @@ export default function InvoiceDetail() {
     }
   };
 
-  const notifyClient = async (title: string, body: string, skipEmail = false) => {
+  const notifyClient = async (title: string, body: string, skipEmail = false, reminder = false) => {
     if (!invoice?.client_id) {
       toast.error("This invoice has no client to notify.");
       return;
     }
     setNotifying(true);
-    const result = await notifyClientOfInvoice(invoice, title, body, skipEmail);
+    const result = await notifyClientOfInvoice(invoice, title, body, skipEmail, reminder);
     setNotifying(false);
     // The accounting sync sends that email later, so don't claim it went yet.
     const later = skipEmail && accounting ? ` ${PROVIDER_LABEL[accounting.provider]} will email it once the invoice syncs.` : "";
@@ -400,7 +400,7 @@ export default function InvoiceDetail() {
             <Button variant="outline" size="sm" onClick={handleDownloadPDF} disabled={downloading}>
               <FileDown className="mr-2 h-4 w-4" />{downloading ? "Generating..." : "PDF"}
             </Button>
-            {canManage && invoice.client_id && invoice.status !== "paid" && invoice.status !== "cancelled" && (
+            {canManage && invoice.client_id && ["draft", "sent", "overdue"].includes(invoice.status) && (
               <Button
                 size="sm"
                 disabled={sending || notifying}
@@ -412,7 +412,7 @@ export default function InvoiceDetail() {
                   : invoice.status === "draft" ? "Send to client" : "Resend to client"}
               </Button>
             )}
-            {canManage && invoice.client_id && invoice.status !== "draft" && (
+            {canManage && invoice.client_id && ["sent", "overdue"].includes(invoice.status) && (
               <Button
                 variant="outline"
                 size="sm"
@@ -421,6 +421,8 @@ export default function InvoiceDetail() {
                   void notifyClient(
                     `Invoice ${invoice.invoice_number} reminder`,
                     `Total: ${fmt(Number(invoice.total) || 0, invoice.currency)} — view and pay online.`,
+                    false,
+                    true,
                   )
                 }
               >

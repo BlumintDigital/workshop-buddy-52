@@ -4,7 +4,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import { sendNotifications } from "@/lib/notifications";
-import { sendEmail, jobStatusEmailHtml, quoteReadyEmailHtml } from "@/lib/email";
+import { sendClientEmail } from "@/lib/email";
 import { projectLabel, projectPath, projectStatusLabel } from "@/lib/projects";
 
 export type NotifiableJob = {
@@ -45,12 +45,6 @@ export async function notifyJobStatusChange(job: NotifiableJob, status: string, 
 
   notifyJobParticipants(target, `${projectLabel(target)} is now ${projectStatusLabel(status)}`, actorId);
 
-  if (target.client_id) {
-    const link = `${window.location.origin}${projectPath(target.id)}`;
-    sendEmail({
-      to_user_id: target.client_id,
-      subject: status === "quote" ? `Quote ready: ${projectLabel(target)}` : `Project update: ${projectLabel(target)}`,
-      html: status === "quote" ? quoteReadyEmailHtml(projectLabel(target), link) : jobStatusEmailHtml(projectLabel(target), status, link),
-    }).catch(() => {});
-  }
+  // The server writes the email from the project's current status.
+  if (target.client_id) void sendClientEmail({ mode: "project_status", job_id: target.id });
 }
