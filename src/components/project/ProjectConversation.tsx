@@ -168,7 +168,7 @@ export default function ProjectConversation({ project, clientName, teamIds = [] 
           </TabsList>
 
           <TabsContent value="team" className="mt-4">
-            <p className="mb-3 text-xs text-muted-foreground">Only your team sees these. The client never does.</p>
+            {team.length === 0 && <p className="mb-3 text-xs text-muted-foreground">Only your team sees these. The client never does.</p>}
             <Thread notes={team} ownId={user?.id} empty="No team notes yet. Record findings, decisions and progress here." />
             <Composer label="Team note" placeholder="Add a team note…" onSend={(b) => post("team", b)} />
           </TabsContent>

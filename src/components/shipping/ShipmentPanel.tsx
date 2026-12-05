@@ -15,10 +15,16 @@ type Project = { id: string; ref: string; title: string; client_id: string | nul
  * it back; shipping records the handover. Shows nothing until the project
  * has passed its quality check.
  */
-export default function ShipmentPanel({ project, forClient, canShip, onChanged }: { project: Project; forClient?: boolean; canShip?: boolean; onChanged?: () => void }) {
+/** openSignal: bumped by the project page's stage banner ("Tell the client") to open the next shipping step. */
+export default function ShipmentPanel({ project, forClient, canShip, onChanged, openSignal = 0 }: { project: Project; forClient?: boolean; canShip?: boolean; onChanged?: () => void; openSignal?: number }) {
   const [shipment, setShipment] = useState<Shipment | null>(null);
   const [dialog, setDialog] = useState<"notify" | "choice" | "ship" | null>(null);
   const [pay, setPay] = useState<BillingState | null>(null);
+  const [seenSignal, setSeenSignal] = useState(openSignal);
+  if (openSignal !== seenSignal) {
+    setSeenSignal(openSignal);
+    if (shipment && canShip && shipment.status !== "shipped") setDialog(shipment.status === "scheduled" ? "ship" : "notify");
+  }
 
   const load = useCallback(async () => {
     const { data } = await supabase.from("shipments").select("*").eq("job_id", project.id).maybeSingle();

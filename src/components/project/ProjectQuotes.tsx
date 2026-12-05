@@ -85,6 +85,8 @@ interface Props {
   /** Printed on the quote PDF. */
   customerName?: string | null;
   onChanged?: () => void;
+  /** Bumped by the stage banner's "Write quote" to open a new quote. */
+  openSignal?: number;
 }
 
 /**
@@ -92,13 +94,18 @@ interface Props {
  * client; a change request (extra work or cost after approval) needs an
  * admin's sign-off first. Walk-in clients' decisions are recorded by staff.
  */
-export default function ProjectQuotes({ project, canQuote, customerName, onChanged }: Props) {
+export default function ProjectQuotes({ project, canQuote, customerName, onChanged, openSignal = 0 }: Props) {
   const { role } = useAuth();
   const { format: fmt, currency: baseCurrency } = useCurrency();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [editing, setEditing] = useState<Quote | { kind: Quote["kind"] } | null>(null);
   const [deciding, setDeciding] = useState<{ quote: Quote; accept: boolean } | null>(null);
   const [sharing, setSharing] = useState<Quote | null>(null);
+  const [seenSignal, setSeenSignal] = useState(openSignal);
+  if (openSignal !== seenSignal) {
+    setSeenSignal(openSignal);
+    setEditing({ kind: "quote" });
+  }
   const isAdmin = role === "admin";
 
   const load = useCallback(async () => setQuotes(await loadQuotes(project.id)), [project.id]);

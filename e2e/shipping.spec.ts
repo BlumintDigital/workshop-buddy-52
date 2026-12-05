@@ -18,9 +18,10 @@ test.describe.serial("shipping", () => {
     await page.getByRole("option", { name: "Demo Staff" }).click();
     await dialog.getByRole("button", { name: "Add task" }).click();
     await expect(page.getByRole("button", { name: TASK, exact: true })).toBeVisible({ timeout: 15_000 });
-    // The Status menu can only move back or cancel; forward moves use the stage buttons.
-    await page.getByLabel("Status").click();
-    await expect(page.getByRole("option", { name: /quality check|ready to ship|shipped/i })).toHaveCount(0);
+    // The stage banner's "…" menu can only move back or cancel; forward moves use the stage buttons.
+    await page.getByRole("button", { name: "More project actions" }).click();
+    await expect(page.getByRole("menuitem", { name: "Close project" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /quality check|ready to ship|shipped/i })).toHaveCount(0);
     await page.keyboard.press("Escape");
   });
 

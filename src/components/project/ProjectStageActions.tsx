@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Phone, RotateCcw, XCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { CheckCircle2, MoreHorizontal, Phone, RotateCcw, Undo2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -17,26 +18,45 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { notifyJobStatusChange } from "@/lib/jobNotifications";
 import { useAuth } from "@/hooks/useAuth";
 import { didWorkOn, openWorkTasks, unticked } from "@/lib/qualityCheck";
 import { declinedQuote } from "@/lib/quotes";
+import { manualStatusOptions, projectStatusLabel } from "@/lib/projects";
+import { nextStep, type NextStepKey } from "@/lib/projectNextStep";
 
 type Task = { id: string; title: string; status: string; completed_by?: string | null; assigned_to?: string | null };
 
 interface Props {
-  project: { id: string; ref: string; title: string; status: string; client_id: string | null; assigned_staff_id: string | null; contact_phone?: string | null };
+  project: {
+    id: string;
+    ref: string;
+    title: string;
+    status: string;
+    client_id: string | null;
+    assigned_staff_id: string | null;
+    contact_phone?: string | null;
+    is_callout?: boolean | null;
+  };
   tasks: Task[];
-  can: { quote: boolean; plan: boolean; quality: boolean };
+  /** edit: admins and managers, who can also move a project back or cancel it at any stage. */
+  can: { quote: boolean; plan: boolean; quality: boolean; ship: boolean; invoice: boolean; sign: boolean; edit: boolean };
+  /** Create invoice is already in the page header, so it isn't repeated here. */
+  invoiceInHeader?: boolean;
+  /** Main actions that live in another box on the page (write a quote, plan, tell the client, sign off). */
+  onStep: (key: NextStepKey) => void;
   onChanged: () => void;
 }
 
 /**
- * The one thing to do next at each stage, for whoever is allowed to do it:
- * approve or close an evaluation, and pass or send back at the quality check.
+ * The stage banner: one main button for what comes next, for whoever is allowed to do it,
+ * and everything else for this stage (approve without a quote, move back, close, invoice) in "…".
  */
-export default function ProjectStageActions({ project, tasks, can, onChanged }: Props) {
+export default function ProjectStageActions({ project, tasks, can, invoiceInHeader, onStep, onChanged }: Props) {
+  const { user } = useAuth();
   const [closing, setClosing] = useState(false);
+  const [statusMove, setStatusMove] = useState<string | null>(null);
   const [sendingBack, setSendingBack] = useState(false);
   const [passing, setPassing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -75,79 +95,119 @@ export default function ProjectStageActions({ project, tasks, can, onChanged }: 
       "Passed. Shipping has been told it's ready.",
     );
   const close = (reason: string) => move(supabase.rpc("close_project", { _job_id: project.id, _reason: reason || undefined }), "cancelled", "Project closed");
+  // Moving back, or cancelling past the early stages, needs a reason, kept as a team note.
+  const moveBack = async (to: string, reason: string) => {
+    const { error } =
+      to === "cancelled"
+        ? await supabase.rpc("close_project", { _job_id: project.id, _reason: reason })
+        : await supabase.rpc("move_project_back", { _job_id: project.id, _to: to, _reason: reason });
+    if (error) return toast.error(error.message);
+    setStatusMove(null);
+    toast.success(to === "cancelled" ? "Project cancelled" : `Moved back to ${projectStatusLabel(to)}`);
+    notifyJobStatusChange(project, to, user?.id);
+    onChanged();
+  };
 
   const stage = project.status;
   const early = stage === "received" || stage === "evaluation" || stage === "quote";
+  const decides = early && (can.quote || can.plan);
   const open = tasks.filter((t) => t.status !== "completed");
+  const primary = nextStep({ status: stage, isCallout: !!project.is_callout, declined: !!declined, tasksTotal: tasks.length, tasksOpen: open.length, can });
 
-  let content: React.ReactNode = null;
-  if (early && (can.quote || can.plan)) {
-    content = (
-      <>
-        <p className="text-sm">
-          {declined
-            ? `The client declined ${project.ref}-Q${declined.number}${declined.decision_note ? `: "${declined.decision_note}"` : ""}. Send a new quote below, call the client, or close the project and arrange to return the item.`
-            : stage === "quote"
-              ? "Waiting for the client to decide on the quote."
-              : "Assess the machine, then send a quote, or approve it straight away if the client has agreed."}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {declined && project.contact_phone && (
-            <Button size="sm" variant="outline" asChild>
-              <a href={`tel:${project.contact_phone}`}>
-                <Phone className="mr-1.5 h-4 w-4" aria-hidden />
-                Call client
-              </a>
+  let message: string | null = null;
+  if (primary?.key === "sign_off") message = "When the work is done, get the customer to sign on site.";
+  else if (decides)
+    message = declined
+      ? `The client declined ${project.ref}-Q${declined.number}${declined.decision_note ? `: "${declined.decision_note}"` : ""}. Write a new quote, call the client, or close the project and arrange to return the item.`
+      : stage === "quote"
+        ? "Waiting for the client to decide on the quote."
+        : "Assess the machine, then write a quote.";
+  else if (stage === "pending" && can.plan) message = "Approved. Split the work into team tasks below. The project starts when someone starts a task.";
+  else if (primary?.key === "start_qc") message = "Every task is handed off.";
+  else if (stage === "review")
+    message = can.quality ? "Check the finished work. Passing it tells shipping it's ready; sending it back creates rework tasks." : "Waiting for the quality check.";
+  else if (stage === "completed" && !project.is_callout) message = "Passed the quality check. The shipping team tells the client and arranges collection or delivery.";
+  else if (primary?.key === "create_invoice") message = "Handed over. Bill the client if you haven't already.";
+
+  const backTo = can.edit ? manualStatusOptions(stage).filter((s) => s !== stage && s !== "cancelled") : [];
+  const canClose = stage !== "cancelled" && (decides || (can.edit && manualStatusOptions(stage).includes("cancelled")));
+  const invoiceInMenu = can.invoice && !invoiceInHeader && primary?.key !== "create_invoice";
+  const hasMenu = (decides && !!declined && !!project.contact_phone) || decides || backTo.length > 0 || canClose || invoiceInMenu;
+
+  if (!message && !primary && !hasMenu) return null;
+
+  const onPrimary = () => {
+    if (!primary) return;
+    if (primary.key === "start_qc") void startQc();
+    else if (primary.key === "pass_qc") setPassing(true);
+    else onStep(primary.key);
+  };
+
+  return (
+    <section aria-label="Next step" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary-soft px-4 py-3">
+      {message && <p className="min-w-[12rem] flex-1 text-sm">{message}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        {primary &&
+          (primary.key === "create_invoice" ? (
+            <Button size="sm" asChild>
+              <Link to={`/invoices/new?jobId=${project.id}`}>{primary.label}</Link>
             </Button>
-          )}
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void approve()}>
-            <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden />
-            Approve without a quote
-          </Button>
-          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => setClosing(true)}>
-            <XCircle className="mr-1.5 h-4 w-4" aria-hidden />
-            Close project
-          </Button>
-        </div>
-      </>
-    );
-  } else if (stage === "pending" && can.plan) {
-    content = <p className="text-sm">Approved. Split the work into team tasks below. The project starts when someone starts a task.</p>;
-  } else if (stage === "in_progress" && open.length === 0 && tasks.length > 0 && can.quality) {
-    content = (
-      <>
-        <p className="text-sm">Every task is handed off.</p>
-        <Button size="sm" disabled={busy} onClick={() => void startQc()}>
-          Start quality check
-        </Button>
-      </>
-    );
-  } else if (stage === "completed") {
-    content = <p className="text-sm">Passed the quality check. The shipping team tells the client and arranges collection or delivery.</p>;
-  } else if (stage === "review") {
-    content = can.quality ? (
-      <>
-        <p className="text-sm">Check the finished work. Passing it tells shipping it's ready; sending it back creates rework tasks.</p>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy} onClick={() => setPassing(true)}>
-            <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden />
-            Pass quality check
-          </Button>
+          ) : (
+            <Button size="sm" disabled={busy} onClick={onPrimary}>
+              {primary.key === "pass_qc" && <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden />}
+              {primary.label}
+            </Button>
+          ))}
+        {/* Pass and send back are the two answers to a quality check, so both stay in view. */}
+        {primary?.key === "pass_qc" && (
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setSendingBack(true)}>
             <RotateCcw className="mr-1.5 h-4 w-4" aria-hidden />
             Send back for rework
           </Button>
-        </div>
-      </>
-    ) : (
-      <p className="text-sm">Waiting for the quality check.</p>
-    );
-  }
-
-  if (!content) return null;
-  return (
-    <section aria-label="Next step" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary-soft px-4 py-3">
-      {content}
+        )}
+        {hasMenu && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="outline" className="px-2" aria-label="More project actions" disabled={busy}>
+                <MoreHorizontal className="h-4 w-4" aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {decides && declined && project.contact_phone && (
+                <DropdownMenuItem asChild>
+                  <a href={`tel:${project.contact_phone}`}>
+                    <Phone className="mr-2 h-4 w-4" aria-hidden />
+                    Call client
+                  </a>
+                </DropdownMenuItem>
+              )}
+              {decides && (
+                <DropdownMenuItem onSelect={() => void approve()}>
+                  <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden />
+                  Approve without a quote
+                </DropdownMenuItem>
+              )}
+              {invoiceInMenu && (
+                <DropdownMenuItem asChild>
+                  <Link to={`/invoices/new?jobId=${project.id}`}>Create invoice</Link>
+                </DropdownMenuItem>
+              )}
+              {backTo.map((s) => (
+                <DropdownMenuItem key={s} onSelect={() => setStatusMove(s)}>
+                  <Undo2 className="mr-2 h-4 w-4" aria-hidden />
+                  Back to {projectStatusLabel(s)}
+                </DropdownMenuItem>
+              ))}
+              {canClose && (
+                <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => (decides ? setClosing(true) : setStatusMove("cancelled"))}>
+                  <XCircle className="mr-2 h-4 w-4" aria-hidden />
+                  Close project
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
       {closing && (
         <CloseDialog
           onClose={() => setClosing(false)}
@@ -157,6 +217,7 @@ export default function ProjectStageActions({ project, tasks, can, onChanged }: 
           }}
         />
       )}
+      {statusMove && <MoveDialog to={statusMove} onClose={() => setStatusMove(null)} onConfirm={(reason) => moveBack(statusMove, reason)} />}
       {passing && (
         <PassDialog
           projectId={project.id}
@@ -186,6 +247,43 @@ export default function ProjectStageActions({ project, tasks, can, onChanged }: 
         />
       )}
     </section>
+  );
+}
+
+/** Move back a stage, or cancel past the early stages. The reason is kept as a team note. */
+function MoveDialog({ to, onClose, onConfirm }: { to: string; onClose: () => void; onConfirm: (reason: string) => Promise<unknown> }) {
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const cancel = to === "cancelled";
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{cancel ? "Cancel this project?" : `Move back to ${projectStatusLabel(to)}?`}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-2">
+          <Label htmlFor="f-status-reason">Reason</Label>
+          <Textarea id="f-status-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={cancel ? "e.g. The client withdrew the machine" : "e.g. Quote needs revising after stripping the gearbox"} autoFocus />
+          <p className="text-xs text-muted-foreground">Saved as a team note on the project.</p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Keep as is
+          </Button>
+          <Button
+            variant={cancel ? "destructive" : "default"}
+            disabled={!reason.trim() || saving}
+            onClick={async () => {
+              setSaving(true);
+              await onConfirm(reason.trim());
+              setSaving(false);
+            }}
+          >
+            {saving ? "Saving…" : cancel ? "Cancel project" : "Move back"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
