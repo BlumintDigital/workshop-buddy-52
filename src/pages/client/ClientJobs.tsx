@@ -137,7 +137,7 @@ export default function ClientJobs() {
     <DashboardLayout>
       <div className="mx-auto min-w-0 max-w-5xl space-y-4">
         <PageBar
-          title="Projects"
+          title="All orders"
           subtitle={isLoading ? "Loading…" : `${count("open")} in the workshop · ${count("ready")} ready · ${projects.length} in total`}
           actions={
             <Button onClick={() => setDialogOpen(true)}>
@@ -211,7 +211,7 @@ export default function ClientJobs() {
             { value: "all", label: "All" },
             { value: "open", label: "In the workshop", count: count("open") },
             { value: "ready", label: "Ready", count: count("ready") },
-            { value: "done", label: "Collected or delivered" },
+            { value: "done", label: "Finished" },
             { value: "cancelled", label: "Cancelled" },
           ]}
           filter={filter}

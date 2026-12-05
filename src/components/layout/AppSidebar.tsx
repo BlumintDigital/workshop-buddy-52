@@ -20,7 +20,7 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { resolveLogoUrl, useDefaultLogoOnError } from "@/lib/branding";
-import { NAV_GROUPS, isItemActive, isItemEnabled, navKey, type NavGroup, type NavItem } from "@/lib/navigation";
+import { isItemActive, navKey, visibleNav, type NavGroup, type NavItem } from "@/lib/navigation";
 
 const COLLAPSE_KEY = "nav-collapsed-groups";
 
@@ -92,9 +92,7 @@ export function AppSidebar() {
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(readCollapsed);
   const roleName = isFieldWorker ? "Field worker" : role;
 
-  const groups: NavGroup[] = NAV_GROUPS[navKey(role || "client", isFieldWorker)]
-    .map((g) => ({ ...g, items: g.items.filter((item) => isItemEnabled(item, flags, has)) }))
-    .filter((g) => g.items.length > 0);
+  const groups: NavGroup[] = visibleNav(navKey(role || "client", isFieldWorker), flags, has);
 
   const toggleGroup = (label: string, open: boolean) => {
     const next = { ...collapsedGroups, [label]: !open };

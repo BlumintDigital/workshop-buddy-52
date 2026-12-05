@@ -133,7 +133,7 @@ const boardForPlanners: RoleHelp = {
     "Search, team, view and sort stay in the web address, so you can bookmark them. The board refreshes every minute.",
   ],
   stages: ["Approved", "In progress", "Quality check"],
-  workflowNote: "Only people with Project planning see the board. Stuck means the project has been in one stage for over 7 days, or a started task has had nothing done for 2 working days.",
+  workflowNote: "Only people who can plan work see the board. Stuck means the project has been in one stage for over 7 days, or a started task has had nothing done for 2 working days.",
   guideHeading: "5.12 Workshop board",
 };
 

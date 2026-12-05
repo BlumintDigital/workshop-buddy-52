@@ -107,11 +107,9 @@ export default function AppointmentDetail() {
 
   const backPath = role === "client"
     ? "/client/appointments"
-    : role === "manager"
-      ? "/manager/appointments"
-      : role === "staff"
-        ? "/reception"
-        : "/admin/appointments";
+    : role === "staff"
+      ? "/reception"
+      : "/bookings";
 
   if (loading) {
     return (

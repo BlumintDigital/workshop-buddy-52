@@ -15,7 +15,7 @@ const TASK = `Weld bracket ${STAMP}`;
 test.describe.serial("teams and handoffs", () => {
   test("admin creates a team and adds the technician", async ({ page }) => {
     await login(page, "ADMIN");
-    await page.goto("/admin/teams");
+    await page.goto("/people?tab=teams");
     // An empty Teams page shows a second "New team" button in its empty state.
     await page.getByRole("button", { name: "New team" }).first().click();
     const dialog = page.getByRole("dialog");
@@ -78,7 +78,7 @@ test.describe.serial("teams and handoffs", () => {
 
   test("admin deletes the test team", async ({ page }) => {
     await login(page, "ADMIN");
-    await page.goto("/admin/teams");
+    await page.goto("/people?tab=teams");
     await page.getByRole("button", { name: `Actions for ${TEAM}` }).click();
     await page.getByRole("menuitem", { name: "Delete team" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete team" }).click();

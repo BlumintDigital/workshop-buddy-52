@@ -38,7 +38,7 @@ test.describe.serial("appointments", () => {
 
   test("admin sees the booking, adds notes, and confirms it", async ({ page }) => {
     await login(page, "ADMIN");
-    await page.goto("/admin/appointments");
+    await page.goto("/bookings");
 
     await expect(page.getByText(CLIENT_APPT)).toBeVisible({ timeout: 15_000 });
     await page.getByRole("link", { name: CLIENT_APPT }).click();
@@ -56,7 +56,7 @@ test.describe.serial("appointments", () => {
 
   test("the booking becomes a project through Reception and stays linked", async ({ page }) => {
     await login(page, "ADMIN");
-    await page.goto("/admin/appointments");
+    await page.goto("/bookings");
     await page.getByRole("link", { name: CLIENT_APPT }).click();
     await page.getByRole("button", { name: "Log as a project" }).click();
     // Reception's intake opens with the appointment's details filled in.
@@ -65,7 +65,7 @@ test.describe.serial("appointments", () => {
     await page.getByRole("button", { name: "Log a machine" }).click();
     await expect(page).toHaveURL(/\/projects\//, { timeout: 15_000 });
 
-    await page.goto("/admin/appointments");
+    await page.goto("/bookings");
     await page.getByRole("link", { name: CLIENT_APPT }).click();
     await page.getByRole("button", { name: "Open its project" }).click();
     await expect(page).toHaveURL(/\/projects\//);
@@ -74,7 +74,7 @@ test.describe.serial("appointments", () => {
 
   test("admin creates an appointment directly", async ({ page }) => {
     await login(page, "ADMIN");
-    await page.goto("/admin/appointments");
+    await page.goto("/bookings");
 
     await page.getByRole("button", { name: "New Appointment" }).click();
     const dialog = page.getByRole("dialog");

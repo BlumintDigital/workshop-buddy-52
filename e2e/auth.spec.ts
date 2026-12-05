@@ -70,7 +70,7 @@ test.describe("authentication", () => {
 test.describe("route guards", () => {
   test("client cannot open admin pages", async ({ page }) => {
     await login(page, "CLIENT");
-    await page.goto("/admin/users");
+    await page.goto("/people");
     // ProtectedRoute bounces disallowed roles to their own dashboard.
     await expect(page).toHaveURL(/\/client\/dashboard/, { timeout: 15_000 });
   });

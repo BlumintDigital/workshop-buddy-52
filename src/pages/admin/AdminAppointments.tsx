@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { appointmentSchema } from "@/lib/schemas/appointment";
@@ -50,7 +50,7 @@ const emptyForm = {
   type: "consultation", duration_minutes: "60", notes: "",
 };
 
-export default function AdminAppointments() {
+export default function AdminAppointments({ viewSwitch }: { viewSwitch?: ReactNode }) {
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -233,10 +233,11 @@ export default function AdminAppointments() {
     <DashboardLayout>
       <div className="min-w-0 max-w-full space-y-4">
         <PageBar
-          title="Appointments"
+          title="Bookings"
           subtitle={isLoading ? "Loading…" : `${totalCount} ${filters.find((f) => f.value === filter)?.label.toLowerCase()} ${totalCount === 1 ? "appointment" : "appointments"}`}
           actions={
             <>
+              {viewSwitch}
               {appointments.length > 0 && (
                 <Button variant="outline" onClick={handleExportCalendar}>
                   <Download />

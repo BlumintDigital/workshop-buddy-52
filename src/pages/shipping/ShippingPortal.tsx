@@ -92,7 +92,7 @@ export default function ShippingPortal() {
         <div className="mx-auto max-w-xl space-y-4">
           <PageBar title="Shipping" />
           <div className="rounded-lg border bg-card px-4 py-10 text-center">
-            <EmptyState title="You don't have shipping access" description="Ask an admin to add you to the Shipping team in Teams and access." />
+            <EmptyState title="You don't have shipping access" description="Ask an admin to tick Can ship for you in People." />
           </div>
         </div>
       </DashboardLayout>

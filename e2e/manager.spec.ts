@@ -13,10 +13,11 @@ test.describe("manager role", () => {
     await expect(page.getByRole("heading", { name: "To do", exact: true })).toBeVisible();
   });
 
-  test("manager sees the staff management page", async ({ page }) => {
+  test("manager sees the People page (their old Staff page redirects there)", async ({ page }) => {
     await login(page, "MANAGER");
     await page.goto("/manager/staff");
-    await expect(page.getByRole("heading", { name: "Staff", level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/people$/);
+    await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
     // Requires the "Managers can view all profiles" RLS policy (restored
     // 2026-07-02) — without it every name renders as "Unknown".
     await expect(page.getByText(STAFF_NAME)).toBeVisible({ timeout: 15_000 });
@@ -30,7 +31,7 @@ test.describe("manager role", () => {
 
   test("manager cannot open admin-only pages", async ({ page }) => {
     await login(page, "MANAGER");
-    await page.goto("/admin/users");
+    await page.goto("/admin/settings");
     await expect(page).toHaveURL(/\/manager\/dashboard/, { timeout: 15_000 });
   });
 });
