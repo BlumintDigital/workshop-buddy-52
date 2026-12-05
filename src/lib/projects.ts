@@ -25,8 +25,9 @@ export const PROJECT_STATUSES = [
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
 // Shared with send-email, which writes the status email.
-import { PROJECT_STATUS_LABEL } from "../../supabase/functions/_shared/clientEmails.ts";
-export { PROJECT_STATUS_LABEL };
+import { CLIENT_STAGES, PROJECT_STATUS_LABEL, clientStages, clientStatusLabel } from "../../supabase/functions/_shared/clientEmails.ts";
+// The stages a client sees (pill, home bar, tracker and emails): clientStages(callout).
+export { CLIENT_STAGES, PROJECT_STATUS_LABEL, clientStages, clientStatusLabel };
 
 export const PROJECT_STATUS_TONE: Record<string, StatusTone> = {
   received: "neutral",
@@ -68,23 +69,9 @@ export function projectLabel(p: { ref?: string | null; title: string }): string 
   return p.ref ? `${p.ref} · ${p.title}` : p.title;
 }
 
-/**
- * The stages shown to clients, and which statuses belong to each. A client
- * never sees internal steps such as task handoffs.
- */
-export const CLIENT_STAGES: { key: string; label: string; statuses: string[] }[] = [
-  { key: "received", label: "Received", statuses: ["received"] },
-  { key: "assessment", label: "Assessment", statuses: ["evaluation", "quote"] },
-  { key: "approved", label: "Approved", statuses: ["pending"] },
-  { key: "in_progress", label: "In progress", statuses: ["in_progress"] },
-  { key: "quality", label: "Quality check", statuses: ["review"] },
-  { key: "ready", label: "Ready", statuses: ["completed"] },
-  { key: "shipped", label: "Shipped", statuses: ["shipped"] },
-];
-
 /** Index of the client stage a status falls in, or -1 for cancelled. */
-export function clientStageIndex(status: string): number {
-  return CLIENT_STAGES.findIndex((s) => s.statuses.includes(status));
+export function clientStageIndex(status: string, callout = false): number {
+  return clientStages(callout).findIndex((s) => s.statuses.includes(status));
 }
 
 /**

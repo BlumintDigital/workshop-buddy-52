@@ -102,6 +102,6 @@ export function buildTodayData(snapshot: DashboardSnapshot, now = new Date()): T
     openJobs: snapshot.openJobs,
     appointments: snapshot.appointments,
     revenueSeries: series,
-    teamLoad: snapshot.teamLoad.slice(0, 8),
+    teamLoad: snapshot.teamLoad,
   };
 }

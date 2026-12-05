@@ -39,6 +39,13 @@ function describe(e: EventRow, names: Record<string, string>, callout = false): 
       return { label: `Handed off: ${str(d.task) ?? "task"}`, sub: str(d.next) ? `next: ${d.next}` : undefined, tone: "good" };
     case "task_returned":
       return { label: `Sent back for rework: ${str(d.task) ?? "task"}`, sub: str(d.reason) ?? undefined, tone: "warn" };
+    case "task_reassigned": {
+      const task = str(d.task) ?? "Task";
+      const to = who(d.to);
+      const from = who(d.from);
+      if (to) return { label: from ? `${task} moved from ${from} to ${to}` : `${task} given to ${to}`, tone: "people" };
+      return { label: `${task} back to the team queue`, sub: from ? `was ${from}` : undefined, tone: "people" };
+    }
     case "parts_requested":
       return { label: "Parts requested", sub: str(d.summary) ?? undefined, tone: "neutral" };
     case "parts_issued":

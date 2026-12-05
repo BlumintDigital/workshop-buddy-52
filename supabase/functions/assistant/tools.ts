@@ -3,13 +3,10 @@
 // records, and staff only the projects they work on. Nothing here writes.
 
 import type { Role } from "./core.ts";
+import { PROJECT_STATUS_LABEL, clientStatusLabel } from "../_shared/clientEmails.ts";
 
 type Db = any;
 const OPEN = ["received", "evaluation", "quote", "pending", "in_progress", "review"];
-const STATUS_LABEL: Record<string, string> = {
-  received: "Received", evaluation: "Evaluating", quote: "Quote sent", pending: "Approved",
-  in_progress: "In progress", review: "Quality check", completed: "Ready to ship", shipped: "Shipped", cancelled: "Cancelled",
-};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const limitOf = (v: unknown, d = 10) => Math.min(Math.max(Number(v) || d, 1), 25);
@@ -49,6 +46,8 @@ const notFound = (what: string) => ({ error: `No ${what} found that this person 
 export async function runTool(name: string, input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
   const { db, role } = ctx;
   const staffSide = role !== "client";
+  // Clients get the stage names their portal shows; staff get the workshop's.
+  const statusLabel = (st: string) => (staffSide ? PROJECT_STATUS_LABEL[st] ?? st : clientStatusLabel(st));
 
   switch (name) {
     case "find_projects": {
@@ -62,11 +61,11 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
       if (error) return { content: { error: error.message } };
       const who = staffSide ? await names(db, (data ?? []).flatMap((j: any) => [j.client_id, j.assigned_staff_id])) : {};
       const byStatus: Record<string, number> = {};
-      for (const r of counts.data ?? []) byStatus[STATUS_LABEL[r.status] ?? r.status] = (byStatus[STATUS_LABEL[r.status] ?? r.status] ?? 0) + 1;
+      for (const r of counts.data ?? []) byStatus[statusLabel(r.status)] = (byStatus[statusLabel(r.status)] ?? 0) + 1;
       return {
         content: {
           projects: (data ?? []).map((j: any) => ({
-            id: j.id, ref: j.ref, title: j.title, status: STATUS_LABEL[j.status] ?? j.status, priority: j.priority,
+            id: j.id, ref: j.ref, title: j.title, status: statusLabel(j.status), priority: j.priority,
             make_model: j.make_model, due_date: j.due_date, last_activity: j.updated_at, link: `/projects/${j.id}`,
             ...(staffSide ? { client: who[j.client_id] ?? null, assigned_to: who[j.assigned_staff_id] ?? null } : {}),
           })),
@@ -90,7 +89,7 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
       const who = await names(db, [p.client_id, p.assigned_staff_id, ...(tasks.data ?? []).map((t: any) => t.assigned_to), ...(comments.data ?? []).map((c: any) => c.user_id)]);
       return {
         content: {
-          id: p.id, ref: p.ref, title: p.title, status: STATUS_LABEL[p.status] ?? p.status, priority: p.priority,
+          id: p.id, ref: p.ref, title: p.title, status: statusLabel(p.status), priority: p.priority,
           description: p.description, make_model: p.make_model, serial_number: p.serial_number,
           received: p.received_at ?? p.created_at, due_date: p.due_date, last_activity: p.updated_at, link: `/projects/${p.id}`,
           ...(staffSide
@@ -220,7 +219,7 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
           ...(staffSide ? { owner: who[a.client_id] ?? a.owner_name ?? null } : {}),
           reminders: rs,
           recent_projects: (jobs ?? []).filter((j: any) => j.asset_id === a.id).slice(0, 5)
-            .map((j: any) => ({ ref: j.ref, title: j.title, status: STATUS_LABEL[j.status] ?? j.status, link: `/projects/${j.id}` })),
+            .map((j: any) => ({ ref: j.ref, title: j.title, status: statusLabel(j.status), link: `/projects/${j.id}` })),
         };
       });
       if (input.due_only) rows = rows.filter((r: any) => r.reminders.some((m: any) => m.state !== "scheduled")).slice(0, limitOf(input.limit));

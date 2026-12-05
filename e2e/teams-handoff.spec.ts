@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { STAFF_NAME } from "./helpers/names";
 import { login } from "./helpers/auth";
 import { logProjectAtReception, openProjectAsAdmin } from "./helpers/projects";
 
@@ -23,8 +24,8 @@ test.describe.serial("teams and handoffs", () => {
     const card = page.locator("div.rounded-lg", { has: page.getByText(TEAM, { exact: true }) }).first();
     await expect(card).toBeVisible({ timeout: 15_000 });
     await card.getByRole("combobox", { name: new RegExp(`Add a person to ${TEAM}`) }).click();
-    await page.getByRole("option", { name: "Demo Staff" }).click();
-    await expect(card.getByText("Demo Staff")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("option", { name: STAFF_NAME }).click();
+    await expect(card.getByText(STAFF_NAME)).toBeVisible({ timeout: 15_000 });
   });
 
   test("admin creates a project and gives the team a task", async ({ page }) => {
@@ -36,7 +37,7 @@ test.describe.serial("teams and handoffs", () => {
     await dialog.getByLabel("Team").click();
     await page.getByRole("option", { name: TEAM }).click();
     await dialog.getByLabel("Person").click();
-    await page.getByRole("option", { name: "Demo Staff" }).click();
+    await page.getByRole("option", { name: STAFF_NAME }).click();
     await dialog.getByRole("button", { name: "Add task" }).click();
     await expect(page.getByRole("button", { name: TASK, exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("region", { name: TEAM })).toBeVisible();
@@ -58,7 +59,7 @@ test.describe.serial("teams and handoffs", () => {
     // Pause straight away (under a minute logs nothing), so the hours can be typed at hand-off.
     await inHand.getByRole("button", { name: "Pause" }).click();
     await expect(page.getByText("Paused. Under a minute, so no time logged.")).toBeVisible({ timeout: 15_000 });
-    await inHand.getByRole("button", { name: "Hand off" }).click();
+    await inHand.getByRole("button", { name: "Done" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("What was done").fill("E2E: bracket welded and ground flush.");
     await dialog.getByLabel("Hours spent (optional)").fill("1.5");
@@ -70,7 +71,7 @@ test.describe.serial("teams and handoffs", () => {
     await login(page, "ADMIN");
     await openProjectAsAdmin(page, PROJECT);
     await expect(page.getByText("E2E: bracket welded and ground flush.")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/handed off by demo staff/i)).toBeVisible();
+    await expect(page.getByText(new RegExp(`handed off by ${STAFF_NAME}`, "i"))).toBeVisible();
     await expect(page.getByText("Quality check").first()).toBeVisible();
     await expect(page.getByText("1.5 h").first()).toBeVisible();
   });

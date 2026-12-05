@@ -36,7 +36,7 @@ export const CARDS: CardMeta[] = [
   { id: "efficiency", title: "Labour efficiency", description: "Hours logged this week against hours available", defaults: { admin: true, manager: true } },
   { id: "conversion", title: "Quote conversion", description: "Quotes approved out of quotes decided, last 90 days", defaults: { admin: true, manager: true } },
   { id: "schedule", title: "Today's appointments", description: "Bookings for today", feature: "appointments", defaults: { admin: true, manager: true } },
-  { id: "team", title: "Team load", description: "Hours logged this week and open tasks per person", defaults: { admin: true, manager: true } },
+  { id: "team", title: "Team load", description: "Open tasks, who has more than a week of work, and hours logged, with a link to the board", defaults: { admin: true, manager: true } },
   { id: "revenue", title: "Revenue trend", description: "Paid invoices over the last 6 months", defaults: { admin: true, manager: false } },
   { id: "activity", title: "Activity feed", description: "Recent changes across the workshop", defaults: { admin: false } },
 ];

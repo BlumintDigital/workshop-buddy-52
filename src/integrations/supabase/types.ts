@@ -3631,6 +3631,7 @@ export type Database = {
         Args: { _parts?: Json; _quote_id: string; _tasks?: Json };
         Returns: Json;
       };
+      reassign_task: { Args: { _task_id: string; _to?: string | null }; Returns: undefined };
       refresh_stock_request: {
         Args: { _request_id: string };
         Returns: undefined;

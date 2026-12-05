@@ -5,9 +5,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { useFeature } from "@/hooks/useFeatureFlags";
 import { useWorkshopSettings } from "@/hooks/useWorkshopSettings";
 import { DASHBOARD_KEY, DASHBOARD_STALE_MS } from "@/hooks/useDashboardQueries";
+import { hasBillingDefaults } from "@/lib/billingDefaults";
 
 export type AdminOnboardingStepId =
   | "workshop_settings"
+  | "billing"
   | "email"
   | "team_invites"
   | "client"
@@ -16,6 +18,8 @@ export type AdminOnboardingStepId =
 
 export type AdminOnboardingMetrics = {
   hasWorkshopDetails: boolean;
+  /** Currency or tax rate set (see hasBillingDefaults). Optional so older callers default to not set. */
+  hasBillingDefaults?: boolean;
   /** Email notifications are on (Settings, Email). Optional so older callers default to off. */
   emailEnabled?: boolean;
   teamCount: number;
@@ -55,8 +59,16 @@ export const ADMIN_ONBOARDING_STEP_DEFINITIONS: Array<Omit<AdminOnboardingStep, 
   {
     id: "workshop_settings",
     title: "Add workshop details",
-    description: "Set your workshop name, contact details, currency, branding, and notification preferences.",
+    description: "Set your workshop name, contact details, branding, and notification preferences.",
     href: "/admin/settings",
+    cta: "Open settings",
+    skippable: true,
+  },
+  {
+    id: "billing",
+    title: "Set your currency and VAT",
+    description: "New invoices and quotes start with these. You can change them later in Settings.",
+    href: "/admin/settings?tab=billing",
     cta: "Open settings",
     skippable: true,
   },
@@ -111,6 +123,7 @@ export function buildAdminOnboardingSteps(
   const skipped = new Set(skippedSteps);
   const completedByStep: Record<AdminOnboardingStepId, boolean> = {
     workshop_settings: metrics.hasWorkshopDetails,
+    billing: !!metrics.hasBillingDefaults,
     email: !!metrics.emailEnabled,
     team_invites: metrics.teamCount > 1 || metrics.inviteCodeCount > 0,
     client: metrics.clientCount > 0,
@@ -191,8 +204,9 @@ export function useAdminOnboarding() {
         settings?.phone?.trim() ||
         settings?.address?.trim()
       ),
+      hasBillingDefaults: hasBillingDefaults(settings),
     };
-  }, [isAdmin, countsQuery.data, settings?.workshop_name, settings?.contact_email, settings?.phone, settings?.address]);
+  }, [isAdmin, countsQuery.data, settings]);
 
   const loading = isAdmin && (progressQuery.isLoading || countsQuery.isLoading);
 

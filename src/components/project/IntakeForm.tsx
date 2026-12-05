@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Camera, Check, ChevronsUpDown, Link2, Search, X } from "lucide-react";
+import { Camera, Check, ChevronDown, ChevronsUpDown, Link2, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -112,6 +112,14 @@ export default function IntakeForm({ clients, prefill, onCancel }: { clients: Re
     priority: prefill?.priority ?? "medium",
     due_date: prefill?.dueDate ?? "",
   });
+  // Running hours, what came with it, condition, priority and wanted-by sit behind "More details",
+  // which opens by itself whenever one of them has a value (a request's priority, a looked-up mileage).
+  const hasMore = !!(form.meter_reading || form.accessories || form.condition_notes || form.priority !== "medium" || form.due_date);
+  const [moreOpen, setMoreOpen] = useState(hasMore);
+  useEffect(() => {
+    if (hasMore) setMoreOpen(true);
+  }, [hasMore]);
+  const showMore = moreOpen || hasMore;
   const [newClient, setNewClient] = useState({ name: "", company: "", phone: "", email: "" });
   // The client's go-ahead for an approved job: who agreed, how, and up to how much.
   const [goAhead, setGoAhead] = useState({ by: "", via: "in_person", limit: "" });
@@ -617,24 +625,10 @@ export default function IntakeForm({ clients, prefill, onCancel }: { clients: Re
               <Input id="f-intake-serial" value={form.serial_number} onChange={(e) => set("serial_number", e.target.value)} />
             </div>
           )}
-          <div>
-            <Label htmlFor="f-intake-meter">{profile.intake.meterLabel}</Label>
-            <Input id="f-intake-meter" inputMode="decimal" value={form.meter_reading} onChange={(e) => set("meter_reading", e.target.value)} placeholder={asset?.meter_reading != null ? `Last: ${Math.round(asset.meter_reading).toLocaleString()}` : undefined} />
-          </div>
         </div>
         <div>
           <Label htmlFor="f-intake-problem">Reported problem</Label>
           <Textarea id="f-intake-problem" value={form.description} onChange={(e) => set("description", e.target.value)} rows={3} placeholder="What the customer says is wrong, in their words" />
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="f-intake-accessories">Received with it</Label>
-            <Textarea id="f-intake-accessories" value={form.accessories} onChange={(e) => set("accessories", e.target.value)} rows={2} placeholder="e.g. Chuck key, 3 jaws, manual" />
-          </div>
-          <div>
-            <Label htmlFor="f-intake-condition">Condition on arrival</Label>
-            <Textarea id="f-intake-condition" value={form.condition_notes} onChange={(e) => set("condition_notes", e.target.value)} rows={2} placeholder="Damage, missing parts, anything you'd want on record" />
-          </div>
         </div>
         <div>
           <input
@@ -729,27 +723,54 @@ export default function IntakeForm({ clients, prefill, onCancel }: { clients: Re
             <p className="text-xs text-muted-foreground">Saved on the project and the job card, so there's a record if the bill is questioned.</p>
           </div>
         )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="f-intake-priority">Priority</Label>
-            <Select value={form.priority} onValueChange={(v) => set("priority", v)}>
-              <SelectTrigger id="f-intake-priority">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="low">Low</SelectItem>
-                <SelectItem value="medium">Normal</SelectItem>
-                <SelectItem value="high">High</SelectItem>
-                <SelectItem value="urgent">Urgent</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label htmlFor="f-intake-due">Wanted by (optional)</Label>
-            <DatePickerInput id="f-intake-due" value={form.due_date ?? ""} onChange={(v) => set("due_date", v)} />
-          </div>
-        </div>
       </fieldset>
+
+      <div className="space-y-3">
+        <Button type="button" variant="link" className="h-auto px-0" aria-expanded={showMore} aria-controls="intake-more" onClick={() => setMoreOpen((o) => !o)}>
+          <ChevronDown className={cn("mr-1 h-4 w-4 transition-transform", showMore && "rotate-180")} aria-hidden />
+          More details
+        </Button>
+        {showMore && (
+          <div id="intake-more" className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="f-intake-meter">{profile.intake.meterLabel}</Label>
+                <Input id="f-intake-meter" inputMode="decimal" value={form.meter_reading} onChange={(e) => set("meter_reading", e.target.value)} placeholder={asset?.meter_reading != null ? `Last: ${Math.round(asset.meter_reading).toLocaleString()}` : undefined} />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="f-intake-accessories">Received with it</Label>
+                <Textarea id="f-intake-accessories" value={form.accessories} onChange={(e) => set("accessories", e.target.value)} rows={2} placeholder="e.g. Chuck key, 3 jaws, manual" />
+              </div>
+              <div>
+                <Label htmlFor="f-intake-condition">Condition on arrival</Label>
+                <Textarea id="f-intake-condition" value={form.condition_notes} onChange={(e) => set("condition_notes", e.target.value)} rows={2} placeholder="Damage, missing parts, anything you'd want on record" />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="f-intake-priority">Priority</Label>
+                <Select value={form.priority} onValueChange={(v) => set("priority", v)}>
+                  <SelectTrigger id="f-intake-priority">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="medium">Normal</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                    <SelectItem value="urgent">Urgent</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="f-intake-due">Wanted by (optional)</Label>
+                <DatePickerInput id="f-intake-due" value={form.due_date ?? ""} onChange={(v) => set("due_date", v)} />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
         {onCancel && (
@@ -758,7 +779,7 @@ export default function IntakeForm({ clients, prefill, onCancel }: { clients: Re
           </Button>
         )}
         <Button type="submit" disabled={saving}>
-          {saving ? "Logging…" : "Log project"}
+          {saving ? "Logging…" : `Log a ${profile.asset.singular}`}
         </Button>
       </div>
     </form>

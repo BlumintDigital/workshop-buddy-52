@@ -5,23 +5,51 @@ import { formatDay } from "./reminders.ts";
 
 export interface ClientEmail { subject: string; html: string }
 
-/** Project status names as clients and staff see them. src/lib/projects.ts re-exports this. */
+/** Project stage names as staff see them, keyed by stored status. src/lib/projects.ts re-exports this. */
 export const PROJECT_STATUS_LABEL: Record<string, string> = {
   received: "Received",
-  evaluation: "Evaluating",
+  evaluation: "Checking",
   quote: "Quote sent",
   pending: "Approved",
   in_progress: "In progress",
   review: "Quality check",
   completed: "Ready to ship",
   shipped: "Shipped",
-  cancelled: "Cancelled",
+  cancelled: "Closed",
 };
+
+/**
+ * The stages a client sees, in order, with the stored statuses in each. One list for the status
+ * pill, the home progress bar, the project tracker and the emails. Approved and the quality check
+ * are internal steps, so a client sees them as "Being worked on".
+ */
+export const CLIENT_STAGES: { key: string; label: string; statuses: string[] }[] = [
+  { key: "received", label: "Received", statuses: ["received"] },
+  { key: "checking", label: "Checking", statuses: ["evaluation"] },
+  { key: "quote", label: "Quote sent", statuses: ["quote"] },
+  { key: "in_progress", label: "Being worked on", statuses: ["pending", "in_progress", "review"] },
+  { key: "ready", label: "Ready", statuses: ["completed"] },
+  { key: "shipped", label: "Collected or delivered", statuses: ["shipped"] },
+];
+
+/** A callout has no "Ready" step: it ends when the customer signs off. */
+export function clientStages(callout = false): typeof CLIENT_STAGES {
+  if (!callout) return CLIENT_STAGES;
+  return CLIENT_STAGES.filter((s) => s.key !== "ready").map((s) =>
+    s.key === "shipped" ? { ...s, label: "Signed off", statuses: ["completed", "shipped"] } : s,
+  );
+}
+
+/** A stored status in the client's words, e.g. "review" → "Being worked on". */
+export function clientStatusLabel(status: string, callout = false): string {
+  if (status === "cancelled") return "Closed";
+  return clientStages(callout).find((s) => s.statuses.includes(status))?.label ?? status.replace(/_/g, " ");
+}
 
 const label = (p: { ref?: string | null; title: string }) => (p.ref ? `${p.ref} · ${p.title}` : p.title);
 
 /** A project moved stage. The quote stage gets the "quote ready" email. */
-export function projectStatusEmail(p: { ref?: string | null; title: string; status: string }, link: string): ClientEmail {
+export function projectStatusEmail(p: { ref?: string | null; title: string; status: string; is_callout?: boolean | null }, link: string): ClientEmail {
   const name = label(p);
   if (p.status === "quote") {
     return {
@@ -37,7 +65,7 @@ export function projectStatusEmail(p: { ref?: string | null; title: string; stat
       }),
     };
   }
-  const status = PROJECT_STATUS_LABEL[p.status] ?? p.status.replace(/_/g, " ");
+  const status = clientStatusLabel(p.status, !!p.is_callout);
   return {
     subject: `Project update: ${name}`,
     html: wrapEmail({

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CLIENT_NAME } from "./helpers/names";
 import { login } from "./helpers/auth";
 
 // The accounting integration end to end, using the built-in test connector:
@@ -35,12 +36,12 @@ test.describe.serial("accounting integration", () => {
     await login(page, "ADMIN");
     await page.goto("/invoices/new");
     await page.getByRole("combobox").filter({ hasText: "Select client" }).click();
-    await page.getByRole("option", { name: "Demo Client" }).click({ timeout: 10_000 }).catch(() => {});
+    await page.getByRole("option", { name: CLIENT_NAME }).click({ timeout: 10_000 }).catch(() => {});
     await page.getByPlaceholder("Item description").first().fill(ITEM);
     const row = page.getByRole("row").filter({ has: page.getByPlaceholder("Item description") }).first();
     await row.locator("input[type='number']").nth(1).fill("180");
     await expect(async () => {
-      await page.getByRole("button", { name: "Save as Draft" }).click();
+      await page.getByRole("button", { name: "Save as draft" }).click();
       await expect(page).not.toHaveURL(/\/invoices\/new/, { timeout: 15_000 });
     }).toPass({ timeout: 45_000 });
 

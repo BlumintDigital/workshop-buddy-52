@@ -7,11 +7,11 @@ import type { AppRole } from "@/hooks/useAuth";
  * src/test/pageHelp.test.ts checks every route and guide link here is real.
  */
 
-/** A project's stages, as in the user guide's project lifecycle (section 8.1). */
+/** A project's stages as staff see them: the labels in PROJECT_STATUS_LABEL, in lifecycle order (guide section 8.1). */
 export const WORKFLOW_STAGES = [
   "Received",
-  "Evaluation",
-  "Quote",
+  "Checking",
+  "Quote sent",
   "Approved",
   "In progress",
   "Quality check",
@@ -49,7 +49,7 @@ const todayForManagers: Omit<RoleHelp, "guideHeading"> = {
     "Work down To do: overdue invoices, projects at risk, finished projects with no invoice, quality checks, purchase orders to approve, projects stuck in a stage, low stock and more. The number is the exact count, and each line opens the list behind it.",
     "Check the figures: open projects, intake, money awaiting payment, revenue this month and today's appointments.",
     "See projects in progress, labour efficiency, quote conversion and who is carrying the most work.",
-    "Use New → Project to log a machine at Reception.",
+    "Use Log a machine to start a project when one comes in.",
     "Use Customise to choose and order the cards, and Refresh to reload the figures.",
   ],
   stages: [],
@@ -101,7 +101,7 @@ const receptionForManagers: RoleHelp = {
     actions: [
       "In Log a machine, pick a portal client or enter a walk-in customer, then describe the machine, the reported problem and its condition on arrival.",
       "Add arrival photos; the client can see them.",
-      "Choose how it came in: Evaluation (assess it first), Quote (price it before work) or Approved job (start work).",
+      "Choose what the customer wants: Evaluation (check it first), Quote (price it before work) or Approved job (start work).",
       "In Client requests, receive a request when the machine arrives, or decline it with a reason.",
       "Check Received this week to answer \"where's my machine?\" without leaving the page.",
     ],
@@ -124,16 +124,16 @@ const invoicesForManagers: RoleHelp = {
   };
 
 const boardForPlanners: RoleHelp = {
-  purpose: "Who has which task right now, who is on a timer, and team work nobody has taken yet, across every project.",
+  purpose: "What needs attention across the workshop, who has how much work, and how far along each project is.",
   actions: [
-    "See each person's open tasks and the estimated hours left, so you can tell who is free.",
-    "Check who is on a timer and since when. A timer left on a closed project or for more than 10 hours is flagged.",
-    "Look at Waiting in team queues for tasks nobody has taken, and open one to assign it.",
-    "Waiting for parts marks a task with parts still to come from stores.",
-    "The board refreshes every minute. Press Refresh to update it now.",
+    "Click a count at the top (Late, Stuck, On a timer, Nobody on it, Waiting for parts) to see only that work. Click it again to see everything.",
+    "Each person's tile shows their work against a 37.5 hour week. Green is fine, amber is nearly full, red is over. A task with no estimate counts as 1 hour.",
+    "Click a tile to see that person's tasks. Use Reassign… to give a task to someone else in its team, or drag it onto their tile on a computer. Undo is in the message that follows.",
+    "Switch to Projects to see each open project with its stage and how many tasks are done.",
+    "Search, team, view and sort stay in the web address, so you can bookmark them. The board refreshes every minute.",
   ],
   stages: ["Approved", "In progress", "Quality check"],
-  workflowNote: "Only people who can plan work see the board.",
+  workflowNote: "Only people who can plan work see the board. Stuck means the project has been in one stage for over 7 days, or a started task has had nothing done for 2 working days.",
   guideHeading: "5.12 Workshop board",
 };
 
@@ -158,13 +158,13 @@ export const PAGE_HELP: PageHelpEntry[] = [
           "Press Start on a task to start its timer. The running time shows on the task and at the top of the page.",
           "Press Pause when you stop for a break or another job. The time is logged on the task, to the nearest minute.",
           "Only one timer runs at a time. Starting another task pauses the one before and logs its time.",
-          "Press Hand off when you're done. The timer stops and its time is logged.",
+          "Press Done when you've finished. Add a note for the next team; the timer stops and its time is logged.",
           "Use Add photo to take a picture with your phone. It goes in the project's Files, for your team only.",
           "Use Request part to ask stores for parts for this task.",
           "Press Take it on a task waiting in your team to make it yours.",
         ],
         stages: ["Approved", "In progress"],
-        workflowNote: "When every task on a project is handed off, it goes to quality check.",
+        workflowNote: "When every task on a project is done, it goes to quality check.",
         guideHeading: "6.1 My day",
       },
     },
@@ -180,7 +180,7 @@ export const PAGE_HELP: PageHelpEntry[] = [
         purpose: "Projects where you or one of your teams has tasks.",
         actions: [
           "Open a project to start or finish your task.",
-          "Hand your task off to the next team with a note when you're done.",
+          "When your task is finished, mark it done with a note for the next team.",
           "Request parts, log your time and add photos from the project page.",
         ],
         stages: ["Approved", "In progress"],
@@ -190,7 +190,7 @@ export const PAGE_HELP: PageHelpEntry[] = [
         purpose: "Everything you have with the workshop: quotes waiting for your decision, requests not received yet, then your projects.",
         actions: [
           "Accept or decline quotes at the top of the list.",
-          "Press New request to ask for a repair, an evaluation or a quote.",
+          "Press New request to ask for a repair or a quote.",
           "Open a project to follow its progress, message the workshop and choose collection or delivery.",
         ],
         stages: [],
@@ -209,7 +209,7 @@ export const PAGE_HELP: PageHelpEntry[] = [
       staff: {
         purpose: "The project you're working on, with your tasks, parts, time, files and notes.",
         actions: [
-          "Start your task, then hand it off to the next team with a note when it's done.",
+          "Start your task, and when it's finished mark it done with a note for the next team.",
           "Request parts from inventory for this project.",
           "Log the time you worked.",
           "Add photos and files, and keep internal notes in Team notes.",
@@ -251,7 +251,7 @@ export const PAGE_HELP: PageHelpEntry[] = [
           "In Log a machine, pick a portal client or enter a walk-in customer. Been in before? Pick it from their assets or find it by registration or serial, and the project joins its service history.",
           "Describe what's come in, the reported problem, its reading and its condition on arrival.",
           "Add arrival photos; the client can see them.",
-          "Choose how it came in: Evaluation (assess it first), Quote (price it before work) or Approved job (start work).",
+          "Choose what the customer wants: Evaluation (check it first), Quote (price it before work) or Approved job (start work).",
           "In Client requests, receive a request when the machine arrives, or decline it with a reason.",
         ],
         stages: ["Received"],

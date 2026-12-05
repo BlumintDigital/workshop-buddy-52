@@ -5,6 +5,7 @@ import { jobEditSchema } from "@/lib/schemas/job";
 import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,13 +14,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
-  ArrowLeft, CalendarDays, Clock, Pencil, Trash2,
+  ArrowLeft, ChevronDown, Pencil, Trash2,
   FileUp, FileText, Download, MessageSquare, Paperclip,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { toast } from "sonner";
-import { notifyJobStatusChange } from "@/lib/jobNotifications";
 import ProjectConversation from "@/components/project/ProjectConversation";
 import ProjectTasks from "@/components/project/ProjectTasks";
 import ProjectParts from "@/components/project/ProjectParts";
@@ -27,20 +27,20 @@ import ShipmentPanel from "@/components/shipping/ShipmentPanel";
 import { CalloutPanel } from "@/components/callouts/CalloutPanel";
 import { CalloutStatusPill } from "@/components/callouts/CalloutStatusPill";
 import { usePermissions } from "@/hooks/usePermissions";
-import { FeatureGate } from "@/hooks/useFeatureFlags";
+import { useFeature } from "@/hooks/useFeatureFlags";
 import ProjectActivity from "@/components/project/ProjectActivity";
 import ProjectFiles from "@/components/project/ProjectFiles";
 import { PrintMenu } from "@/components/print/PrintMenu";
 import ClientProjectView from "@/components/project/ClientProjectView";
 import { JobStatusPill } from "@/components/dashboard/StatusPill";
-import { manualStatusOptions, projectPath, projectsListPath, projectStatusLabel } from "@/lib/projects";
+import { projectPath, projectsListPath } from "@/lib/projects";
+import { formatDate } from "@/lib/format";
+import type { NextStepKey } from "@/lib/projectNextStep";
 import ProjectQuotes from "@/components/project/ProjectQuotes";
 import QuoteWorkPrompt from "@/components/project/QuoteWorkPrompt";
 import ProjectStageActions from "@/components/project/ProjectStageActions";
 import IntakeDetails from "@/components/project/IntakeDetails";
 import { useBreadcrumbLabel } from "@/lib/breadcrumbs";
-
-// Admins and managers can override the stage by hand; everyone else moves it with the stage actions.
 
 interface UserOption { id: string; full_name: string; }
 export default function JobDetail() {
@@ -86,6 +86,14 @@ export default function JobDetail() {
   const isStores = has("inventory");
   const [receivedBy, setReceivedBy] = useState<string | undefined>();
   const canAddUpdate = role === "admin" || role === "manager" || role === "staff";
+  const inventoryOn = useFeature("inventory");
+  const shippingOn = useFeature("shipping");
+  // Boxes hidden before their stage, opened from the "Add tasks · Request parts" line.
+  const [revealed, setRevealed] = useState<{ tasks?: boolean; parts?: boolean }>({});
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [partsEmpty, setPartsEmpty] = useState(true);
+  // Bumped by the stage banner to open the matching box's dialog.
+  const [signals, setSignals] = useState<Partial<Record<NextStepKey, number>>>({});
 
   useEffect(() => {
     if (!id) return;
@@ -248,27 +256,6 @@ export default function JobDetail() {
     fetchTaskDetails(viewTask.id);
   };
 
-  // Moving a project back or cancelling it by hand needs a reason, kept as a team note.
-  const [statusMove, setStatusMove] = useState<string | null>(null);
-  const [statusReason, setStatusReason] = useState("");
-  const [movingStatus, setMovingStatus] = useState(false);
-
-  const handleStatusChange = async () => {
-    if (!job || !statusMove || !statusReason.trim()) return;
-    setMovingStatus(true);
-    // The server checks the move and keeps the reason as a team note.
-    const { error } = statusMove === "cancelled"
-      ? await supabase.rpc("close_project", { _job_id: job.id, _reason: statusReason.trim() })
-      : await supabase.rpc("move_project_back", { _job_id: job.id, _to: statusMove, _reason: statusReason.trim() });
-    setMovingStatus(false);
-    if (error) { toast.error(error.message); return; }
-    setJob({ ...job, status: statusMove });
-    toast.success(statusMove === "cancelled" ? "Project cancelled" : `Moved back to ${projectStatusLabel(statusMove)}`);
-    notifyJobStatusChange(job, statusMove, user?.id);
-    setStatusMove(null);
-    setStatusReason("");
-  };
-
   const handleOpenEdit = () => {
     if (!job) return;
     setEditForm({
@@ -339,6 +326,70 @@ export default function JobDetail() {
   const hoursProgress = job.estimated_hours && job.actual_hours
     ? Math.min(100, (parseFloat(job.actual_hours) / parseFloat(job.estimated_hours)) * 100) : null;
 
+  const status: string = job.status;
+  // Before approval (or once closed) tasks and parts can't have content yet, so their boxes wait.
+  const early = ["received", "evaluation", "quote", "cancelled"].includes(status);
+  // A technician (no quoting or planning) gets the short view: tasks, photos, parts, notes. No prices.
+  const isTech = !canPlan && !canQuote;
+  const showQuotes = canQuote || canPlan || has("billing");
+  const canInvoice = canEdit || (has("billing") && !!job.client_id);
+  const invoiceInHeader = canInvoice && status === "completed";
+  const canSign = role === "admin" || role === "manager" || (job.callout_crew ?? []).includes(user?.id);
+  const showTasks = !early || tasks.length > 0 || !!revealed.tasks;
+  // Parts that already exist always show; only an empty box waits for its stage.
+  const hideEmptyParts = early && !revealed.parts;
+  const machine = [job.make_model, job.registration, job.serial_number].filter(Boolean).join(" · ");
+  const clientLabel = clientName !== "—" ? clientName : null;
+
+  const scrollTo = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  const onStep = (key: NextStepKey) => {
+    if (key === "plan_work") {
+      // The first button in the plan area is the accepted quote's "Plan the work", or else "Add task".
+      const area = document.getElementById("project-plan");
+      area?.scrollIntoView({ behavior: "smooth", block: "start" });
+      area?.querySelector<HTMLButtonElement>("button:not([disabled])")?.click();
+      return;
+    }
+    setSignals((v) => ({ ...v, [key]: (v[key] ?? 0) + 1 }));
+  };
+
+  const arrivalPhotos = (
+    <ProjectFiles
+      jobId={job.id}
+      title="Condition on arrival"
+      description="Photos taken when the machine was received. The client can see these."
+      kinds={["intake"]}
+      uploadKind={canUploadIntake ? "intake" : undefined}
+      photos
+      canDelete={() => role === "admin"}
+      emptyText="No arrival photos yet. Add them when the machine comes in."
+    />
+  );
+  const tasksBox = showTasks && (
+    <div id="project-tasks" className="space-y-6">
+      {showQuotes && <QuoteWorkPrompt project={job} canPlan={canPlan} onPlanned={() => setPartsVersion((v) => v + 1)} />}
+      <ProjectTasks
+        project={job}
+        canPlan={canPlan}
+        onChanged={reloadJob}
+        onOpenTask={(task) => { setViewTask(task); setNewTaskNote(""); fetchTaskDetails(task.id); }}
+      />
+    </div>
+  );
+  const partsBox = inventoryOn && (
+    <div id="project-parts">
+      <ProjectParts key={partsVersion} project={job} isStores={isStores} onChanged={reloadJob} hideWhenEmpty={hideEmptyParts} onEmpty={setPartsEmpty} />
+    </div>
+  );
+  const quotesBox = showQuotes && (
+    <ProjectQuotes project={job} canQuote={canQuote} customerName={clientLabel} onChanged={reloadJob} openSignal={signals.write_quote ?? 0} />
+  );
+  const laterLinks = [
+    !showTasks && canPlan && { label: "Add tasks", onClick: () => { setRevealed((r) => ({ ...r, tasks: true })); scrollTo("project-tasks"); } },
+    inventoryOn && hideEmptyParts && partsEmpty && { label: "Request parts", onClick: () => { setRevealed((r) => ({ ...r, parts: true })); scrollTo("project-parts"); } },
+    early && { label: "Upload file", onClick: () => { setMoreOpen(true); scrollTo("project-files"); } },
+  ].filter(Boolean) as { label: string; onClick: () => void }[];
+
   return (
     <DashboardLayout>
       <div className="space-y-6 max-w-6xl">
@@ -353,12 +404,12 @@ export default function JobDetail() {
               {job.is_callout ? <CalloutStatusPill status={job.status} /> : <JobStatusPill status={job.status} />}
             </div>
             <h1 className="text-2xl font-semibold tracking-tight">{job.title}</h1>
-            <p className="max-w-prose whitespace-pre-line text-sm text-muted-foreground">{job.description || "No description"}</p>
+            {job.description && <p className="max-w-prose whitespace-pre-line text-sm text-muted-foreground">{job.description}</p>}
           </div>
           <div className="flex shrink-0 flex-wrap items-start gap-2">
           {canAddUpdate && <PrintMenu projectId={job.id} />}
           {canEdit && (
-            <div className="flex gap-2 shrink-0 flex-wrap">
+            <>
               <Button variant="outline" size="sm" disabled={generatingReport} onClick={async () => {
                 setGeneratingReport(true);
                 try {
@@ -374,168 +425,152 @@ export default function JobDetail() {
               <Button variant="outline" size="sm" onClick={handleOpenEdit}>
                 <Pencil className="mr-2 h-3 w-3" />Edit
               </Button>
-              <Button variant="outline" size="sm" asChild>
-                <Link to={`/invoices/new?jobId=${job.id}`}>Create invoice</Link>
-              </Button>
-            </div>
+            </>
           )}
-          {!canEdit && has("billing") && job.client_id && (
-            <Button variant="outline" size="sm" asChild className="shrink-0">
+          {/* Before Ready to ship, Create invoice (for a deposit, say) is in the stage banner's "…" menu. */}
+          {invoiceInHeader && (
+            <Button variant="outline" size="sm" asChild>
               <Link to={`/invoices/new?jobId=${job.id}`}>Create invoice</Link>
             </Button>
           )}
           </div>
         </div>
 
-        <ProjectStageActions
-          project={job}
-          tasks={tasks}
-          can={{ quote: canQuote, plan: canPlan, quality: canQuality }}
-          onChanged={reloadJob}
-        />
-
-        {/* ── 2-column grid: left = main content, right = sidebar ── */}
+        {/* Left: stage banner, this stage's work, conversation. Right: who, what and when, and "More". */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 space-y-6">
 
-        {/* Status / Priority / Assignment */}
-        <Card>
-          <CardContent className="pt-6 grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div>
-              <Label htmlFor="f-status" className="text-xs text-muted-foreground">Status</Label>
-              {canEdit ? (
-                <Select value={job.status} onValueChange={(v) => v !== job.status && setStatusMove(v)} disabled={job.status === "shipped"}>
-                  <SelectTrigger id="f-status" className="mt-1" title="Move back a stage or cancel. Use the stage buttons to move forward."><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {manualStatusOptions(job.status).map((s) => (
-                      <SelectItem key={s} value={s}>{s === job.status ? projectStatusLabel(s) : s === "cancelled" ? "Cancel project" : `Back to ${projectStatusLabel(s)}`}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <div className="mt-1"><JobStatusPill status={job.status} /></div>
-              )}
-            </div>
-            <div>
-              <Label className="text-xs text-muted-foreground">Priority</Label>
-              <p className="capitalize mt-1 text-sm font-medium">{job.priority}</p>
-            </div>
-            <div>
-              <Label className="text-xs text-muted-foreground">Project lead</Label>
-              <p className="mt-1 text-sm" data-testid="project-lead">{staffName}</p>
-            </div>
-            <div>
-              <Label className="text-xs text-muted-foreground">Client</Label>
-              <p className="mt-1 text-sm" data-testid="project-client">{clientName}</p>
-              {clientContact?.company && clientContact.company !== clientName && (
-                <p className="text-xs text-muted-foreground">{clientContact.company}</p>
-              )}
-              {clientContact?.phone && (
-                <a href={`tel:${clientContact.phone}`} className="block text-xs text-muted-foreground hover:underline">{clientContact.phone}</a>
-              )}
-              {clientContact?.email && (
-                <a href={`mailto:${clientContact.email}`} className="block text-xs text-muted-foreground hover:underline break-all">{clientContact.email}</a>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Dates / Hours */}
-        <Card>
-          <CardContent className="pt-6 grid grid-cols-2 md:grid-cols-3 gap-4">
-            <div className="flex items-center gap-2">
-              <CalendarDays className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <Label className="text-xs text-muted-foreground">Due Date</Label>
-                <p className="text-sm">{job.due_date || "—"}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <Label className="text-xs text-muted-foreground">Estimated</Label>
-                <p className="text-sm">{job.estimated_hours ? `${job.estimated_hours}h` : "—"}</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <Clock className="h-4 w-4 text-muted-foreground mt-5" />
-              <div className="flex-1">
-                <Label className="text-xs text-muted-foreground">Logged</Label>
-                <p className="text-sm mt-1 tabular-nums">{job.actual_hours ? `${job.actual_hours} h` : "—"}</p>
-                {hoursProgress !== null && (
-                  <div className="mt-2">
-                    <Progress value={hoursProgress} aria-label="Hours used against estimate" className="h-1.5 w-24" />
-                    <p className="text-xs text-muted-foreground mt-0.5">{Math.round(hoursProgress)}% of estimate</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <ProjectQuotes project={job} canQuote={canQuote} customerName={clientName !== "—" ? clientName : null} onChanged={reloadJob} />
-
-        <QuoteWorkPrompt project={job} canPlan={canPlan} onPlanned={() => setPartsVersion((v) => v + 1)} />
-
-        <ProjectTasks
+        <ProjectStageActions
           project={job}
-          canPlan={canPlan}
+          tasks={tasks}
+          can={{
+            quote: canQuote, plan: canPlan, quality: canQuality, edit: canEdit,
+            ship: shippingOn && has("shipping"), invoice: canInvoice, sign: canSign,
+          }}
+          invoiceInHeader={invoiceInHeader}
+          onStep={onStep}
           onChanged={reloadJob}
-          onOpenTask={(task) => { setViewTask(task); setNewTaskNote(""); fetchTaskDetails(task.id); }}
         />
 
-        <FeatureGate feature="inventory"><ProjectParts key={partsVersion} project={job} isStores={isStores} onChanged={reloadJob} /></FeatureGate>
+        {job.is_callout ? (
+          <CalloutPanel
+            project={job}
+            canSign={canSign}
+            canReschedule={role === "manager" || has("reception") || has("planning")}
+            onChanged={reloadJob}
+            openSignal={signals.sign_off ?? 0}
+          />
+        ) : (
+          shippingOn && <ShipmentPanel project={job} canShip={has("shipping")} onChanged={reloadJob} openSignal={signals.tell_client ?? 0} />
+        )}
+
+        {early ? <>{quotesBox}{tasksBox}{isTech && arrivalPhotos}{partsBox}</> : <>{tasksBox}{isTech && arrivalPhotos}{partsBox}{quotesBox}</>}
+
+        {laterLinks.length > 0 && (
+          <p className="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
+            <span className="mr-1">Later:</span>
+            {laterLinks.map((l, i) => (
+              <span key={l.label} className="inline-flex items-center gap-x-1">
+                {i > 0 && <span aria-hidden>·</span>}
+                <Button variant="link" size="sm" className="h-auto px-1 py-1" onClick={l.onClick}>{l.label}</Button>
+              </span>
+            ))}
+          </p>
+        )}
 
         <ProjectConversation
           project={job}
-          clientName={clientName !== "—" ? clientName : undefined}
+          clientName={clientLabel ?? undefined}
           teamIds={tasks.map((t) => t.assigned_to).filter(Boolean)}
         />
 
         </div>{/* end left column */}
 
-        {/* ── Right sidebar ── */}
-        <div className="space-y-6">
+        <aside className="space-y-4" aria-label="Project details">
+          <Card>
+            <CardContent className="pt-6">
+              <dl className="space-y-3 text-sm">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Client</dt>
+                  <dd data-testid="project-client">{clientName}</dd>
+                  {clientContact?.company && clientContact.company !== clientName && (
+                    <dd className="text-xs text-muted-foreground">{clientContact.company}</dd>
+                  )}
+                  {clientContact?.phone && (
+                    <dd><a href={`tel:${clientContact.phone}`} className="text-xs text-muted-foreground hover:underline">{clientContact.phone}</a></dd>
+                  )}
+                  {clientContact?.email && (
+                    <dd><a href={`mailto:${clientContact.email}`} className="break-all text-xs text-muted-foreground hover:underline">{clientContact.email}</a></dd>
+                  )}
+                </div>
+                {(machine || job.asset_id) && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Machine</dt>
+                    {machine && <dd>{machine}</dd>}
+                    {job.asset_id && (
+                      <dd><Link to={`/assets/${job.asset_id}`} className="font-medium text-primary hover:underline">Service history</Link></dd>
+                    )}
+                  </div>
+                )}
+                <div>
+                  <dt className="text-xs text-muted-foreground">Project lead</dt>
+                  <dd data-testid="project-lead">{staffName}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Priority</dt>
+                  <dd className="capitalize">{job.priority}</dd>
+                </div>
+                {job.due_date && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Due date</dt>
+                    <dd>{formatDate(job.due_date)}</dd>
+                  </div>
+                )}
+                {(job.estimated_hours || job.actual_hours) && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Hours</dt>
+                    <dd className="tabular-nums">
+                      {job.actual_hours ? `${job.actual_hours} h logged` : "None logged"}
+                      {job.estimated_hours ? ` of ${job.estimated_hours} h estimated` : ""}
+                    </dd>
+                    {hoursProgress !== null && (
+                      <dd className="mt-1.5">
+                        <Progress value={hoursProgress} aria-label="Hours used against estimate" className="h-1.5 w-24" />
+                      </dd>
+                    )}
+                  </div>
+                )}
+              </dl>
+            </CardContent>
+          </Card>
 
-        {job.is_callout ? (
-          <CalloutPanel
-            project={job}
-            canSign={role === "admin" || role === "manager" || (job.callout_crew ?? []).includes(user?.id)}
-            canReschedule={role === "manager" || has("reception") || has("planning")}
-            onChanged={reloadJob}
-          />
-        ) : (
-          <FeatureGate feature="shipping"><ShipmentPanel project={job} canShip={has("shipping")} onChanged={reloadJob} /></FeatureGate>
-        )}
-
-        <IntakeDetails project={job} receivedBy={receivedBy} canEdit={canQuote} onChanged={reloadJob} />
-
-        <ProjectFiles
-          jobId={job.id}
-          title="Condition on arrival"
-          description="Photos taken when the machine was received. The client can see these."
-          kinds={["intake"]}
-          uploadKind={canUploadIntake ? "intake" : undefined}
-          photos
-          canDelete={() => role === "admin"}
-          emptyText="No arrival photos yet. Add them when the machine comes in."
-        />
-
-        <ProjectFiles
-          jobId={job.id}
-          title="Files"
-          description="Team only unless you share a file with the client."
-          kinds={["work", "shared", "client", "delivery", "handoff"]}
-          includeTaskFiles
-          uploadKind="work"
-          canShare={canEdit}
-          canDelete={(a) => canEdit || a.uploaded_by === user?.id}
-          emptyText="No files yet."
-        />
-
-        <ProjectActivity jobId={job.id} createdAt={job.created_at} refreshKey={`${job.status}|${job.updated_at}`} callout={job.is_callout} />
-
-        </div>{/* end right column */}
+          <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
+            <CollapsibleTrigger asChild>
+              <Button variant="outline" className="w-full justify-between">
+                <span>More <span className="font-normal text-muted-foreground">· intake, {isTech ? "" : "photos, "}files, activity</span></span>
+                <ChevronDown className={`h-4 w-4 transition-transform ${moreOpen ? "rotate-180" : ""}`} aria-hidden />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-4 pt-4">
+              <IntakeDetails project={job} receivedBy={receivedBy} canEdit={canQuote} onChanged={reloadJob} />
+              {!isTech && arrivalPhotos}
+              <div id="project-files">
+                <ProjectFiles
+                  jobId={job.id}
+                  title="Files"
+                  description="Team only unless you share a file with the client."
+                  kinds={["work", "shared", "client", "delivery", "handoff"]}
+                  includeTaskFiles
+                  uploadKind="work"
+                  canShare={canEdit}
+                  canDelete={(a) => canEdit || a.uploaded_by === user?.id}
+                  emptyText="No files yet."
+                />
+              </div>
+              <ProjectActivity jobId={job.id} createdAt={job.created_at} refreshKey={`${job.status}|${job.updated_at}`} callout={job.is_callout} />
+            </CollapsibleContent>
+          </Collapsible>
+        </aside>
         </div>{/* end grid */}
 
         {/* Edit Job Dialog */}
@@ -663,24 +698,6 @@ export default function JobDetail() {
           </DialogContent>
         </Dialog>
       </div>
-      <Dialog open={!!statusMove} onOpenChange={(open) => { if (!open) { setStatusMove(null); setStatusReason(""); } }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{statusMove === "cancelled" ? "Cancel this project?" : `Move back to ${statusMove ? projectStatusLabel(statusMove) : ""}?`}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="f-status-reason">Reason</Label>
-            <Textarea id="f-status-reason" value={statusReason} onChange={(e) => setStatusReason(e.target.value)} placeholder={statusMove === "cancelled" ? "e.g. The client withdrew the machine" : "e.g. Quote needs revising after stripping the gearbox"} autoFocus />
-            <p className="text-xs text-muted-foreground">Saved as a team note on the project. To move forward, use the buttons in the stage panel.</p>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => { setStatusMove(null); setStatusReason(""); }}>Keep as is</Button>
-            <Button variant={statusMove === "cancelled" ? "destructive" : "default"} disabled={!statusReason.trim() || movingStatus} onClick={() => void handleStatusChange()}>
-              {movingStatus ? "Saving…" : statusMove === "cancelled" ? "Cancel project" : "Move back"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </DashboardLayout>
   );
 }

@@ -82,8 +82,9 @@ export function AppHeader() {
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/80 backdrop-blur-sm px-4 sticky top-0 z-10">
       <SidebarTrigger className="-ml-1 min-h-[44px] min-w-[44px]" />
       <Separator orientation="vertical" className="mr-2 h-4" />
-      <Breadcrumb>
-        <BreadcrumbList>
+      {/* min-w-0 + nowrap: a long page name truncates instead of wrapping out of the 56px header on phones. */}
+      <Breadcrumb className="min-w-0">
+        <BreadcrumbList className="flex-nowrap">
           {/* Home crumb — always shown */}
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
@@ -94,8 +95,8 @@ export function AppHeader() {
           {crumbs.length > 0 && <BreadcrumbSeparator />}
 
           {crumbs.length === 1 && (
-            <BreadcrumbItem>
-              <BreadcrumbPage className="text-sm sm:text-base font-medium">{crumbs[0].label}</BreadcrumbPage>
+            <BreadcrumbItem className="min-w-0">
+              <BreadcrumbPage className="block truncate text-sm sm:text-base font-medium">{crumbs[0].label}</BreadcrumbPage>
             </BreadcrumbItem>
           )}
 
@@ -107,8 +108,8 @@ export function AppHeader() {
                 </BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage className="text-sm sm:text-base font-medium">{crumbs[1].label}</BreadcrumbPage>
+              <BreadcrumbItem className="min-w-0">
+                <BreadcrumbPage className="block truncate text-sm sm:text-base font-medium">{crumbs[1].label}</BreadcrumbPage>
               </BreadcrumbItem>
             </>
           )}
@@ -135,8 +136,8 @@ export function AppHeader() {
                 </DropdownMenu>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage className="text-sm sm:text-base font-medium">
+              <BreadcrumbItem className="min-w-0">
+                <BreadcrumbPage className="block truncate text-sm sm:text-base font-medium">
                   {crumbs[crumbs.length - 1].label}
                 </BreadcrumbPage>
               </BreadcrumbItem>

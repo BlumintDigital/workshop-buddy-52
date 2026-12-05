@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, CheckCircle2, Clock, MoonStar, X, FolderOpen, Hand, Package, Pause, Play, Send } from "lucide-react";
+import { Camera, CheckCircle2, Clock, MoonStar, X, FolderOpen, Hand, Package, Pause, Play } from "lucide-react";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { PageBar } from "@/components/dashboard/PageBar";
@@ -118,7 +118,7 @@ export default function StaffDashboard() {
       ]);
       if (mineRes.error) toast.error("Couldn't load your tasks. Reload the page to try again.");
       const timer = (timerRes.data ?? null) as Timer | null;
-      // Assessment work counts too (tagged on the card); closed and finished projects don't.
+      // Checking work counts too (tagged on the card); closed and finished projects don't.
       const live = (t: MyTask) => isWorkStage(t.jobs?.status);
       // The task being timed always comes first, so it's the task in hand.
       const timedFirst = (a: MyTask, b: MyTask) => Number(b.id === timer?.task_id) - Number(a.id === timer?.task_id) || byUrgency(a, b);
@@ -235,7 +235,7 @@ export default function StaffDashboard() {
             <h2 className="mt-2 font-sans text-lg font-semibold">No tasks assigned to you</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {queue.length > 0 ? "Pick something up from your team's queue below." : "When a planner gives you a task it appears here."}
-              {handedOff > 0 && ` You've handed off ${plural(handedOff, "task")} this week.`}
+              {handedOff > 0 && ` You've finished ${plural(handedOff, "task")} this week.`}
             </p>
           </section>
         ) : (
@@ -262,8 +262,8 @@ export default function StaffDashboard() {
                       </Button>
                       {t.status !== "pending" && (
                         <Button size="sm" className="h-11" onClick={() => setHandingOff(t)}>
-                          <Send className="mr-1 h-4 w-4" aria-hidden />
-                          Hand off<span className="sr-only"> {t.title}</span>
+                          <CheckCircle2 className="mr-1 h-4 w-4" aria-hidden />
+                          Done<span className="sr-only"> {t.title}</span>
                         </Button>
                       )}
                     </TaskRow>
@@ -329,7 +329,7 @@ export default function StaffDashboard() {
 
         {!isLoading && current && (
           <p className="text-center text-sm text-muted-foreground">
-            {handedOff > 0 ? `${plural(handedOff, "task")} handed off this week.` : "Nothing handed off yet this week."}
+            {handedOff > 0 ? `${plural(handedOff, "task")} done this week.` : "Nothing done yet this week."}
           </p>
         )}
       </div>
@@ -369,7 +369,7 @@ function TaskRow({ task, team, children }: { task: MyTask; team?: string; childr
       </Link>
       <span className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
         <PriorityPill priority={task.jobs?.priority} />
-        {isAssessmentStage(task.jobs?.status) && <StatusPill tone="info">Assessment</StatusPill>}
+        {isAssessmentStage(task.jobs?.status) && <StatusPill tone="info">Checking</StatusPill>}
         {children}
       </span>
     </li>
@@ -470,7 +470,7 @@ export function TaskInHand({
         <PriorityPill priority={task.jobs?.priority} />
         {due.late && <StatusPill tone="danger">Late</StatusPill>}
         {task.rework_of && <StatusPill tone="warning">Rework</StatusPill>}
-        {isAssessmentStage(task.jobs?.status) && <StatusPill tone="info">Assessment</StatusPill>}
+        {isAssessmentStage(task.jobs?.status) && <StatusPill tone="info">Checking</StatusPill>}
       </div>
       <div>
         <p className="font-mono text-xs text-muted-foreground">
@@ -507,8 +507,8 @@ export function TaskInHand({
         )}
         {working ? (
           <Button className="h-14 text-base [&_svg]:size-5" onClick={onHandOff}>
-            <Send aria-hidden />
-            Hand off
+            <CheckCircle2 aria-hidden />
+            Done
           </Button>
         ) : (
           <Button asChild variant="outline" className="h-14 text-base [&_svg]:size-5">

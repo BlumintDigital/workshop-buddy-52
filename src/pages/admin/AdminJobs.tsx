@@ -3,7 +3,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { formatDate } from "@/lib/format";
-import { projectSearchFilter } from "@/lib/projects";
+import { PROJECT_STATUSES, projectSearchFilter, projectStatusLabel } from "@/lib/projects";
+import { applyProjectFilter, isProjectChip, localToday, PROJECT_CHIPS, projectChipFilter } from "@/lib/projectFilters";
+import { useAuth } from "@/hooks/useAuth";
+import { useIndustry } from "@/lib/industry";
 import ProjectName from "@/components/project/ProjectName";
 import { Button } from "@/components/ui/button";
 import { PackagePlus } from "lucide-react";
@@ -16,18 +19,10 @@ import { DataList, type Column } from "@/components/list/DataList";
 import { ListPagination } from "@/components/list/ListPagination";
 import { EmptyState } from "@/components/list/EmptyState";
 
-// Filters by lifecycle stage. "Evaluating" also covers projects still being routed.
-const STAGE_FILTERS: FilterOption[] = [
-  { value: "all", label: "All" },
-  { value: "evaluation", label: "Evaluating" },
-  { value: "quote", label: "Quote sent" },
-  { value: "pending", label: "Approved" },
-  { value: "in_progress", label: "In progress" },
-  { value: "review", label: "Quality check" },
-  { value: "completed", label: "Ready to ship" },
-  { value: "shipped", label: "Shipped" },
-  { value: "cancelled", label: "Cancelled" },
-];
+// Single-stage filters from older links (?status=quote). Shown as a chip only while active.
+// "Evaluating" also covers projects still being routed.
+const STAGE_FILTERS: FilterOption[] = PROJECT_STATUSES.filter((s) => s !== "received").map((s) => ({ value: s, label: projectStatusLabel(s) }));
+const isStageFilter = (f: string) => STAGE_FILTERS.some((s) => s.value === f);
 
 // Lists the Today dashboard links to. Each one is the same server definition (dashboard_todo_projects)
 // that gives Today its count, so the list always matches the number. Shown as a chip only while active.
@@ -46,8 +41,12 @@ export default function AdminJobs() {
   const [totalCount, setTotalCount] = useState(0);
   const [params, setParams] = useSearchParams();
   const initial = params.get("status");
-  const [filter, setFilter] = useState(initial && (STAGE_FILTERS.some((f) => f.value === initial) || isTodoFilter(initial)) ? initial : "all");
+  const [filter, setFilter] = useState(initial && (isProjectChip(initial) || isStageFilter(initial) || isTodoFilter(initial)) ? initial : "all");
   const { has } = usePermissions();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  const logLabel = `Log a ${useIndustry().asset.singular}`;
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const { page, setPage, reset } = usePagination();
@@ -58,8 +57,9 @@ export default function AdminJobs() {
     let query = todo
       ? supabase.rpc("dashboard_todo_projects", { p_kind: currentFilter }, { count: "exact" }).select("*").order("created_at", { ascending: false })
       : supabase.from("jobs").select("*", { count: "exact" }).order("created_at", { ascending: false });
-    if (!todo && currentFilter === "evaluation") query = query.in("status", ["received", "evaluation"]);
-    else if (!todo && currentFilter !== "all") query = query.eq("status", currentFilter);
+    if (isProjectChip(currentFilter)) query = applyProjectFilter(query, projectChipFilter(currentFilter, { today: localToday(), userId }));
+    else if (currentFilter === "evaluation") query = query.in("status", ["received", "evaluation"]);
+    else if (!todo) query = query.eq("status", currentFilter);
     const search = projectSearchFilter(currentSearch);
     if (search) query = query.or(search);
     query = query.range(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE - 1);
@@ -84,6 +84,17 @@ export default function AdminJobs() {
     setIsLoading(false);
   };
 
+  // A count on each chip, ignoring the search box.
+  useEffect(() => {
+    const ctx = { today: localToday(), userId };
+    void Promise.all(
+      PROJECT_CHIPS.map(async (c) => {
+        const { count } = await applyProjectFilter(supabase.from("jobs").select("id", { count: "exact", head: true }), projectChipFilter(c.value, ctx));
+        return [c.value, count ?? 0] as const;
+      }),
+    ).then((pairs) => setCounts(Object.fromEntries(pairs)));
+  }, [userId]);
+
   // Debounce search — reset page then update debounced value (React 18 batches both setState calls)
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -96,7 +107,7 @@ export default function AdminJobs() {
   // Re-fetch whenever page, filter, or debounced search changes
   useEffect(() => {
     fetchJobs(page, filter, debouncedSearch);
-  }, [page, filter, debouncedSearch]);
+  }, [page, filter, debouncedSearch, userId]);
 
   const handleFilterChange = (f: string) => {
     setFilter(f);
@@ -106,7 +117,9 @@ export default function AdminJobs() {
     reset();
   };
 
-  const filters = isTodoFilter(filter) ? [...STAGE_FILTERS, TODO_FILTERS.find((t) => t.value === filter)!] : STAGE_FILTERS;
+  const chips: FilterOption[] = PROJECT_CHIPS.map((c) => ({ ...c, count: c.value === "all" ? undefined : counts[c.value] }));
+  const extra = [...STAGE_FILTERS, ...TODO_FILTERS].find((f) => f.value === filter);
+  const filters = extra ? [...chips, extra] : chips;
 
   const columns: Column<any>[] = [
     {
@@ -135,7 +148,7 @@ export default function AdminJobs() {
               <Button asChild>
                 <Link to="/reception">
                   <PackagePlus aria-hidden />
-                  Log a machine
+                  {logLabel}
                 </Link>
               </Button>
             ) : undefined
@@ -169,7 +182,7 @@ export default function AdminJobs() {
               <EmptyState
                 title="No projects yet"
                 description="Projects start at reception, when a machine comes in or a client request is received."
-                action={has("reception") ? <Button asChild><Link to="/reception"><PackagePlus aria-hidden />Log a machine</Link></Button> : undefined}
+                action={has("reception") ? <Button asChild><Link to="/reception"><PackagePlus aria-hidden />{logLabel}</Link></Button> : undefined}
               />
             )
           }
