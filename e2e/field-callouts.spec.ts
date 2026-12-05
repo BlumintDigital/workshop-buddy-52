@@ -147,6 +147,7 @@ test.describe.serial("field callouts", () => {
     await openProjectAsAdmin(page, CALLOUT);
     await expect(page.getByText("Signed off by E2E Signer")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("img", { name: "Signature of E2E Signer" })).toBeVisible();
+    await page.getByRole("button", { name: /^More .*activity/ }).click();
     await expect(page.getByText("Signed off on site by E2E Signer")).toBeVisible();
     await expect(page.getByText("On the way to the site")).toBeVisible();
     await expect(page.getByText("Visit booked")).toBeVisible();
