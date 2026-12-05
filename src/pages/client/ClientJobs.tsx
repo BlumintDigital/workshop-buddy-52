@@ -212,7 +212,7 @@ export default function ClientJobs() {
             { value: "open", label: "In the workshop", count: count("open") },
             { value: "ready", label: "Ready", count: count("ready") },
             { value: "done", label: "Finished" },
-            { value: "cancelled", label: "Cancelled" },
+            { value: "cancelled", label: "Closed" },
           ]}
           filter={filter}
           onFilterChange={setFilter}

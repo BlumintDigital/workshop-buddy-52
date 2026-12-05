@@ -48,7 +48,7 @@ export const clientLabel = (c: ReceptionClient, personFirst = false) => {
 };
 
 const INTAKE_OPTIONS: { value: IntakeType; label: string; description: string }[] = [
-  { value: "evaluation", label: "Evaluation", description: "Assess the machine first. Evaluations are free." },
+  { value: "evaluation", label: "Check first", description: "Check the machine before quoting. Checking is free." },
   { value: "quote", label: "Quote", description: "The client wants a price before any work starts." },
   { value: "approved", label: "Approved job", description: "The client has already agreed. Plan the work straight away." },
 ];

@@ -123,7 +123,7 @@ export default function ProjectStageActions({ project, tasks, can, invoiceInHead
         ? "Waiting for the client to decide on the quote."
         : "Assess the machine, then write a quote.";
   else if (stage === "pending" && can.plan) message = "Approved. Split the work into team tasks below. The project starts when someone starts a task.";
-  else if (primary?.key === "start_qc") message = "Every task is handed off.";
+  else if (primary?.key === "start_qc") message = "Every task is done.";
   else if (stage === "review")
     message = can.quality ? "Check the finished work. Passing it tells shipping it's ready; sending it back creates rework tasks." : "Waiting for the quality check.";
   else if (stage === "completed" && !project.is_callout) message = "Passed the quality check. The shipping team tells the client and arranges collection or delivery.";

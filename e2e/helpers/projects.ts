@@ -12,7 +12,7 @@ export async function openProjectAsAdmin(page: Page, title: string) {
  * Logs a project at reception (walk-in by default) and waits for its page.
  * Pass a client's display name to log it for that client instead.
  */
-export async function logProjectAtReception(page: Page, title: string, opts: { client?: string; intake?: "Evaluation" | "Quote" | "Approved job" } = {}) {
+export async function logProjectAtReception(page: Page, title: string, opts: { client?: string; intake?: "Check first" | "Quote" | "Approved job" } = {}) {
   await page.goto("/reception");
   if (opts.client) {
     await page.getByLabel("Client", { exact: true }).click();

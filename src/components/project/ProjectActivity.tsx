@@ -36,7 +36,7 @@ function describe(e: EventRow, names: Record<string, string>, callout = false): 
       return { label: "No project lead", sub: from ? `was ${from}` : undefined, tone: "people" };
     }
     case "handoff":
-      return { label: `Handed off: ${str(d.task) ?? "task"}`, sub: str(d.next) ? `next: ${d.next}` : undefined, tone: "good" };
+      return { label: `Done: ${str(d.task) ?? "task"}`, sub: str(d.next) ? `next: ${d.next}` : undefined, tone: "good" };
     case "task_returned":
       return { label: `Sent back for rework: ${str(d.task) ?? "task"}`, sub: str(d.reason) ?? undefined, tone: "warn" };
     case "task_reassigned": {
