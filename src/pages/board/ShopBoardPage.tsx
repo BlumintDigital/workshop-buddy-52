@@ -37,6 +37,7 @@ import {
   barWidth,
   buildPeopleView,
   buildProjectsView,
+  calloutCrews,
   canTake,
   countTasks,
   dueText,
@@ -190,17 +191,18 @@ type DragState = { task: BoardTask } | null;
 type Selection = { kind: "person"; id: string } | { kind: "queue"; teamId: string | null } | null;
 type MoveFn = (task: BoardTask, to: string | null) => void;
 
-function Tile({ tile, current, drag, teamIds, now, onOpen, onMove }: {
+function Tile({ tile, current, drag, teamIds, crews, now, onOpen, onMove }: {
   tile: PersonTile;
   current: boolean;
   drag: DragState;
   teamIds: Set<string>;
+  crews: Map<string, string[]>;
   now: number;
   onOpen: () => void;
   onMove: MoveFn;
 }) {
   const { person, load } = tile;
-  const droppable = !!drag && canTake(drag.task, person, teamIds);
+  const droppable = !!drag && canTake(drag.task, person, teamIds, crews);
   const drop = useDropTarget(droppable, () => drag && onMove(drag.task, person.id));
   // While dragging, every tile that could take the task shows its load as it would be after the drop.
   const extra = droppable ? taskHours(drag.task) : 0;
@@ -252,12 +254,13 @@ function Tile({ tile, current, drag, teamIds, now, onOpen, onMove }: {
   );
 }
 
-function TeamSection({ group, open, onToggle, drag, teamIds, selected, now, onOpenPerson, onOpenQueue, onMove }: {
+function TeamSection({ group, open, onToggle, drag, teamIds, crews, selected, now, onOpenPerson, onOpenQueue, onMove }: {
   group: TeamGroup;
   open: boolean;
   onToggle: () => void;
   drag: DragState;
   teamIds: Set<string>;
+  crews: Map<string, string[]>;
   selected: Selection;
   now: number;
   onOpenPerson: (id: string) => void;
@@ -313,6 +316,7 @@ function TeamSection({ group, open, onToggle, drag, teamIds, selected, now, onOp
               current={selected?.kind === "person" && selected.id === tile.person.id}
               drag={drag}
               teamIds={teamIds}
+              crews={crews}
               now={now}
               onOpen={() => onOpenPerson(tile.person.id)}
               onMove={onMove}
@@ -689,6 +693,7 @@ export default function ShopBoardPage() {
 
   const data = query.data;
   const teamIds = useMemo(() => new Set((data?.teams ?? []).map((t) => t.id)), [data?.teams]);
+  const crews = useMemo(() => calloutCrews({ projects: data?.projects ?? [] }), [data?.projects]);
   const counts = useMemo(() => (data ? countTasks(tasksInScope(data, filters), new Date(now)) : null), [data, filters, now]);
   const groups = useMemo(() => (data && view === "people" ? buildPeopleView(data, filters, peopleSort, new Date(now)) : []), [data, view, filters, peopleSort, now]);
   const rows = useMemo(() => (data && view === "projects" ? buildProjectsView(data, filters, projectSort, new Date(now)) : []), [data, view, filters, projectSort, now]);
@@ -889,6 +894,7 @@ export default function ShopBoardPage() {
                       onToggle={() => setCollapsed((c) => ({ ...c, [key]: !(c[key] ?? collapsedByDefault) }))}
                       drag={drag}
                       teamIds={teamIds}
+                      crews={crews}
                       selected={selection}
                       now={now}
                       onOpenPerson={(id) => setSelection({ kind: "person", id })}
@@ -933,7 +939,7 @@ export default function ShopBoardPage() {
       <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirm ? `${nameOf(confirm.task.assigned_to) ?? "Someone"} is on a timer for this. Move it anyway?` : ""}</AlertDialogTitle>
+            <AlertDialogTitle>{confirm ? `${nameOf(data?.timers.find((t) => t.task_id === confirm.task.id)?.user_id ?? null) ?? "Someone"} is on a timer for this. Move it anyway?` : ""}</AlertDialogTitle>
             <AlertDialogDescription>Their timer stops and the time so far is logged.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -1,8 +1,8 @@
 -- Workshop board as a control room (simplicity audit B1–B8).
 --
 -- 1. shop_board() now also returns, per task, when it last had any activity and when its project
---    entered its current stage (for "Stuck"), the client's name, and one row per open project
---    with tasks done out of total (for the progress bar).
+--    entered its current stage (for "Stuck"), and one row per open project with its client, who
+--    is going on it if it's a callout, and tasks done out of total (for the progress bar).
 -- 2. reassign_task(): give a task to someone else, or put it back in its team's queue, from the
 --    board. Planners only, never outside the task's team, logged in the project's Activity.
 
@@ -76,6 +76,8 @@ BEGIN
           'client', j.client_name,
           'due_date', j.due_date,
           'stage_since', j.stage_since,
+          'is_callout', j.is_callout,
+          'callout_crew', to_jsonb(j.callout_crew),
           'tasks_done', (SELECT count(*) FROM public.job_tasks t WHERE t.job_id = j.id AND t.status = 'completed'),
           'tasks_total', (SELECT count(*) FROM public.job_tasks t WHERE t.job_id = j.id)
         ) ORDER BY j.due_date ASC NULLS LAST, j.created_at)
@@ -130,7 +132,7 @@ REVOKE ALL ON FUNCTION public.shop_board() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.shop_board() TO authenticated;
 
 -- ============================================================ 2. Reassign from the board
--- _to NULL puts the task back in its team's queue. A running timer on the task is stopped and its
+-- _to NULL puts the task back in its team's queue (a started task goes back to not started). A running timer on the task is stopped and its
 -- time logged by the job_tasks_stop_timer trigger, as for any other change of assignee.
 CREATE OR REPLACE FUNCTION public.reassign_task(_task_id uuid, _to uuid DEFAULT NULL)
 RETURNS void
@@ -164,13 +166,22 @@ BEGIN
        OR NOT EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id = _to AND r.role IN ('admin', 'manager', 'staff')) THEN
       RAISE EXCEPTION 'That person can''t be given work' USING ERRCODE = '22023';
     END IF;
-    IF _t.department_id IS NOT NULL
-       AND NOT EXISTS (SELECT 1 FROM public.department_members m WHERE m.department_id = _t.department_id AND m.user_id = _to) THEN
-      RAISE EXCEPTION 'That person isn''t in this task''s team' USING ERRCODE = '22023';
+    IF _t.department_id IS NOT NULL THEN
+      IF NOT EXISTS (SELECT 1 FROM public.department_members m WHERE m.department_id = _t.department_id AND m.user_id = _to) THEN
+        RAISE EXCEPTION 'That person isn''t in this task''s team' USING ERRCODE = '22023';
+      END IF;
+    -- A callout task with no team goes to someone going on the callout.
+    ELSIF _job.is_callout AND NOT (_to = ANY (_job.callout_crew)) THEN
+      RAISE EXCEPTION 'That person isn''t going on this callout' USING ERRCODE = '22023';
     END IF;
   END IF;
 
-  UPDATE public.job_tasks SET assigned_to = _to, updated_at = now() WHERE id = _task_id;
+  -- Back in the queue, a started task waits to be picked up again.
+  UPDATE public.job_tasks
+  SET assigned_to = _to,
+      status = CASE WHEN _to IS NULL AND status = 'in_progress' THEN 'pending' ELSE status END,
+      updated_at = now()
+  WHERE id = _task_id;
 
   PERFORM public.add_project_event(_t.job_id, 'task_reassigned', jsonb_build_object(
     'task', _t.title, 'task_id', _t.id, 'from', _t.assigned_to, 'to', _to));

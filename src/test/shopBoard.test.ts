@@ -211,6 +211,15 @@ describe("workshop board: reassigning", () => {
     expect(reassignChoices(data.tasks[0], data).map((c) => c.person.name)).toEqual(["Bea", "Amy"]);
   });
 
+  it("offers only the callout crew for a callout task with no team", () => {
+    const callout: ShopBoardData = {
+      ...data,
+      projects: [...data.projects, project({ id: "c1", ref: "EDL-9", is_callout: true, callout_crew: ["u4", "u2"] })],
+      tasks: [task({ id: "c-t1", job_id: "c1", assigned_to: "u4" })],
+    };
+    expect(reassignChoices(callout.tasks[0], callout).map((c) => c.person.name)).toEqual(["Amy"]);
+  });
+
   it("offers everyone for a task with no team", () => {
     expect(reassignChoices(data.tasks[5], data).map((c) => c.person.name)).toEqual(["Bea", "Cal", "Amy", "Tom"]);
   });

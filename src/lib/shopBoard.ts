@@ -33,6 +33,8 @@ export type BoardProject = {
   client: string | null;
   due_date: string | null;
   stage_since: string | null;
+  is_callout?: boolean;
+  callout_crew?: string[];
   tasks_done: number;
   tasks_total: number;
 };
@@ -176,6 +178,7 @@ function lookups(data: ShopBoardData) {
     teamIds: new Set(data.teams.map((t) => t.id)),
     names: new Map(data.people.map((p) => [p.id, p.name])),
     clients: new Map(data.projects.map((p) => [p.id, p.client])),
+    crews: calloutCrews(data),
   };
 }
 
@@ -369,17 +372,28 @@ export function buildProjectsView(data: ShopBoardData, f: BoardFilters, sort: Pr
 
 // ------------------------------------------------------------------ reassigning
 
-/** Whether a task may go to this person (the server checks the same rule in reassign_task). */
-export function canTake(task: BoardTask, person: BoardPerson, teamIds: Set<string>): boolean {
-  const team = teamOf(task, teamIds);
-  return person.id !== task.assigned_to && (!team || person.teams.includes(team));
+/** Who is going on each callout, by project id. Only callouts are listed. */
+export function calloutCrews(data: Pick<ShopBoardData, "projects">): Map<string, string[]> {
+  return new Map(data.projects.filter((p) => p.is_callout).map((p) => [p.id, p.callout_crew ?? []]));
 }
 
-/** Who a task can go to: its team (or everyone, for a task with no team), least busy first. */
+/**
+ * Whether a task may go to this person (reassign_task checks the same rule): someone in the task's
+ * team; with no team, someone going on the callout, or anyone for a workshop project.
+ */
+export function canTake(task: BoardTask, person: BoardPerson, teamIds: Set<string>, crews: Map<string, string[]>): boolean {
+  if (person.id === task.assigned_to) return false;
+  const team = teamOf(task, teamIds);
+  if (team) return person.teams.includes(team);
+  const crew = crews.get(task.job_id);
+  return !crew || crew.includes(person.id);
+}
+
+/** Who a task can go to, least busy first. */
 export function reassignChoices(task: BoardTask, data: ShopBoardData): { person: BoardPerson; hours: number }[] {
-  const { teamIds } = lookups(data);
+  const { teamIds, crews } = lookups(data);
   return data.people
-    .filter((p) => canTake(task, p, teamIds))
+    .filter((p) => canTake(task, p, teamIds, crews))
     .map((person) => ({ person, hours: personLoad(person.id, data.tasks).hours }))
     .sort((a, b) => a.hours - b.hours || a.person.name.localeCompare(b.person.name));
 }
