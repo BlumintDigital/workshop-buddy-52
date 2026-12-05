@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Camera, CheckSquare, Clock, Hand, MoreHorizontal, Pause, Pencil, Play, Plus, RotateCcw, Send, Trash2 } from "lucide-react";
+import { CalendarDays, Camera, CheckSquare, ChevronDown, Clock, Hand, MoreHorizontal, Pause, Pencil, Play, Plus, RotateCcw, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useFeature } from "@/hooks/useFeatureFlags";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -128,11 +129,12 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
   const progress = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
 
   // Group by team, keeping the order teams first appear in.
-  const groups = useMemo(() => {
+  const groupTasks = (list: Task[]) => {
     const order: (string | null)[] = [];
-    for (const t of tasks) if (!order.includes(t.department_id)) order.push(t.department_id);
-    return order.map((id) => ({ id, name: id ? teamName[id] ?? "Team" : "No team", tasks: tasks.filter((t) => t.department_id === id) }));
-  }, [tasks, teamName]);
+    for (const t of list) if (!order.includes(t.department_id)) order.push(t.department_id);
+    return order.map((id) => ({ id, name: id ? teamName[id] ?? "Team" : "No team", tasks: list.filter((t) => t.department_id === id) }));
+  };
+  const groups = groupTasks(tasks);
 
   const update = async (task: Task, patch: Partial<Task>, success: string) => {
     const { error } = await supabase.from("job_tasks").update(patch).eq("id", task.id);
@@ -189,39 +191,11 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
     onChanged?.();
   };
 
-  return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-3">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <CheckSquare className="h-5 w-5" aria-hidden />
-            Tasks
-          </CardTitle>
-          {tasks.length > 0 && (
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {done} of {tasks.length} handed off
-            </p>
-          )}
-        </div>
-        {canPlan && (
-          <Button size="sm" variant="outline" onClick={() => setEditing("new")}>
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden />
-            Add task
-          </Button>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-5">
-        {loading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
-        ) : tasks.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No tasks yet.
-            {canPlan ? " Split the work into tasks and give each one to a team." : " The project planner will add tasks here."}
-          </p>
-        ) : (
-          <>
-            {tasks.length > 1 && <Progress value={progress} aria-label="Tasks handed off" className="h-1.5" />}
-            {groups.map((g) => (
+  // Without planning permission, your own tasks come first and the rest fold away (S11).
+  const mineTasks = tasks.filter((t) => t.assigned_to === user?.id);
+  const otherTasks = tasks.filter((t) => t.assigned_to !== user?.id);
+  const splitMine = !canPlan && mineTasks.length > 0;
+  const renderGroup = (g: { id: string | null; name: string; tasks: Task[] }) => (
               <section key={g.id ?? "none"} aria-label={g.name}>
                 <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.name}</h3>
                 <ul className="divide-y rounded-md border">
@@ -342,7 +316,61 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
                   })}
                 </ul>
               </section>
-            ))}
+  );
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-3">
+        <div>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <CheckSquare className="h-5 w-5" aria-hidden />
+            Tasks
+          </CardTitle>
+          {tasks.length > 0 && (
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {done} of {tasks.length} handed off
+            </p>
+          )}
+        </div>
+        {canPlan && (
+          <Button size="sm" variant="outline" onClick={() => setEditing("new")}>
+            <Plus className="mr-1.5 h-4 w-4" aria-hidden />
+            Add task
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : tasks.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No tasks yet.
+            {canPlan ? " Split the work into tasks and give each one to a team." : " The project planner will add tasks here."}
+          </p>
+        ) : (
+          <>
+            {tasks.length > 1 && <Progress value={progress} aria-label="Tasks handed off" className="h-1.5" />}
+            {splitMine ? (
+              <>
+                <section aria-label={mineTasks.length === 1 ? "Your task" : "Your tasks"} className="space-y-3">
+                  <h3 className="text-sm font-semibold">{mineTasks.length === 1 ? "Your task" : "Your tasks"}</h3>
+                  {groupTasks(mineTasks).map(renderGroup)}
+                </section>
+                {otherTasks.length > 0 && (
+                  <Collapsible>
+                    <CollapsibleTrigger asChild>
+                      <Button variant="ghost" size="sm" className="group -ml-2 gap-1.5">
+                        Other tasks ({otherTasks.length})
+                        <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden />
+                      </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="space-y-5 pt-2">{groupTasks(otherTasks).map(renderGroup)}</CollapsibleContent>
+                  </Collapsible>
+                )}
+              </>
+            ) : (
+              groups.map(renderGroup)
+            )}
           </>
         )}
       </CardContent>

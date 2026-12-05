@@ -26,6 +26,8 @@ import { friendlyErrorMessageSync } from "@/lib/friendlyError";
 import { Link } from "react-router-dom";
 import { loadQuotes } from "@/components/project/ProjectQuotes";
 import { linesFromAgreedQuotes, type InvoiceDraftLines } from "@/lib/invoiceFromQuotes";
+import { notifyClientOfInvoice, notifyOutcomeMessage } from "@/lib/invoiceNotify";
+import { kickAccountingSync, loadInvoiceAccounting, PROVIDER_LABEL } from "@/lib/accounting";
 
 interface LineItem {
   description: string;
@@ -55,7 +57,7 @@ export default function InvoiceCreate() {
   const [discount, setDiscount] = useState<InvoiceDiscount>({ type: null, value: 0, reason: "" });
   const [dueDate, setDueDate] = useState("");
   const [items, setItems] = useState<LineItem[]>([{ description: "", quantity: 1, unit_price: 0 }]);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<false | "draft" | "send">(false);
   const [currency, setCurrency] = useState<string>(baseCurrency);
   const [fxRate, setFxRate] = useState<number>(1);
   const [fxLoading, setFxLoading] = useState(false);
@@ -156,7 +158,8 @@ export default function InvoiceCreate() {
     setItems(items.map((item, i) => (i === idx ? { ...item, [field]: value } : item)));
   };
 
-  const handleSave = async () => {
+  // "Save and send" saves the draft, then sends it exactly as Send to client on the invoice page does.
+  const handleSave = async (send = false) => {
     const validation = invoiceSchema.safeParse({
       client_id: walkIn ? null : clientId,
       bill_to_name: walkIn ? walkIn.name : undefined,
@@ -174,7 +177,7 @@ export default function InvoiceCreate() {
       return;
     }
 
-    setSaving(true);
+    setSaving(send ? "send" : "draft");
     const invoiceNumber = `INV-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
     const { data: inv, error } = await supabase
@@ -224,9 +227,35 @@ export default function InvoiceCreate() {
       }
     }
 
-    toast.success("Invoice created as draft");
+    if (send && clientId && !walkIn) {
+      await sendNewInvoice(inv.id, invoiceNumber);
+    } else {
+      toast.success("Invoice created as draft");
+    }
     setSaving(false);
     navigate(-1);
+  };
+
+  // Mirrors sendInvoiceToClient on the invoice page: the server marks it sent (and fills the due date),
+  // then the client is told in the app and by email, unless the connected accounting system emails it.
+  const sendNewInvoice = async (id: string, number: string) => {
+    const { error } = await supabase.rpc("set_invoice_status", { _invoice_id: id, _status: "sent", _reason: null });
+    if (error) {
+      toast.error(friendlyErrorMessageSync(error, "Invoice saved as a draft, but it couldn't be sent. Send it from the invoice page."));
+      return;
+    }
+    const accounting = await loadInvoiceAccounting(id);
+    if (accounting) kickAccountingSync();
+    const viaBooks = accounting?.send_from === "provider";
+    const result = await notifyClientOfInvoice(
+      { id, client_id: clientId, invoice_number: number, total, currency },
+      `Invoice ${number}`,
+      `Total: ${fmt(total, currency)} — view and pay online.`,
+      viaBooks,
+    );
+    const later = viaBooks && accounting ? ` ${PROVIDER_LABEL[accounting.provider]} will email it once the invoice syncs.` : "";
+    const msg = notifyOutcomeMessage(result, later);
+    toast[msg.tone](`Invoice ${number} sent. ${msg.text}`);
   };
 
   // Build a synthetic invoice for the live preview
@@ -436,9 +465,16 @@ export default function InvoiceCreate() {
               </CardContent>
             </Card>
 
-            <Button onClick={handleSave} disabled={saving} className="w-full">
-              {saving ? "Saving..." : "Save as Draft"}
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button variant={walkIn ? "default" : "outline"} onClick={() => void handleSave()} disabled={!!saving} className="sm:flex-1">
+                {saving === "draft" ? "Saving…" : "Save as draft"}
+              </Button>
+              {!walkIn && (
+                <Button onClick={() => void handleSave(true)} disabled={!!saving} className="sm:flex-1">
+                  {saving === "send" ? "Sending…" : "Save and send"}
+                </Button>
+              )}
+            </div>
           </div>
 
           {/* Live preview column */}

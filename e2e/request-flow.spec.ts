@@ -36,11 +36,11 @@ test.describe.serial("client request → reception → quote → approval", () =
     await expect(page.getByLabel("What's come in")).toHaveValue(REQUEST_TITLE);
     await expect(page.getByRole("radio", { name: /^quote/i })).toHaveAttribute("aria-checked", "true");
     await page.getByLabel("Make and model").fill("E2E Lathe 1800");
-    await page.getByRole("button", { name: "Log project" }).click();
+    await page.getByRole("button", { name: "Log a machine" }).click();
 
     await expect(page).toHaveURL(/\/projects\//, { timeout: 20_000 });
     await expect(page.getByRole("heading", { name: REQUEST_TITLE, level: 1 })).toBeVisible();
-    await expect(page.getByText("Evaluating").first()).toBeVisible();
+    await expect(page.getByText("Checking").first()).toBeVisible();
   });
 
   test("the workshop sends a quote", async ({ page }) => {
@@ -78,7 +78,8 @@ test.describe.serial("client request → reception → quote → approval", () =
     await page.getByRole("searchbox").fill(REQUEST_TITLE);
     await page.getByRole("link", { name: new RegExp(REQUEST_TITLE) }).first().click();
     await expect(page).toHaveURL(/\/projects\//, { timeout: 15_000 });
-    await expect(page.getByText("Approved").first()).toBeVisible();
+    // Clients see an approved project as "Being worked on".
+    await expect(page.getByText("Being worked on").first()).toBeVisible();
   });
 
   test("admin posts a team note and a client message on the project", async ({ page }) => {

@@ -28,6 +28,7 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { useFeature } from "@/hooks/useFeatureFlags";
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import { todayIso } from "@/lib/dashboardQueries";
+import { clientStageIndex, clientStages } from "@/lib/projects";
 import { quoteExpired, quoteTotals } from "@/lib/quotes";
 import { AcceptQuoteDialog } from "@/components/project/ClientQuotes";
 
@@ -57,8 +58,6 @@ type Invoice = {
 };
 type Appointment = { id: string; title: string | null; appointment_date: string; appointment_time: string };
 
-const ORDER_STEPS = ["Assessment", "Approved", "In progress", "Checks", "Ready"];
-const ORDER_STEP: Record<string, number> = { received: 0, evaluation: 0, quote: 0, pending: 1, in_progress: 2, review: 3, completed: 4, shipped: 4 };
 
 function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -279,7 +278,7 @@ export default function ClientDashboard() {
                           <span className="min-w-0 text-sm font-semibold"><span className="block font-mono text-xs font-normal text-muted-foreground">{o.ref}</span>{o.title}</span>
                           {o.is_callout ? <CalloutStatusPill status={o.status} /> : <JobStatusPill status={o.status} />}
                         </div>
-                        <StepTracker steps={ORDER_STEPS} current={ORDER_STEP[o.status] ?? 0} />
+                        <StepTracker steps={clientStages(o.is_callout).map((s) => s.label)} current={Math.max(clientStageIndex(o.status, o.is_callout), 0)} />
                         {!["completed", "shipped"].includes(o.status) && o.due_date && (
                           <p className="text-xs text-muted-foreground">Expected by {shortDate(o.due_date)}</p>
                         )}

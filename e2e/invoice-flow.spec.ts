@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CLIENT_NAME } from "./helpers/names";
 import { login } from "./helpers/auth";
 
 // The admin creates an invoice for the E2E client, sends it, the client marks
@@ -17,8 +18,8 @@ test.describe.serial("invoice lifecycle", () => {
     // Radix detaches the option on selection, which can make Playwright's
     // post-click checks time out even though the click landed — swallow that
     // and assert on the trigger value instead.
-    await page.getByRole("option", { name: "Demo Client" }).click({ timeout: 10_000 }).catch(() => {});
-    await expect(page.getByRole("combobox").filter({ hasText: "Demo Client" })).toBeVisible();
+    await page.getByRole("option", { name: CLIENT_NAME }).click({ timeout: 10_000 }).catch(() => {});
+    await expect(page.getByRole("combobox").filter({ hasText: CLIENT_NAME })).toBeVisible();
 
     await page.getByPlaceholder("Item description").first().fill("E2E service item");
     // hasText can't match typed input values — find the row structurally via
@@ -33,7 +34,7 @@ test.describe.serial("invoice lifecycle", () => {
     // to assert on reliably); failure keeps us on /invoices/new. Retry once if
     // a slow response swallows the first click.
     await expect(async () => {
-      await page.getByRole("button", { name: "Save as Draft" }).click();
+      await page.getByRole("button", { name: "Save as draft" }).click();
       await expect(page).not.toHaveURL(/\/invoices\/new/, { timeout: 15_000 });
     }).toPass({ timeout: 45_000 });
   });

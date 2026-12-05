@@ -166,16 +166,39 @@ export function ChoiceDialog({ projectId, current, byStaff, onClose, onDone }: {
   );
 }
 
-/** Record the handover: who collected it (and the signed ticket), or the courier and tracking. */
-export function ShipDialog({ project, shipment, onClose, onDone }: { project: ProjectRef; shipment: Shipment; onClose: () => void; onDone: () => void }) {
+/**
+ * Record the handover: who collected it (and the signed ticket), or the courier and tracking.
+ * `collectNow` is the one-step version for a customer standing at the counter: collection only,
+ * "Collected by" filled in from the client, and payment taken on the same screen. Payment rules
+ * are the same either way, and mark_shipped checks them again.
+ */
+export function ShipDialog({ project, shipment, collectNow, onClose, onDone }: { project: ProjectRef; shipment: Shipment; collectNow?: boolean; onClose: () => void; onDone: () => void }) {
   const { user, role } = useAuth();
   const { currency, format } = useCurrency();
-  const [method, setMethod] = useState<"pickup" | "courier">(shipment.method ?? "pickup");
+  const [method, setMethod] = useState<"pickup" | "courier">(collectNow ? "pickup" : shipment.method ?? "pickup");
+  const [more, setMore] = useState(false);
   const [f, setF] = useState({ collector_name: "", collector_id_number: "", collector_phone: "", vehicle_make: "", vehicle_registration: "", carrier: "", tracking_number: "", tracking_url: "", shipping_cost: "" });
   const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
+  // Collected now: start "Collected by" at the client's name (the portal client, or a walk-in's contact).
+  useEffect(() => {
+    if (!collectNow) return;
+    let cancelled = false;
+    void (async () => {
+      const { data: job } = await supabase.from("jobs").select("client_id, contact_name").eq("id", project.id).maybeSingle();
+      let name = job?.contact_name ?? "";
+      if (job?.client_id) {
+        const { data: p } = await supabase.from("profiles").select("full_name").eq("id", job.client_id).maybeSingle();
+        name = p?.full_name || name;
+      }
+      if (!cancelled && name) setF((x) => (x.collector_name ? x : { ...x, collector_name: name }));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [collectNow, project.id]);
   // Payment before hand-over, as the workshop has set it. mark_shipped checks it again.
   const [billing, setBilling] = useState<{ status: BillingStatus | undefined; policy: HandoverPayment } | null>(null);
   const [unpaidReason, setUnpaidReason] = useState("");
@@ -229,8 +252,12 @@ export function ShipDialog({ project, shipment, onClose, onDone }: { project: Pr
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Hand over {project.ref}</DialogTitle>
-          <DialogDescription>{shipment.method ? `The client chose ${shipment.method === "pickup" ? "to collect it" : "courier delivery"}.` : "Record how the item left the workshop."}</DialogDescription>
+          <DialogTitle>{collectNow ? `Collected now: ${project.ref}` : `Hand over ${project.ref}`}</DialogTitle>
+          <DialogDescription>
+            {collectNow
+              ? "The customer is here to take it. Record who took it, and take payment if it's owed."
+              : shipment.method ? `The client chose ${shipment.method === "pickup" ? "to collect it" : "courier delivery"}.` : "Record how the item left the workshop."}
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           {pay && !pay.paid && billing?.policy !== "off" && (
@@ -254,20 +281,23 @@ export function ShipDialog({ project, shipment, onClose, onDone }: { project: Pr
               )}
             </div>
           )}
-          <div role="radiogroup" aria-label="Handover" className="grid grid-cols-2 gap-2">
-            {(["pickup", "courier"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={method === m}
-                onClick={() => setMethod(m)}
-                className={cn("rounded-lg border p-3 text-left text-sm font-semibold", method === m ? "border-primary bg-primary-soft" : "border-input bg-card hover:bg-secondary")}
-              >
-                {m === "pickup" ? "Collected" : "Sent by courier"}
-              </button>
-            ))}
-          </div>
+          {pay && !pay.paid && billing?.policy === "off" && <TakePayment key={paidVersion} jobId={project.id} onPaid={() => setPaidVersion((v) => v + 1)} />}
+          {!collectNow && (
+            <div role="radiogroup" aria-label="Handover" className="grid grid-cols-2 gap-2">
+              {(["pickup", "courier"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={method === m}
+                  onClick={() => setMethod(m)}
+                  className={cn("rounded-lg border p-3 text-left text-sm font-semibold", method === m ? "border-primary bg-primary-soft" : "border-input bg-card hover:bg-secondary")}
+                >
+                  {m === "pickup" ? "Collected" : "Sent by courier"}
+                </button>
+              ))}
+            </div>
+          )}
           {method === "pickup" ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -282,14 +312,24 @@ export function ShipDialog({ project, shipment, onClose, onDone }: { project: Pr
                 <Label htmlFor="f-ship-phone">Phone (optional)</Label>
                 <Input id="f-ship-phone" type="tel" value={f.collector_phone} onChange={(e) => set("collector_phone", e.target.value)} autoComplete="off" />
               </div>
-              <div>
-                <Label htmlFor="f-ship-vehicle">Vehicle</Label>
-                <Input id="f-ship-vehicle" value={f.vehicle_make} onChange={(e) => set("vehicle_make", e.target.value)} placeholder="e.g. White Ford Transit" />
-              </div>
-              <div>
-                <Label htmlFor="f-ship-reg">Registration</Label>
-                <Input id="f-ship-reg" value={f.vehicle_registration} onChange={(e) => set("vehicle_registration", e.target.value.toUpperCase())} className="font-mono" />
-              </div>
+              {more ? (
+                <>
+                  <div>
+                    <Label htmlFor="f-ship-vehicle">Vehicle (optional)</Label>
+                    <Input id="f-ship-vehicle" value={f.vehicle_make} onChange={(e) => set("vehicle_make", e.target.value)} placeholder="e.g. White Ford Transit" />
+                  </div>
+                  <div>
+                    <Label htmlFor="f-ship-reg">Registration (optional)</Label>
+                    <Input id="f-ship-reg" value={f.vehicle_registration} onChange={(e) => set("vehicle_registration", e.target.value.toUpperCase())} className="font-mono" />
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-end">
+                  <Button type="button" variant="link" className="h-auto px-0" onClick={() => setMore(true)}>
+                    More: vehicle and registration
+                  </Button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CLIENT_NAME, STAFF_NAME } from "./helpers/names";
 import { login } from "./helpers/auth";
 import { logProjectAtReception, openProjectAsAdmin } from "./helpers/projects";
 
@@ -10,17 +11,18 @@ const TASK = `Final assembly ${Date.now()}`;
 test.describe.serial("shipping", () => {
   test("a project is logged and its work is given to the technician", async ({ page }) => {
     await login(page, "ADMIN");
-    await logProjectAtReception(page, PROJECT, { client: "Demo Client" });
+    await logProjectAtReception(page, PROJECT, { client: CLIENT_NAME });
     await page.getByRole("button", { name: "Add task" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Task", { exact: true }).fill(TASK);
     await dialog.getByLabel("Person").click();
-    await page.getByRole("option", { name: "Demo Staff" }).click();
+    await page.getByRole("option", { name: STAFF_NAME }).click();
     await dialog.getByRole("button", { name: "Add task" }).click();
     await expect(page.getByRole("button", { name: TASK, exact: true })).toBeVisible({ timeout: 15_000 });
-    // The Status menu can only move back or cancel; forward moves use the stage buttons.
-    await page.getByLabel("Status").click();
-    await expect(page.getByRole("option", { name: /quality check|ready to ship|shipped/i })).toHaveCount(0);
+    // The stage banner's "…" menu can only move back or cancel; forward moves use the stage buttons.
+    await page.getByRole("button", { name: "More project actions" }).click();
+    await expect(page.getByRole("menuitem", { name: "Close project" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /quality check|ready to ship|shipped/i })).toHaveCount(0);
     await page.keyboard.press("Escape");
   });
 
@@ -34,7 +36,7 @@ test.describe.serial("shipping", () => {
     await expect(page.getByText(`Started: ${TASK}`)).toBeVisible({ timeout: 15_000 });
     // The task being timed moves into the task in hand.
     await expect(inHand.getByText(TASK, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await inHand.getByRole("button", { name: "Hand off" }).click();
+    await inHand.getByRole("button", { name: "Done" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("What was done").fill("E2E: assembled and run-tested.");
     await dialog.getByRole("button", { name: "Hand off" }).click();
@@ -84,6 +86,7 @@ test.describe.serial("shipping", () => {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Why is it leaving before payment?").fill("E2E: account customer, pays monthly");
     await dialog.getByLabel("Collected by").fill("E2E driver Sam");
+    await dialog.getByRole("button", { name: /vehicle and registration/ }).click();
     await dialog.getByLabel("Registration").fill("e2e 123");
     await dialog.getByRole("button", { name: "Mark as collected" }).click();
     await expect(page.getByText(/^[A-Z]+-\d{6}-\d{3} collected$/)).toBeVisible({ timeout: 15_000 });

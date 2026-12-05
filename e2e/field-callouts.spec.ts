@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { CLIENT_NAME, STAFF_NAME } from "./helpers/names";
 import { account, login, mfaSecretFor } from "./helpers/auth";
 import { totp } from "./helpers/totp";
 import { pickCalendarDay } from "./helpers/calendar";
@@ -15,7 +16,7 @@ let projectId = "";
 
 async function setDemoStaffRole(page: Page, role: "Field worker" | "Staff") {
   await page.goto("/admin/users");
-  await page.getByRole("button", { name: "Actions for Demo Staff" }).first().click();
+  await page.getByRole("button", { name: `Actions for ${STAFF_NAME}` }).first().click();
   const item = page.getByRole("menuitem", { name: role, exact: true });
   if (await item.isDisabled()) return page.keyboard.press("Escape");
   await item.click();
@@ -56,14 +57,14 @@ test.describe.serial("field callouts", () => {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("What's the job?").fill(CALLOUT);
     await dialog.getByLabel("Customer", { exact: true }).click();
-    await page.getByRole("option", { name: /Demo Client/ }).first().click();
+    await page.getByRole("option", { name: CLIENT_NAME }).first().click();
     await dialog.getByLabel("Phone on the day").fill("07700 900123");
     await dialog.getByLabel("Site address").fill("1 High Street, Leeds LS1 1AA");
     await dialog.getByRole("button", { name: "Select date" }).click();
     await pickCalendarDay(page, new Date());
     await dialog.getByLabel("From", { exact: true }).fill("09:00");
     await dialog.getByLabel("To", { exact: true }).fill("17:00");
-    await dialog.getByRole("checkbox", { name: "Demo Staff" }).click();
+    await dialog.getByRole("checkbox", { name: STAFF_NAME }).click();
     await dialog.getByRole("radio", { name: /^Fixed price/ }).click();
     await dialog.getByLabel("Fixed price, before tax").fill("150");
     await dialog.getByRole("button", { name: "Book callout" }).click();
@@ -71,7 +72,7 @@ test.describe.serial("field callouts", () => {
     await expect(page).toHaveURL(/\/projects\//, { timeout: 20_000 });
     await expect(page.getByRole("heading", { name: CALLOUT, level: 1 })).toBeVisible();
     projectId = projectIdFromUrl(page);
-    await expect(page.getByText("Demo Staff").first()).toBeVisible();
+    await expect(page.getByText(STAFF_NAME).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Open in Maps" })).toHaveAttribute("href", /google\.com\/maps\/search\/\?api=1&query=1%20High%20Street/);
   });
 
@@ -80,12 +81,13 @@ test.describe.serial("field callouts", () => {
     await openProjectAsAdmin(page, CALLOUT);
     await page.getByRole("button", { name: "Change visit" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("checkbox", { name: "Demo Staff" })).toBeChecked();
+    await expect(dialog.getByRole("checkbox", { name: STAFF_NAME })).toBeChecked();
     await dialog.getByLabel("From", { exact: true }).fill("08:00");
     await dialog.getByLabel("To", { exact: true }).fill("16:00");
     await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Visit changed. The client and field workers have been told.")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/08:00–16:00/).first()).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /^More .*activity/ }).click();
     await expect(page.getByText("Visit moved").first()).toBeVisible();
   });
 
@@ -146,6 +148,7 @@ test.describe.serial("field callouts", () => {
     await openProjectAsAdmin(page, CALLOUT);
     await expect(page.getByText("Signed off by E2E Signer")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("img", { name: "Signature of E2E Signer" })).toBeVisible();
+    await page.getByRole("button", { name: /^More .*activity/ }).click();
     await expect(page.getByText("Signed off on site by E2E Signer")).toBeVisible();
     await expect(page.getByText("On the way to the site")).toBeVisible();
     await expect(page.getByText("Visit booked")).toBeVisible();

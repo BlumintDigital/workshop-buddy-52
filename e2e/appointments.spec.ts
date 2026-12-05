@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CLIENT_NAME } from "./helpers/names";
 import { login } from "./helpers/auth";
 import { pickCalendarDay } from "./helpers/calendar";
 
@@ -61,7 +62,7 @@ test.describe.serial("appointments", () => {
     // Reception's intake opens with the appointment's details filled in.
     await expect(page).toHaveURL(/\/reception\?appointment=/);
     await expect(page.getByLabel("What's come in")).toHaveValue(CLIENT_APPT, { timeout: 15_000 });
-    await page.getByRole("button", { name: "Log project" }).click();
+    await page.getByRole("button", { name: "Log a machine" }).click();
     await expect(page).toHaveURL(/\/projects\//, { timeout: 15_000 });
 
     await page.goto("/admin/appointments");
@@ -81,7 +82,7 @@ test.describe.serial("appointments", () => {
     // Field order: Title input, Client select, Date, Time, Type, Duration, Notes.
     await dialog.getByRole("textbox").first().fill(ADMIN_APPT);
     await dialog.getByRole("combobox").filter({ hasText: "Select client" }).click();
-    await page.getByRole("option", { name: "Demo Client" }).click({ timeout: 10_000 }).catch(() => {});
+    await page.getByRole("option", { name: CLIENT_NAME }).click({ timeout: 10_000 }).catch(() => {});
 
     // Date: DatePickerInput is a readonly input; its calendar opens via the
     // "Select date" icon button and closes itself after picking a day.

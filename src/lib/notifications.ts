@@ -42,3 +42,10 @@ export async function notifyRole(
   if (!roles || roles.length === 0) return;
   await sendNotifications(roles.map((r) => ({ user_id: r.user_id, title, message, link })));
 }
+
+export const OPEN_NOTIFICATIONS_EVENT = "shoplane:open-notifications";
+
+/** Opens the header bell's list, e.g. from "See all" on the client home page. */
+export function openNotifications() {
+  window.dispatchEvent(new Event(OPEN_NOTIFICATIONS_EVENT));
+}

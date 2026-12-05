@@ -44,7 +44,7 @@ async function buildClientEmail(db: any, mode: string, body: any, site: string):
       ? appointmentEmail(a)
       : a.status === "confirmed" ? requestApprovedEmail(a, `${site}/appointments/${a.id}`) : null);
   }
-  const { data: j } = await db.from("jobs").select("id, ref, title, status, client_id")
+  const { data: j } = await db.from("jobs").select("id, ref, title, status, client_id, is_callout")
     .eq("id", String(body.job_id ?? "")).maybeSingle();
   if (!j?.client_id) return null;
   const link = `${site}/projects/${j.id}`;

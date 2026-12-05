@@ -1,7 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
+import { CLIENT_NAME } from "./helpers/names";
 import { execFileSync } from "node:child_process";
 import { login } from "./helpers/auth";
 import { logProjectAtReception, openProjectAsAdmin } from "./helpers/projects";
+import { e2eTarget } from "./helpers/env";
+
+test.skip(e2eTarget() !== "local", "Sets the payment policy through the local test database.");
 
 // Payment before hand-over (Settings, Billing). Warn asks for a reason and records it with the
 // hand-over; Block refuses it in the database too; a paid project goes by courier with no reason.
@@ -13,7 +17,7 @@ const setPolicy = (p: "off" | "warn" | "block") => sql(`update workshop_settings
 /** Logs a project for Demo Client and moves it straight to Ready to ship, which drafts its invoice. */
 async function readyToShip(page: Page, title: string, signIn = true): Promise<string> {
   if (signIn) await login(page, "ADMIN");
-  await logProjectAtReception(page, title, { client: "Demo Client" });
+  await logProjectAtReception(page, title, { client: CLIENT_NAME });
   // The same flag the stage functions set, so the stage guard on jobs lets this through.
   sql(`select set_config('shoplane.stage_rpc', 'on', true); update jobs set status = 'completed' where title = ${quote(title)}`);
   return sql(`select id from jobs where title = ${quote(title)}`);
@@ -132,7 +136,7 @@ test.describe.serial("payment before hand-over", () => {
   test("Block: a paid deposit alone doesn't cover the agreed price", async ({ page }) => {
     const title = `E2E deposit only ${Date.now()}`;
     await login(page, "ADMIN");
-    await logProjectAtReception(page, title, { client: "Demo Client" });
+    await logProjectAtReception(page, title, { client: CLIENT_NAME });
     const jobId = sql(`select id from jobs where title = ${quote(title)}`);
     // Agreed 100; a 30 deposit invoiced and paid before the quality check, so no automatic draft is made.
     sql(`with q as (insert into project_quotes (job_id, kind, status) values ('${jobId}', 'quote', 'accepted') returning id)

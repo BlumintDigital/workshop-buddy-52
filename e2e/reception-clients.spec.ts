@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CLIENT_NAME } from "./helpers/names";
 import { account, login } from "./helpers/auth";
 
 // A client walks in who doesn't use the portal: reception saves them as a client while logging
@@ -21,7 +22,7 @@ test.describe.serial("reception clients", () => {
     await page.getByLabel("Email", { exact: true }).fill(EMAIL);
     await page.getByLabel("What's come in").fill(FIRST);
     await page.getByRole("radio", { name: /^Approved job/ }).click();
-    await page.getByRole("button", { name: "Log project" }).click();
+    await page.getByRole("button", { name: "Log a machine" }).click();
     await expect(page).toHaveURL(/\/projects\//, { timeout: 20_000 });
     await expect(page.getByRole("heading", { name: FIRST, level: 1 })).toBeVisible();
     await expect(page.getByText(NAME).first()).toBeVisible();
@@ -38,7 +39,7 @@ test.describe.serial("reception clients", () => {
     await expect(page.getByText("This client doesn't use the portal")).toBeVisible();
     await page.getByLabel("What's come in").fill(SECOND);
     await page.getByRole("radio", { name: /^Approved job/ }).click();
-    await page.getByRole("button", { name: "Log project" }).click();
+    await page.getByRole("button", { name: "Log a machine" }).click();
     await expect(page).toHaveURL(/\/projects\//, { timeout: 20_000 });
     await expect(page.getByText(NAME).first()).toBeVisible();
   });
@@ -51,6 +52,6 @@ test.describe.serial("reception clients", () => {
     await expect(page.getByText("is already a client with these details")).toBeVisible();
     await page.getByRole("button", { name: "Use their record" }).click();
     await expect(page.getByRole("radio", { name: "Existing client" })).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByLabel("Client", { exact: true })).toContainText("Demo Client");
+    await expect(page.getByLabel("Client", { exact: true })).toContainText(CLIENT_NAME);
   });
 });

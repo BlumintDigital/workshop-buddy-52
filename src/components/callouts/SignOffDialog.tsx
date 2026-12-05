@@ -89,7 +89,8 @@ export function SignOffDialog({
     try {
       let path = "";
       if (!isSigned) {
-        const blob = await (await fetch(signature!)).blob();
+        // Decoded here, not with fetch(): the site's Content-Security-Policy blocks fetching data: URLs.
+        const blob = new Blob([Uint8Array.from(atob(signature!.split(",")[1]), (c) => c.charCodeAt(0))], { type: "image/png" });
         const stored = await storeProjectFile(jobId, "delivery", new File([blob], "signature.png", { type: "image/png" }), user.id);
         if ("error" in stored) throw new Error(stored.error);
         path = stored.path;

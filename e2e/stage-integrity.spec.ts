@@ -100,7 +100,8 @@ test.describe("stage integrity", () => {
   test("close a project", async ({ page }) => {
     await login(page, "ADMIN");
     await logProjectAtReception(page, `E2E close project ${STAMP}`, { intake: "Evaluation" });
-    await page.getByRole("button", { name: "Close project" }).click();
+    await page.getByRole("button", { name: "More project actions" }).click();
+    await page.getByRole("menuitem", { name: "Close project" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel(/reason/i).fill("E2E: client declined");
     await dialog.getByRole("button", { name: "Close project" }).click();
@@ -117,7 +118,8 @@ test.describe("stage integrity", () => {
   test("approve without a quote", async ({ page }) => {
     await login(page, "ADMIN");
     await logProjectAtReception(page, `E2E approve without quote ${STAMP}`, { intake: "Quote" });
-    await page.getByRole("button", { name: "Approve without a quote" }).click();
+    await page.getByRole("button", { name: "More project actions" }).click();
+    await page.getByRole("menuitem", { name: "Approve without a quote" }).click();
     await expect(page.getByText("Approved. It's ready to plan.")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/Split the work into team tasks below/)).toBeVisible({ timeout: 15_000 });
   });
