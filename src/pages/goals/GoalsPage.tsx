@@ -171,7 +171,7 @@ export default function GoalsPage() {
                 ["Projects finished", summary?.projects_finished ?? 0],
                 ["Shipped", summary?.projects_shipped ?? 0],
                 ["Hours logged", Math.round((summary?.hours_logged ?? 0) * 10) / 10],
-                ["Tasks handed off", summary?.handoffs ?? 0],
+                ["Tasks done", summary?.handoffs ?? 0],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-xl border bg-card p-4 lg:p-6">
                   <dt className="text-xs font-medium text-muted-foreground lg:text-sm">{label}</dt>
@@ -206,7 +206,7 @@ export default function GoalsPage() {
                         <th scope="col" className="px-2 py-2 font-medium">Person</th>
                         <th scope="col" className="px-2 py-2 text-right font-medium">Work value</th>
                         <th scope="col" className="px-2 py-2 text-right font-medium">Hours</th>
-                        <th scope="col" className="px-5 py-2 text-right font-medium lg:px-8">Handoffs</th>
+                        <th scope="col" className="px-5 py-2 text-right font-medium lg:px-8">Tasks done</th>
                       </tr>
                     </thead>
                     <tbody>

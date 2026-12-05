@@ -17,10 +17,10 @@ async function addTask(page: Page, title: string) {
 
 async function handOff(page: Page, title: string) {
   const row = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: title, exact: true }) });
-  await row.getByRole("button", { name: "Hand off" }).click();
+  await row.getByRole("button", { name: "Done", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("What was done").fill(`E2E: ${title} done.`);
-  await dialog.getByRole("button", { name: "Hand off" }).click();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 }
 
@@ -99,7 +99,7 @@ test.describe("stage integrity", () => {
 
   test("close a project", async ({ page }) => {
     await login(page, "ADMIN");
-    await logProjectAtReception(page, `E2E close project ${STAMP}`, { intake: "Evaluation" });
+    await logProjectAtReception(page, `E2E close project ${STAMP}`, { intake: "Check first" });
     await page.getByRole("button", { name: "More project actions" }).click();
     await page.getByRole("menuitem", { name: "Close project" }).click();
     const dialog = page.getByRole("dialog");

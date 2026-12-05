@@ -736,7 +736,7 @@ export default function ShopBoardPage() {
         <div className="mx-auto max-w-xl space-y-4">
           <h1 className="text-3xl font-semibold tracking-tight">Workshop board</h1>
           <div className="rounded-xl border bg-card px-4 py-10 text-center">
-            <EmptyState title="You don't have planning access" description="Ask an admin to give you Project planning in Teams and access." />
+            <EmptyState title="You don't have planning access" description="Ask an admin to tick Can plan work for you on the People page." />
           </div>
         </div>
       </DashboardLayout>
@@ -879,7 +879,7 @@ export default function ShopBoardPage() {
             {view === "people" ? (
               people.length === 0 && data.tasks.length === 0 ? (
                 <div className="mt-6 rounded-xl border bg-card px-4 py-10">
-                  <EmptyState title="No staff yet" description="Add people in Teams and access." />
+                  <EmptyState title="No staff yet" description="Add people on the People page." />
                 </div>
               ) : groups.length === 0 ? (
                 <NothingMatches onClear={clear} />

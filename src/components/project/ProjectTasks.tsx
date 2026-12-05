@@ -48,7 +48,7 @@ type Team = { id: string; name: string };
 type Member = { department_id: string; user_id: string; is_lead: boolean };
 
 const TASK_TONE: Record<string, StatusTone> = { pending: "neutral", in_progress: "info", completed: "success" };
-const TASK_LABEL: Record<string, string> = { pending: "To do", in_progress: "In progress", completed: "Handed off" };
+const TASK_LABEL: Record<string, string> = { pending: "To do", in_progress: "In progress", completed: "Done" };
 
 interface Props {
   project: { id: string; ref: string; title: string; status: string };
@@ -267,7 +267,7 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
                             {canHandOff && (mine || canPlan) && (
                               <Button size="sm" className="h-9" onClick={() => setHandingOff(task)}>
                                 <Send className="mr-1 h-3.5 w-3.5" aria-hidden />
-                                Hand off
+                                Done
                               </Button>
                             )}
                             {(mine || canAssign || canPlan) && (
@@ -304,7 +304,7 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
                         {handoff && (
                           <div className="rounded-md bg-secondary px-3 py-2 text-sm">
                             <p className="text-xs text-muted-foreground">
-                              Handed off by {handoff.from_user === user?.id ? "you" : names[handoff.from_user] ?? "a team member"} · {relativeTime(handoff.created_at)}
+                              Done by {handoff.from_user === user?.id ? "you" : names[handoff.from_user] ?? "a team member"} · {relativeTime(handoff.created_at)}
                               {handoff.hours ? ` · ${handoff.hours} h` : ""}
                               {next ? ` · next: ${next.title}` : ""}
                             </p>
@@ -328,7 +328,7 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
           </CardTitle>
           {tasks.length > 0 && (
             <p className="mt-0.5 text-sm text-muted-foreground">
-              {done} of {tasks.length} handed off
+              {done} of {tasks.length} done
             </p>
           )}
         </div>
@@ -349,7 +349,7 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
           </p>
         ) : (
           <>
-            {tasks.length > 1 && <Progress value={progress} aria-label="Tasks handed off" className="h-1.5" />}
+            {tasks.length > 1 && <Progress value={progress} aria-label="Tasks done" className="h-1.5" />}
             {splitMine ? (
               <>
                 <section aria-label={mineTasks.length === 1 ? "Your task" : "Your tasks"} className="space-y-3">
@@ -558,7 +558,7 @@ function TaskDialog({
                 ))}
               </SelectContent>
             </Select>
-            {people.length === 0 && <p className="mt-1 text-xs text-muted-foreground">Nobody is in this team yet. Add people in Teams and access.</p>}
+            {people.length === 0 && <p className="mt-1 text-xs text-muted-foreground">Nobody is in this team yet. Add people on the People page.</p>}
           </div>
           {!assignOnly && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -640,7 +640,7 @@ function HandoffDialog({
       if (await uploadProjectFile(project.id, "handoff", file, user!.id, task.id)) failed++;
     }
     setSaving(false);
-    toast.success(remainingAfter === 0 ? "Handed off. Every task is done, so the project is ready for its quality check." : "Handed off");
+    toast.success(remainingAfter === 0 ? "Done. Every task is done, so the project is ready for its quality check." : "Marked done");
     if (failed) {
       toast.warning(`${failed === 1 ? "1 photo" : `${failed} photos`} didn't upload. Add ${failed === 1 ? "it" : "them"} from the task or the Files panel.`, { duration: 10_000 });
     }
@@ -656,7 +656,7 @@ function HandoffDialog({
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Hand off "{task.title}"</DialogTitle>
+          <DialogTitle>Mark "{task.title}" done</DialogTitle>
           <DialogDescription>This marks the task done under your name and tells whoever is next.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -674,7 +674,7 @@ function HandoffDialog({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {timerStart ? (
               <p className="self-end text-sm text-muted-foreground">
-                The timer has {formatMinutes(minutesToLog(timerStart, Date.now()))} on this task. It's logged when you hand off.
+                The timer has {formatMinutes(minutesToLog(timerStart, Date.now()))} on this task. It's logged when you mark it done.
               </p>
             ) : (
               <div>
@@ -726,7 +726,7 @@ function HandoffDialog({
           </Button>
           <Button onClick={() => void submit()} disabled={saving || !note.trim()}>
             <Send className="mr-1.5 h-4 w-4" aria-hidden />
-            {saving ? "Handing off…" : "Hand off"}
+            {saving ? "Saving…" : "Done"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -734,7 +734,7 @@ function HandoffDialog({
   );
 }
 
-const SOURCE_LABEL = { timer: "Timer", handoff: "At hand-off", typed: "Typed in" } as const;
+const SOURCE_LABEL = { timer: "Timer", handoff: "When marked done", typed: "Typed in" } as const;
 
 /**
  * The time logged on a task: who, which day, how long and where it came from.
