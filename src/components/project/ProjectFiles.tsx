@@ -129,7 +129,7 @@ export default function ProjectFiles({ jobId, title, description, kinds, uploadK
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-3">
         <div className="min-w-[12rem] flex-1">
           <CardTitle className="text-base">{title}</CardTitle>
-          {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+          {description && files.length === 0 && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </div>
         {uploadKind && (
           <>

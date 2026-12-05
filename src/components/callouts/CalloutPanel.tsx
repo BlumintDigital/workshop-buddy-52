@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarClock, MapPin, PenLine, Phone } from "lucide-react";
+import { CalendarClock, MapPin, Phone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,24 +23,32 @@ type CalloutProject = {
 
 type SignOff = { name: string; note: string | null; signature_path: string; at: string };
 
-/** Where and when the visit is, who's going, and the customer's sign-off. Replaces Shipping on a callout. */
+/** Where and when the visit is, who's going, and the customer's sign-off. Replaces Shipping on a callout. The sign-off button is in the stage banner. */
 export function CalloutPanel({
   project,
   canSign,
   canReschedule,
   onChanged,
+  openSignal = 0,
 }: {
   project: CalloutProject;
   canSign: boolean;
   /** Office staff who can book callouts. */
   canReschedule: boolean;
   onChanged: () => void;
+  /** Bumped by the project page's stage banner, which holds the sign-off button. */
+  openSignal?: number;
 }) {
   const [crew, setCrew] = useState<string[]>([]);
   const [signOff, setSignOff] = useState<SignOff | null>(null);
   const [signature, setSignature] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [seenSignal, setSeenSignal] = useState(openSignal);
+  if (openSignal !== seenSignal) {
+    setSeenSignal(openSignal);
+    if (canSign && canSignOff(project.status)) setSigning(true);
+  }
   const crewKey = project.callout_crew.join(",");
 
   useEffect(() => {
@@ -134,12 +142,6 @@ export function CalloutPanel({
           <Button size="sm" variant="outline" onClick={() => setMoving(true)}>
             <CalendarClock aria-hidden />
             Change visit
-          </Button>
-        )}
-        {canSign && canSignOff(project.status) && (
-          <Button size="sm" onClick={() => setSigning(true)}>
-            <PenLine aria-hidden />
-            {project.status === "completed" ? "Finish sign-off" : "Sign off on site"}
           </Button>
         )}
       </CardContent>
