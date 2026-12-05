@@ -66,6 +66,7 @@ import {
 import type { CardId } from "@/lib/dashboardCards";
 import { todayIso } from "@/lib/dashboardQueries";
 import { conversionFigure, efficiencyFigure, plural, type RatioFigure, type TodoItem } from "@/lib/dashboardTodo";
+import { WEEK_HOURS } from "@/lib/shopBoard";
 import { cn } from "@/lib/utils";
 
 /** Cards that take the full width; the rest pair up two per row on large screens. */
@@ -335,40 +336,35 @@ function ScheduleCard({ appointments, role }: { appointments: TodayAppointment[]
   );
 }
 
-function TeamCard({ team, role }: { team: TeamLoadEntry[]; role: "admin" | "manager" }) {
-  const max = Math.max(1, ...team.map((t) => t.logged_hours));
+/** Team load in three lines (simplicity audit S4); the Workshop board has the detail. */
+function TeamCard({ team }: { team: TeamLoadEntry[] }) {
+  const tasks = team.reduce((s, t) => s + t.tasks, 0);
+  const left = team.reduce((s, t) => s + t.remaining_hours, 0);
+  const logged = team.reduce((s, t) => s + t.logged_hours, 0);
+  const busy = team.filter((t) => t.tasks > 0).length;
+  const over = team.filter((t) => t.remaining_hours > WEEK_HOURS).length;
   return (
-    <Panel
-      title="Team load"
-      icon={<IconChip icon={Users} />}
-      description={team.length > 0 ? "Hours logged this week, and open tasks assigned" : undefined}
-      link={{ label: "View team", to: role === "admin" ? "/admin/users" : "/manager/staff" }}
-      className="h-full"
-    >
+    <Panel title="Team load" icon={<IconChip icon={Users} />} link={{ label: "Open the board", to: "/board" }} className="h-full">
       {team.length === 0 ? (
         <EmptyState icon={Users} title="No load to show yet">
-          No hours logged this week and no open tasks assigned. Assign tasks on a project to see who has capacity.
+          No hours logged this week and no open tasks assigned. Give people tasks on a project or on the Workshop board.
         </EmptyState>
       ) : (
-        <ul className="space-y-4 px-5 py-4">
-          {team.map((t) => (
-            <li key={t.id} className="flex items-center gap-3">
-              <PersonAvatar name={t.name} />
-              <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="truncate font-medium">{t.name}</span>
-                  <span className="shrink-0 font-semibold tabular-nums">{hours(t.logged_hours)} h</span>
-                </span>
-                <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden>
-                  <span className="block h-full rounded-full bg-primary" style={{ width: `${(t.logged_hours / max) * 100}%` }} />
-                </span>
-                <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
-                  {t.tasks} open {plural(t.tasks, "task", "tasks")}
-                  {t.remaining_hours > 0 ? `, ${hours(t.remaining_hours)} h left` : ""}
-                </span>
-              </span>
-            </li>
-          ))}
+        <ul className="space-y-2 px-5 py-4 text-sm">
+          <li>
+            <span className="font-semibold tabular-nums">{tasks} {plural(tasks, "open task", "open tasks")}</span>
+            <span className="text-muted-foreground">
+              {" "}
+              across {busy} {plural(busy, "person", "people")}
+              {left > 0 ? `, ${hours(left)} h left` : ""}
+            </span>
+          </li>
+          <li className={cn(over > 0 && "font-medium text-warning")}>
+            {over > 0 ? `${over} ${plural(over, "person", "people")} with more than a week of work` : "Nobody has more than a week of work"}
+          </li>
+          <li className="text-muted-foreground">
+            <span className="font-semibold tabular-nums text-foreground">{hours(logged)} h</span> logged this week
+          </li>
         </ul>
       )}
     </Panel>
@@ -707,7 +703,7 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
       case "schedule":
         return withData("today's appointments", "h-48", (d) => <ScheduleCard appointments={d.appointments} role={role} />);
       case "team":
-        return withData("team load", "h-48", (d) => <TeamCard team={d.teamLoad} role={role} />);
+        return withData("team load", "h-48", (d) => <TeamCard team={d.teamLoad} />);
       case "revenue":
         // Money stays hidden from anyone without Billing.
         return canSeeMoney ? withData("revenue", "h-64", (d) => <RevenueCard series={d.revenueSeries} format={format} />) : null;

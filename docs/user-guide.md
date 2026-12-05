@@ -468,10 +468,12 @@ The asset register is every machine, vehicle or piece of equipment your customer
 
 **Workshop board** in the menu shows the whole workshop on one page. It's for people with the Project planning permission (admins and managers always have it).
 
-- **Who has what** — each person, with their open tasks across every project and the estimated hours left. People on a timer come first, then the busiest. **Free: no open tasks** means they can take more work.
-- **On a timer now** — who is clocked on to a task, which project, since when and for how long. **Left on?** marks a timer running for more than 10 hours. **Project closed** or **Task handed off** marks a timer still running on work that's finished; ask the person to pause it on My day.
-- **Waiting in team queues** — tasks nobody has taken yet, grouped by team. Open one to assign it.
-- Each task shows its project, due date (**Late** in red when it's past), estimated hours, whether it's on a timer, and **Waiting for parts** when stores still has parts to issue for it.
+- **Counts at the top** — **Late** (past its due date), **Stuck** (the project has been in one stage for over 7 days, or a started task has had nothing done for 2 working days), **On a timer**, **Nobody on it** and **Waiting for parts**. **Timer left on** appears when a timer has run for more than 10 hours. Click a count to see only that work; click it again to see everything.
+- **Search and teams** — search by person, project number, project name, client or task. The team buttons show one team at a time. Search, team, view and sort stay in the web address, so you can bookmark a view such as "Motor shop, Late".
+- **People** — one tile per person, grouped by team. The bar shows their open work against a 37.5 hour week: green is fine, amber is nearly full, red is over. A task with no estimate counts as 1 hour and shows as a striped part of the bar. **Free** means no open tasks. A **Nobody on it** tile holds the team's tasks nobody has taken yet.
+- **Click a tile** to see that person's tasks, grouped by project (on a phone this opens from the bottom). Each task has **Reassign…**, which lists the people in the task's team, least busy first, plus **Team queue**. On a computer you can also drag a task onto someone's tile, or onto the team heading to put it back in the queue. While you drag, each tile shows what their load would become. A message with **Undo** follows each move.
+- If the task has a timer running, you're asked first. Moving it stops their timer and logs the time so far. Each move is written to the project's Activity and the new person gets a notification.
+- **Projects** — one row per open project with its stage, a bar of tasks done, the people on it and how late it is. Click a row to see its tasks. People with the Quality check permission see **Check it** on projects waiting for their check.
 - The board updates every minute. Press the refresh button to update it now.
 
 ---
