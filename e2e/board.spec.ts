@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { STAFF_NAME } from "./helpers/names";
 import { login } from "./helpers/auth";
 import { logProjectAtReception } from "./helpers/projects";
 
@@ -22,8 +23,8 @@ test.describe.serial("workshop board", () => {
     const card = page.locator("div.rounded-lg", { has: page.getByText(TEAM, { exact: true }) }).first();
     await expect(card).toBeVisible({ timeout: 15_000 });
     await card.getByRole("combobox", { name: new RegExp(`Add a person to ${TEAM}`) }).click();
-    await page.getByRole("option", { name: "Demo Staff" }).click();
-    await expect(card.getByText("Demo Staff")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("option", { name: STAFF_NAME }).click();
+    await expect(card.getByText(STAFF_NAME)).toBeVisible({ timeout: 15_000 });
 
     await logProjectAtReception(page, PROJECT);
     await page.getByRole("button", { name: "Add task" }).click();
@@ -52,7 +53,7 @@ test.describe.serial("workshop board", () => {
     const panel = page.getByRole("dialog");
     await expect(panel.getByText(TASK)).toBeVisible();
     await panel.getByRole("button", { name: "Reassign…" }).click();
-    await panel.getByRole("button", { name: /Demo Staff/ }).click();
+    await panel.getByRole("button", { name: new RegExp(STAFF_NAME) }).click();
     await expect(page.getByText(`${TASK} → Demo Staff`)).toBeVisible({ timeout: 15_000 });
 
     // Undo puts it back in the team queue.
