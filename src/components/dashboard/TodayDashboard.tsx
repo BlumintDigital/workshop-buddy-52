@@ -67,6 +67,7 @@ import {
 import type { CardId } from "@/lib/dashboardCards";
 import { todayIso } from "@/lib/dashboardQueries";
 import { conversionFigure, efficiencyFigure, plural, type RatioFigure, type TodoItem } from "@/lib/dashboardTodo";
+import { useIndustry } from "@/lib/industry";
 import { cn } from "@/lib/utils";
 
 /** Cards that take the full width; the rest pair up two per row on large screens. */
@@ -138,6 +139,7 @@ function Summary({ items, ready }: { items: TodoItem[]; ready: boolean }) {
 }
 
 function JobsCard({ jobs, total, role }: { jobs: OpenJob[]; total: number; role: "admin" | "manager" }) {
+  const logLabel = `Log a ${useIndustry().asset.singular}`;
   const navigate = useNavigate();
   const listPath = `/${role}/projects?status=open`;
   const copyRef = (ref: string) => {
@@ -173,7 +175,7 @@ function JobsCard({ jobs, total, role }: { jobs: OpenJob[]; total: number; role:
       {jobs.length === 0 ? (
         <EmptyState icon={Wrench} title="No open projects">
           <Link to="/reception" className={inlineLink}>
-            Log a machine
+            {logLabel}
           </Link>{" "}
           when work comes in.
         </EmptyState>
@@ -576,6 +578,7 @@ interface TodayDashboardProps {
 
 /** The admin and manager home screen: headline figures, what's waiting, then the day's work. Cards are user-configurable. */
 export function TodayDashboard({ role }: TodayDashboardProps) {
+  const logLabel = `Log a ${useIndustry().asset.singular}`;
   const appointmentsEnabled = useFeature("appointments");
   const { format } = useCurrency();
   const { has } = usePermissions();
@@ -736,7 +739,7 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
           <Button asChild variant="outline" size="sm" className="hidden h-10 px-4 sm:inline-flex">
             <Link to="/reception">
               <PackagePlus />
-              Log a machine
+              {logLabel}
             </Link>
           </Button>
           <Button
@@ -759,7 +762,7 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem asChild className="min-h-[44px]">
-                <Link to="/reception"><PackagePlus className="mr-2 h-4 w-4" />Log a machine</Link>
+                <Link to="/reception"><PackagePlus className="mr-2 h-4 w-4" />{logLabel}</Link>
               </DropdownMenuItem>
               {appointmentsEnabled && (
                 <DropdownMenuItem asChild className="min-h-[44px]">

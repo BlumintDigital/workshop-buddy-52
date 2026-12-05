@@ -10,6 +10,7 @@ import { guideSlug } from "@/lib/guideAnchors";
 import { cn } from "@/lib/utils";
 import { WORKFLOW_STAGES, findPageHelp, type RoleHelp } from "@/lib/pageHelp";
 import { CLIENT_STAGES } from "@/lib/projects";
+import { useIndustry } from "@/lib/industry";
 
 const SEEN_PREFIX = "shoplane-help-seen:";
 
@@ -42,6 +43,9 @@ function isTyping(target: EventTarget | null): boolean {
 export function PageHelp() {
   const { pathname } = useLocation();
   const { role } = useAuth();
+  // Help text says "Log a machine"; use the workshop's own noun, as the intake form does.
+  const noun = useIndustry().asset.singular;
+  const words = (text: string) => text.replace(/Log a machine/g, `Log a ${noun}`);
   const isMobile = useIsMobile();
   const match = findPageHelp(pathname, role);
   const key = match?.entry.key ?? null;
@@ -105,7 +109,7 @@ export function PageHelp() {
           <SheetHeader className="space-y-2 border-b px-6 py-5 text-left">
             <p className="text-xs font-medium uppercase tracking-wider text-primary">How this page works</p>
             <SheetTitle className="text-xl">{entry.title}</SheetTitle>
-            <SheetDescription className="text-sm leading-relaxed text-foreground/80">{help.purpose}</SheetDescription>
+            <SheetDescription className="text-sm leading-relaxed text-foreground/80">{words(help.purpose)}</SheetDescription>
           </SheetHeader>
 
           <div className="space-y-6 px-6 py-5">
@@ -117,7 +121,7 @@ export function PageHelp() {
                 {help.actions.map((action) => (
                   <li key={action} className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground">
                     <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-                    <span>{action}</span>
+                    <span>{words(action)}</span>
                   </li>
                 ))}
               </ul>

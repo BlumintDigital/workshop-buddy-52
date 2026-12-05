@@ -6,6 +6,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth, type AppRole } from "@/hooks/useAuth";
+import { useIndustry } from "@/lib/industry";
 import guideMarkdown from "../../docs/user-guide.md?raw";
 
 // Built from docs/user-guide.md by `npm run docs:guide-pdf`; rebuild it when the guide changes.
@@ -227,7 +228,9 @@ function renderBlock(b: Block, idx: number) {
  */
 export default function Help() {
   const { role } = useAuth();
-  const allBlocks = useMemo(() => parse(guideMarkdown), []);
+  // The guide says "Log a machine"; garages and plant hire see their own noun, as on the intake form.
+  const noun = useIndustry().asset.singular;
+  const allBlocks = useMemo(() => parse(guideMarkdown.replace(/Log a machine/g, `Log a ${noun}`)), [noun]);
   const blocks = useMemo(() => filterBlocksByRole(allBlocks, role), [allBlocks, role]);
   const sections = useMemo(() => toSections(blocks), [blocks]);
   const topics = useMemo(() => sections.flatMap((s) => s.topics), [sections]);
