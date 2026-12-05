@@ -37,7 +37,7 @@ export default function ShippingPortal() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("ready");
-  const [action, setAction] = useState<{ kind: "notify" | "choice" | "ship"; row: Row } | null>(null);
+  const [action, setAction] = useState<{ kind: "notify" | "choice" | "ship" | "collect"; row: Row } | null>(null);
   const [billing, setBilling] = useState<Record<string, BillingStatus>>({});
   const [shipped, setShipped] = useState<Row[] | null>(null);
   const [moreShipped, setMoreShipped] = useState(false);
@@ -165,6 +165,11 @@ export default function ShippingPortal() {
                       })()}
                       {r.status !== "shipped" && (
                         <div className="flex flex-wrap justify-end gap-2">
+                          {r.method !== "courier" && (
+                            <Button size="sm" variant="outline" onClick={() => setAction({ kind: "collect", row: r })}>
+                              Collected now
+                            </Button>
+                          )}
                           {(r.status === "ready" || r.status === "awaiting_client") && (
                             <Button size="sm" variant={r.status === "ready" ? "default" : "outline"} onClick={() => setAction({ kind: "notify", row: r })}>
                               {r.status === "ready" ? "Tell the client" : "Remind"}
@@ -198,6 +203,7 @@ export default function ShippingPortal() {
       {action?.row.jobs && action.kind === "notify" && <NotifyDialog project={action.row.jobs} onClose={() => setAction(null)} onDone={done} />}
       {action?.row.jobs && action.kind === "choice" && <ChoiceDialog projectId={action.row.job_id} current={action.row} byStaff onClose={() => setAction(null)} onDone={done} />}
       {action?.row.jobs && action.kind === "ship" && <ShipDialog project={action.row.jobs} shipment={action.row} onClose={() => setAction(null)} onDone={done} />}
+      {action?.row.jobs && action.kind === "collect" && <ShipDialog project={action.row.jobs} shipment={action.row} collectNow onClose={() => setAction(null)} onDone={done} />}
     </DashboardLayout>
   );
 }

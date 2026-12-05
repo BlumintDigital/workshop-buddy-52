@@ -23,7 +23,7 @@ export async function logProjectAtReception(page: Page, title: string, opts: { c
   }
   await page.getByLabel("What's come in").fill(title);
   await page.getByRole("radio", { name: new RegExp(`^${opts.intake ?? "Approved job"}`) }).click();
-  await page.getByRole("button", { name: "Log project" }).click();
+  await page.getByRole("button", { name: "Log a machine" }).click();
   await expect(page).toHaveURL(/\/projects\//, { timeout: 20_000 });
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
 }

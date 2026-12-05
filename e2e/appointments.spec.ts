@@ -61,7 +61,7 @@ test.describe.serial("appointments", () => {
     // Reception's intake opens with the appointment's details filled in.
     await expect(page).toHaveURL(/\/reception\?appointment=/);
     await expect(page.getByLabel("What's come in")).toHaveValue(CLIENT_APPT, { timeout: 15_000 });
-    await page.getByRole("button", { name: "Log project" }).click();
+    await page.getByRole("button", { name: "Log a machine" }).click();
     await expect(page).toHaveURL(/\/projects\//, { timeout: 15_000 });
 
     await page.goto("/admin/appointments");

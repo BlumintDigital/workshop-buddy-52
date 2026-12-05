@@ -141,7 +141,9 @@ export default function Reception() {
     }
   }, [fromAppointment, dueFromCalendar, fromAsset]);
 
-  const personFirst = useIndustry().customer.personFirst;
+  const industry = useIndustry();
+  const personFirst = industry.customer.personFirst;
+  const logLabel = `Log a ${industry.asset.singular}`;
   const clientName = useMemo(() => Object.fromEntries(clients.map((c) => [c.id, clientLabel(c, personFirst)])), [clients, personFirst]);
   const setTab = (t: string) => setParams(t === "requests" ? { tab: "requests" } : {}, { replace: true });
 
@@ -195,7 +197,7 @@ export default function Reception() {
           <TabsList>
             <TabsTrigger value="log" className="gap-1.5">
               <PackagePlus className="h-4 w-4" aria-hidden />
-              Log a machine
+              {logLabel}
             </TabsTrigger>
             <TabsTrigger value="requests" className="gap-1.5">
               <Inbox className="h-4 w-4" aria-hidden />
@@ -208,7 +210,7 @@ export default function Reception() {
             <div className="grid items-start gap-6 lg:grid-cols-3">
               <Card className="lg:col-span-2">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-lg">{prefill?.requestId ? `Receive "${prefill.title}"` : "New project"}</CardTitle>
+                  <CardTitle className="text-lg">{prefill?.requestId ? `Receive "${prefill.title}"` : logLabel}</CardTitle>
                   {prefill?.requestId && (
                     <p className="text-sm text-muted-foreground">
                       Filled in from the client's request. Check the details, add photos and log it.{" "}

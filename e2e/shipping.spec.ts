@@ -84,6 +84,7 @@ test.describe.serial("shipping", () => {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Why is it leaving before payment?").fill("E2E: account customer, pays monthly");
     await dialog.getByLabel("Collected by").fill("E2E driver Sam");
+    await dialog.getByRole("button", { name: /vehicle and registration/ }).click();
     await dialog.getByLabel("Registration").fill("e2e 123");
     await dialog.getByRole("button", { name: "Mark as collected" }).click();
     await expect(page.getByText(/^[A-Z]+-\d{6}-\d{3} collected$/)).toBeVisible({ timeout: 15_000 });
