@@ -19,10 +19,11 @@ test.describe.serial("asset register", () => {
     await page.getByLabel("What's come in").fill(FIRST);
     await page.getByLabel("Make and model").fill("Colchester Student 1800");
     await page.getByLabel("Serial or asset number").fill(SERIAL);
+    await page.getByRole("button", { name: "More details" }).click();
     await page.getByLabel("Running hours (optional)").fill("1200");
     await expect(page.getByRole("checkbox", { name: /Save to the customer's machines/ })).toBeChecked();
     await page.getByRole("radio", { name: /^Approved job/ }).click();
-    await page.getByRole("button", { name: "Log project" }).click();
+    await page.getByRole("button", { name: "Log a machine" }).click();
     await expect(page).toHaveURL(/\/projects\//, { timeout: 20_000 });
 
     await page.getByRole("link", { name: "Service history" }).click();
@@ -70,7 +71,7 @@ test.describe.serial("asset register", () => {
     await expect(page.getByText(/Linked to/)).toBeVisible();
     await page.getByLabel("What's come in").fill(SECOND);
     await page.getByRole("radio", { name: /^Evaluation/ }).click();
-    await page.getByRole("button", { name: "Log project" }).click();
+    await page.getByRole("button", { name: "Log a machine" }).click();
     await expect(page).toHaveURL(/\/projects\//, { timeout: 20_000 });
     await page.getByRole("link", { name: "Service history" }).click();
     await expect(page.getByText(/Service history · 2 projects/)).toBeVisible({ timeout: 15_000 });

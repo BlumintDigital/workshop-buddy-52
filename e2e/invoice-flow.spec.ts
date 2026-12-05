@@ -34,7 +34,7 @@ test.describe.serial("invoice lifecycle", () => {
     // to assert on reliably); failure keeps us on /invoices/new. Retry once if
     // a slow response swallows the first click.
     await expect(async () => {
-      await page.getByRole("button", { name: "Save as Draft" }).click();
+      await page.getByRole("button", { name: "Save as draft" }).click();
       await expect(page).not.toHaveURL(/\/invoices\/new/, { timeout: 15_000 });
     }).toPass({ timeout: 45_000 });
   });

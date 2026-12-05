@@ -18,7 +18,7 @@ type Project = { id: string; ref: string; title: string; client_id: string | nul
 /** openSignal: bumped by the project page's stage banner ("Tell the client") to open the next shipping step. */
 export default function ShipmentPanel({ project, forClient, canShip, onChanged, openSignal = 0 }: { project: Project; forClient?: boolean; canShip?: boolean; onChanged?: () => void; openSignal?: number }) {
   const [shipment, setShipment] = useState<Shipment | null>(null);
-  const [dialog, setDialog] = useState<"notify" | "choice" | "ship" | null>(null);
+  const [dialog, setDialog] = useState<"notify" | "choice" | "ship" | "collect" | null>(null);
   const [pay, setPay] = useState<BillingState | null>(null);
   const [seenSignal, setSeenSignal] = useState(openSignal);
   if (openSignal !== seenSignal) {
@@ -140,6 +140,11 @@ export default function ShipmentPanel({ project, forClient, canShip, onChanged, 
         {s.client_notes && <p className="text-sm text-muted-foreground">Client's note: "{s.client_notes}"</p>}
         {canShip && s.status !== "shipped" && (
           <div className="flex flex-wrap gap-2">
+            {s.method !== "courier" && (
+              <Button size="sm" variant="outline" onClick={() => setDialog("collect")}>
+                Collected now
+              </Button>
+            )}
             {(s.status === "ready" || s.status === "awaiting_client") && (
               <Button size="sm" variant={s.status === "ready" ? "default" : "outline"} onClick={() => setDialog("notify")}>
                 {s.status === "ready" ? "Tell the client" : "Remind the client"}
@@ -157,6 +162,7 @@ export default function ShipmentPanel({ project, forClient, canShip, onChanged, 
       {dialog === "notify" && <NotifyDialog project={project} onClose={() => setDialog(null)} onDone={done} />}
       {dialog === "choice" && <ChoiceDialog projectId={project.id} current={s} byStaff onClose={() => setDialog(null)} onDone={done} />}
       {dialog === "ship" && <ShipDialog project={project} shipment={s} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog === "collect" && <ShipDialog project={project} shipment={s} collectNow onClose={() => setDialog(null)} onDone={done} />}
     </Card>
   );
 }

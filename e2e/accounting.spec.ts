@@ -41,7 +41,7 @@ test.describe.serial("accounting integration", () => {
     const row = page.getByRole("row").filter({ has: page.getByPlaceholder("Item description") }).first();
     await row.locator("input[type='number']").nth(1).fill("180");
     await expect(async () => {
-      await page.getByRole("button", { name: "Save as Draft" }).click();
+      await page.getByRole("button", { name: "Save as draft" }).click();
       await expect(page).not.toHaveURL(/\/invoices\/new/, { timeout: 15_000 });
     }).toPass({ timeout: 45_000 });
 

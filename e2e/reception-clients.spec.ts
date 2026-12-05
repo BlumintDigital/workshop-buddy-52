@@ -22,7 +22,7 @@ test.describe.serial("reception clients", () => {
     await page.getByLabel("Email", { exact: true }).fill(EMAIL);
     await page.getByLabel("What's come in").fill(FIRST);
     await page.getByRole("radio", { name: /^Approved job/ }).click();
-    await page.getByRole("button", { name: "Log project" }).click();
+    await page.getByRole("button", { name: "Log a machine" }).click();
     await expect(page).toHaveURL(/\/projects\//, { timeout: 20_000 });
     await expect(page.getByRole("heading", { name: FIRST, level: 1 })).toBeVisible();
     await expect(page.getByText(NAME).first()).toBeVisible();
@@ -39,7 +39,7 @@ test.describe.serial("reception clients", () => {
     await expect(page.getByText("This client doesn't use the portal")).toBeVisible();
     await page.getByLabel("What's come in").fill(SECOND);
     await page.getByRole("radio", { name: /^Approved job/ }).click();
-    await page.getByRole("button", { name: "Log project" }).click();
+    await page.getByRole("button", { name: "Log a machine" }).click();
     await expect(page).toHaveURL(/\/projects\//, { timeout: 20_000 });
     await expect(page.getByText(NAME).first()).toBeVisible();
   });

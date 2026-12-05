@@ -20,9 +20,10 @@ test("prints a job card, a project label and an asset label", async ({ page }) =
   await page.getByLabel("What's come in").fill(TITLE);
   await page.getByLabel("Make and model").fill("Haas VF-2");
   await page.getByLabel("Serial or asset number").fill(SERIAL);
+  await page.getByRole("button", { name: "More details" }).click();
   await page.getByLabel("Running hours (optional)").fill("8400");
   await page.getByRole("radio", { name: /^Approved job/ }).click();
-  await page.getByRole("button", { name: "Log project" }).click();
+  await page.getByRole("button", { name: "Log a machine" }).click();
   await expect(page).toHaveURL(/\/projects\//, { timeout: 20_000 });
   const projectId = page.url().split("/projects/")[1].split(/[?#]/)[0];
 
