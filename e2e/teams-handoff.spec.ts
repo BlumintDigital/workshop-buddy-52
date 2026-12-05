@@ -63,15 +63,15 @@ test.describe.serial("teams and handoffs", () => {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("What was done").fill("E2E: bracket welded and ground flush.");
     await dialog.getByLabel("Hours spent (optional)").fill("1.5");
-    await dialog.getByRole("button", { name: "Hand off" }).click();
-    await expect(page.getByText(/handed off/i).first()).toBeVisible({ timeout: 15_000 });
+    await dialog.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(page.getByText(/^(Marked done|Done\. Every task)/).first()).toBeVisible({ timeout: 15_000 });
   });
 
   test("admin sees the handoff and the quality check", async ({ page }) => {
     await login(page, "ADMIN");
     await openProjectAsAdmin(page, PROJECT);
     await expect(page.getByText("E2E: bracket welded and ground flush.")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(new RegExp(`handed off by ${STAFF_NAME}`, "i"))).toBeVisible();
+    await expect(page.getByText(new RegExp(`Done by ${STAFF_NAME}`))).toBeVisible();
     await expect(page.getByText("Quality check").first()).toBeVisible();
     await expect(page.getByText("1.5 h").first()).toBeVisible();
   });

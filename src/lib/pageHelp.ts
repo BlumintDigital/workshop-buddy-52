@@ -101,7 +101,7 @@ const receptionForManagers: RoleHelp = {
     actions: [
       "In Log a machine, pick a portal client or enter a walk-in customer, then describe the machine, the reported problem and its condition on arrival.",
       "Add arrival photos; the client can see them.",
-      "Choose what the customer wants: Evaluation (check it first), Quote (price it before work) or Approved job (start work).",
+      "Choose what the customer wants: Check first (free), Quote (price it before work) or Approved job (start work).",
       "In Client requests, receive a request when the machine arrives, or decline it with a reason.",
       "Check Received this week to answer \"where's my machine?\" without leaving the page.",
     ],
@@ -251,7 +251,7 @@ export const PAGE_HELP: PageHelpEntry[] = [
           "In Log a machine, pick a portal client or enter a walk-in customer. Been in before? Pick it from their assets or find it by registration or serial, and the project joins its service history.",
           "Describe what's come in, the reported problem, its reading and its condition on arrival.",
           "Add arrival photos; the client can see them.",
-          "Choose what the customer wants: Evaluation (check it first), Quote (price it before work) or Approved job (start work).",
+          "Choose what the customer wants: Check first (free), Quote (price it before work) or Approved job (start work).",
           "In Client requests, receive a request when the machine arrives, or decline it with a reason.",
         ],
         stages: ["Received"],

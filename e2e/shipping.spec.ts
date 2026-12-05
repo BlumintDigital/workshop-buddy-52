@@ -39,8 +39,8 @@ test.describe.serial("shipping", () => {
     await inHand.getByRole("button", { name: "Done" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("What was done").fill("E2E: assembled and run-tested.");
-    await dialog.getByRole("button", { name: "Hand off" }).click();
-    await expect(page.getByText(/handed off/i).first()).toBeVisible({ timeout: 15_000 });
+    await dialog.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(page.getByText(/^(Marked done|Done\. Every task)/).first()).toBeVisible({ timeout: 15_000 });
   });
 
   test("the project passes its quality check and joins the shipping queue", async ({ page }) => {

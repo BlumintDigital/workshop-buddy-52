@@ -37,7 +37,7 @@ export interface IntakeFields {
   authorised_at?: string | null;
 }
 
-const INTAKE_LABEL: Record<string, string> = { evaluation: "Came in for evaluation", quote: "Came in for a quote", approved: "Came in approved" };
+const INTAKE_LABEL: Record<string, string> = { evaluation: "Came in to be checked", quote: "Came in for a quote", approved: "Came in approved" };
 const VIA_LABEL: Record<string, string> = Object.fromEntries(AGREED_VIA.map((o) => [o.value, o.label.toLowerCase()]));
 
 /** "Agreed by Jo Smith in person, up to £300 · 3 Dec 2026", or null when nothing was recorded. */

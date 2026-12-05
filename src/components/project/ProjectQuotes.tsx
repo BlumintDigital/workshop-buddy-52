@@ -177,7 +177,7 @@ export default function ProjectQuotes({ project, canQuote, customerName, onChang
         {quotes.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {canNewQuote
-              ? "No quote yet. Evaluations are free; add a quote when you know the price."
+              ? "No quote yet. Checking is free; add a quote when you know the price."
               : canNewChange
                 ? "The project is approved. If the work or cost changes, raise a change request for the client to approve."
                 : "No quotes on this project."}

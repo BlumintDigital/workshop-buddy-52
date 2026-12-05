@@ -139,35 +139,38 @@ Admins have full access to every feature. Use this role for workshop owners and 
 
 New admins also see a setup checklist on Today, including **Turn on email**: email is off until you turn it on, and until then clients get nothing by email. It can be brought back from **Settings → General → Onboarding**.
 
-### 4.2 Users
+### 4.2 People
 
-**Users** lists every account in the workspace: admins, managers, staff and clients. Filter by role with the tabs, or search by name or email. Each person shows a status: **Active**, **Invite sent**, **Not invited** or **Deactivated**.
+**People** lists everyone who works here, in one place: their role, what they can do, their teams and their hourly cost. Clients have their own page (4.4). Filter by role with the tabs (Admins, Managers, Technicians, Field workers) or by team, or search by name. Each person shows a status: **Active**, **Invite sent**, **Not invited** or **Deactivated**.
 
-- **New user** — enter their full name, email, role (Admin, Manager, Staff, Field worker or Client) and optionally phone. A field worker is a staff member who only sees the callouts they're going on (6.5). They're emailed an invite to set their password. No invite code is needed.
-- **Change role** — pick a new role from their row.
-- **Resend invite** — sends the set-your-password email again, for example if it expired.
-- **Delete user** — removes the account permanently. If they have projects or other records, deleting fails; deactivate them instead so their history stays.
+- **Add a person** — enter their name, email, role and optionally phone. They're emailed an invite to set their password. No invite code is needed. The roles are:
+  - **Admin** — can do everything, including People and Settings.
+  - **Manager** — can do everything except Settings and changing what people can do.
+  - **Technician** — their own tasks, plus what you tick for them.
+  - **Field worker** — only the callouts they're sent on (6.5).
+- **What they can do** — open a person to tick what they can do. What they get from a team shows ticked and greyed out. The choices are:
+  - **Can do reception** — log work as it arrives, handle client requests and draft quotes.
+  - **Can plan work** — split projects into tasks, assign people, request parts and draft quotes. Opens the workshop board.
+  - **Can check quality** — check finished work and release it to shipping.
+  - **Can manage stock** — stock, parts requests, suppliers and purchase orders.
+  - **Can approve purchases** — approve purchase orders. Managers can approve up to the limit set in Settings.
+  - **Can ship** — tell clients work is ready, record collections and courier shipments.
+  - **Can see reports and costs** — reports, project profit and loss, and hourly costs.
+  - **Can invoice** — create and send invoices.
+  - **Can take payment** — take payment at the counter when handing over. Needs **Can ship** too. A field worker can only be given this one.
+- **Hourly cost** — each person's labour cost per hour, used for project profit and loss and team reports. People without a rate show no labour cost. Hourly costs are private: only admins and people who can see reports and costs see them.
+- **A person's menu** — change their role, **Resend invite** (for example if it expired) or delete them. If they have projects or other records, deleting fails; deactivate them instead so their history stays. Managers can switch someone between technician and manager.
 - **Open a person** — see their profile, projects, invoices, appointments, hours logged and total billed, and **deactivate** or reactivate them. A deactivated person can't sign in.
 
-### 4.3 Teams and access
+Admins can always do everything. Clients can't do any of it.
 
-**Teams and access** is where you organise people and decide what they can do.
+### 4.3 Teams
 
-- **Teams** — click **New team** and name it, for example Machining, Electrical, Fabrication, Quality, Inventory, Shipping or Management. Add people with **Add a person** and choose a **Lead**. Tasks go to a team first, then to a person in it, so a colleague can pick up work when someone is away. **Delete team** removes its permissions from its members and leaves its tasks unassigned; people and tasks aren't deleted.
-- **What a team can do** — tick the permissions every member gets. Leave them all unticked for a workshop team that only works on the tasks it's given. The permissions are:
-  - **Reception** — log machines as they arrive and handle client requests.
-  - **Project planning** — split projects into team tasks, assign people and request parts.
-  - **Quality check** — check finished work and release it to shipping.
-  - **Inventory** — stock, parts requests, suppliers and purchase orders.
-  - **Approve purchases** — approve purchase orders. Managers can approve up to the limit set in Settings.
-  - **Shipping** — tell clients items are ready, record collections and courier shipments.
-  - **Reports and costs** — reports, project profit and loss, and labour rates.
-  - **Billing** — create, send and confirm invoices, the same as a manager.
-  - **Take payment** — take payment at the counter when handing over. Give it with **Shipping**.
-- **Edit access** for one person — tick extra permissions for just them. Permissions they already get from a team show ticked and greyed out.
-- **Hourly cost** — each person's labour cost per hour, used for project profit and loss and team reports. People without a rate show no labour cost. Hourly costs are private: only admins and people with Reports and costs see them.
+Teams are optional, at the bottom of **People**. A team is a department such as Machining, Electrical, Fabrication, Quality or Shipping. Tasks go to a team first, then to a person in it, so a colleague can pick up work when someone is away.
 
-Admins always hold every permission. Clients never hold any.
+- **New team** — name it, add people and choose a **Team lead**.
+- **Everyone in the team** — tick what every member can do, from the same list as above. Leave it all unticked for a workshop team that only does the tasks it's given.
+- **Delete team** — removes what it gave its members and leaves its tasks unassigned; people and tasks aren't deleted.
 
 ### 4.4 Clients
 
@@ -235,14 +238,14 @@ Each code shows its uses and status: **Active**, **Disabled**, **Expired** or **
 
 **Reports** needs the **Reports and costs** permission. Admins and managers have it. It has three tabs:
 
-- **Profit and loss** — every project, with what was charged against what it cost. Pick the **Received from** dates; filter by **Projects** (All, Still open, Finished, Cancelled) and **Outcome** (Profit, Loss, At risk, On track, Not priced); **Group by** client, stage, month received or person; and choose the **Columns**. The columns include:
+- **Profit and loss** — every project, with what was charged against what it cost. Pick the **Received from** dates; filter by **Projects** (All, Still open, Finished, Closed) and **Outcome** (Profit, Loss, At risk, On track, Not priced); **Group by** client, stage, month received or person; and choose the **Columns**. The columns include:
   - **Charged** — what the client is charged before tax, after discounts and including any extra lines, in your base currency. While a project is open, it's its accepted quotes, or what's been invoiced if that's more. Once it's finished, it's its invoices. **Paid** counts part payments too. **Quoted, not accepted**, **Invoiced** and **Paid** sit alongside.
   - **Materials** — parts issued, less returns, at cost. **Parts still needed** shows what's requested but not yet issued.
   - **Labour** — hours × each person's hourly cost. **Estimated hours** and **Hours** compare plan with reality.
   - **Shipping**, **Overhead** (your Settings percentage), **Total cost**, **Profit** and **Margin**.
   - **Forecast profit** — profit once the parts still needed are used.
   - Loss-making projects are highlighted. **Save report** keeps the view (dates, filters, grouping and columns) for everyone with Reports access, and **CSV** downloads it.
-- **Team** — hours, work value, handoffs and labour cost per person for any period.
+- **Team** — hours, work value, tasks done and labour cost per person for any period.
 - **Trends** — revenue, bookings and projects by status, month by month, each with a CSV download.
 
 ### 4.8 Activity Logs, Issue Reports and Access Review
@@ -299,9 +302,9 @@ Things to know:
 - **Edit** changes the title, description, estimated hours, project lead, client, due date and priority. The **Project lead** is the person the client deals with; give out the work itself as tasks.
 - The **Status** menu can only move a project back a stage or cancel it, with a reason that's saved as a team note. Move forward with the buttons in the next step panel, so nothing skips its quote, quality check or handover.
 - **Close project** ends a project the client doesn't go ahead with. It keeps its ID and history, and your reason is kept as a team note. Any timer running on it is paused and its time so far is logged. Its tasks drop off My day, and can't be timed until it's reopened. A cancelled project can be reopened at Received.
-- **Files** — upload drawings, photos and documents. Each file is **Team only** unless you mark it **Shared** with the client; files the client uploads show as **From client**. Photos added on a task (on My day or at hand-off) show here too, labelled with the task. They stay with the team.
+- **Files** — upload drawings, photos and documents. Each file is **Team only** unless you mark it **Shared** with the client; files the client uploads show as **From client**. Photos added on a task (on My day or when marked done) show here too, labelled with the task. They stay with the team.
 - **Conversation** — two tabs. **Team notes** are only seen by your team, never the client: record findings, decisions and progress there. **Client messages** go to the client, who's notified. Notes written on tasks also appear in Team notes, marked with the task.
-- **Activity** — the full timeline: received, lead changes, handoffs, rework, parts requested and issued, quotes and change requests, quality check, the client being told it's ready, their collection or delivery choice, and anything handed over before payment.
+- **Activity** — the full timeline: received, lead changes, tasks done, rework, parts requested and issued, quotes and change requests, quality check, the client being told it's ready, their collection or delivery choice, and anything handed over before payment.
 
 ### 5.3 Quotes and change requests
 
@@ -314,7 +317,7 @@ Things to know:
 - **Share link** — share a sent quote by secure link again, or with someone else. **Email it** (leave the address blank to use the email on file), or **Copy a link** to send by WhatsApp or text. They open it, see the lines and total, type their name and press **Approve** or **Decline**; no account needed. You're notified straight away, the project moves on, and the activity shows who decided by link. The link works until the quote's valid-until date (or 30 days), can only be used once, and making a new one stops the old one.
 - If the client tells you their decision by phone or email, use **Record acceptance** or **Record decline** so the project moves on. **Withdraw** takes back a quote you no longer stand by.
 - If the client agreed without a written quote, **Approve without a quote** moves the project straight to Approved. Any quote still waiting for the client is withdrawn and its link stops working.
-- **Plan the work** — when a quote or change request is accepted, people with Project planning see **Plan the work from it?** on the project. Press **Plan the work** and choose what each line becomes: **A task** (with a title, estimated hours and a team), **A part** (sent to stores as one parts request) or **Leave out**. Shoplane makes a best guess for each line, and nothing is made until you press **Add**. Each line can only be planned once. **Not now** hides the offer on your device.
+- **Plan the work** — when a quote or change request is accepted, people who can plan work see **Plan the work from it?** on the project. Press **Plan the work** and choose what each line becomes: **A task** (with a title, estimated hours and a team), **A part** (sent to stores as one parts request) or **Leave out**. Shoplane makes a best guess for each line, and nothing is made until you press **Add**. Each line can only be planned once. **Not now** hides the offer on your device.
 - If the work changes after it has started, add a **Change request**: say **Why it's needed**, add the lines and any **Extra days needed**. An admin signs it off (**Sign off and send**, or **Don't approve**), then the client accepts or declines it, and the agreed total updates.
 - A quote or change request shows its status: **Draft**, **Waiting for admin sign-off**, **Waiting for client**, **Accepted**, **Declined** or **Withdrawn**. **Agreed with client** shows the running total of everything accepted.
 
@@ -322,14 +325,14 @@ Things to know:
 
 - If the project has an accepted quote, use **Plan the work** (see 5.3) to make the tasks from its lines. Otherwise, or for anything extra, click **Add task** for each piece of work, for example Machining, then Electrical. You can add tasks before the project is approved too, for example to strip and assess a machine before quoting. These show on My day marked **Assessment**. Give it a title, details, a **Team**, optionally a **Person**, a **Due** date and **Estimated hours**. Leave the person empty for anyone in the team to take.
 - A task goes to the team first. The team lead or a member clicks **Take it**, or a manager assigns someone.
-- The person clicks **Start**, then **Hand off** when it's done: what was done, hours spent and the next step. Handoffs show in the project activity and on Goals, and tell whoever is next. **Start** runs the same timer as My day, and shows **Pause** while it runs. A task that was paused shows **Resume**.
+- The person clicks **Start**, then **Done** when it's finished: what was done, hours spent and the next step. Finished tasks show in the project activity and on Goals, and tell whoever is next. **Start** runs the same timer as My day, and shows **Pause** while it runs. A task that was paused shows **Resume**.
 - If someone else takes a team task a moment before you, **Take it** says so and the task stays theirs.
-- **Time** in a task's menu lists the time logged on it: who, which day, how long, and whether it came from the timer, the hand-off or was typed in. Add time for any day, with a note. Hours must be between 0 and 24 a day. While a timer is running on the task, the person timing it can't add typed time too, so nothing is counted twice. Planners can log time for someone else, under that person's name.
+- **Time** in a task's menu lists the time logged on it: who, which day, how long, and whether it came from the timer, when it was marked done or was typed in. Add time for any day, with a note. Hours must be between 0 and 24 a day. While a timer is running on the task, the person timing it can't add typed time too, so nothing is counted twice. Planners can log time for someone else, under that person's name.
 - Correct or remove a time entry with the pencil or bin (press **Remove** to confirm). You can fix your own; planners, managers and admins can fix anyone's. Days must be in the last year and not in the future. A corrected timer entry is marked **corrected**. The task shows the hours logged next to its estimate.
-- If any photos fail to upload at hand-off, you're told how many. Add them again from the task or **Files**.
+- If any photos fail to upload when a task is marked done, you're told how many. Add them again from the task or **Files**.
 - Each task's menu has **Edit task**, **Assign to someone in the team**, **Reopen task** and **Delete task**.
 - Give tasks estimated hours where you can: Goals uses them to share the quote's value between the tasks.
-- When every task is handed off, click **Start quality check**. Someone with the Quality check permission (usually the Management team) checks the finished work:
+- When every task is done, click **Start quality check**. Someone who can check quality (usually the Management team) checks the finished work:
   - **Pass quality check** — the project becomes **Ready to ship**, shipping is told, and a draft invoice is made (see 5.7). If the workshop has a checklist, tick every item first. If a task is still open (for example one added during the check), Pass lists it. Send the project back so it gets done, or tick **Close it without doing it**.
   - **Send back for rework** — tick the tasks that need rework and say **What needs fixing**. Each ticked task gets a rework task for the same team and person, marked **Rework**. If tasks are still open, you can send it back without ticking any: the open tasks are the work.
 - If you worked on the project yourself (you were given a task on it, handed one off or logged time), the Pass window warns you. An admin can make it a rule that someone else must pass it.
@@ -388,10 +391,10 @@ If a project is moved back for more work, or closed, it leaves Shipping straight
 - With an accounting system connected (4.6), sent invoices and payments sync automatically. Each invoice shows where it stands in the connected system, with **Sync now** if it didn't get there.
 - **Today** shows drafts waiting to be sent and finished projects with no invoice.
 
-### 5.8 Staff and Goals
+### 5.8 People and Goals
 
-- **Staff** — everyone on the team with their role and teams, and who leads them. Filter by **Everyone**, **Technicians** or **Managers**. Open a person to see their projects and work.
-- **Goals** — the month's work delivered against the monthly goal, plus each person's **Hours**, **Handoffs** and **Work value** (each finished task's share of its project's agreed quote). Choose another **Month** to look back. Costs stay off this screen because everyone can see it; people with Reports and costs see a link to the full team report. **Full screen** turns it into a wall display for the workshop floor that refreshes itself and keeps the session alive while it's open.
+- **People** — managers see everyone on the team with their role and teams (4.2), and can switch someone between technician and manager. Open a person to see their projects and work.
+- **Goals** — the month's work delivered against the monthly goal, plus each person's **Hours**, **Tasks done** and **Work value** (each finished task's share of its project's agreed quote). Choose another **Month** to look back. Costs stay off this screen because everyone can see it; people with Reports and costs see a link to the full team report. **Full screen** turns it into a wall display for the workshop floor that refreshes itself and keeps the session alive while it's open.
 
 ### 5.9 Reception
 
@@ -402,7 +405,7 @@ If a project is moved back for more work, or closed, it leaves Shipping straight
   2. **Been in before?** Pick it from the client's assets shown under the client, or type its registration, serial or fleet number in the find box. Picking it fills in its details and adds this project to its service history.
   3. Describe **What's come in**, the **Make and model**, its **Registration** or **Serial number** (whichever your workshop uses), the current **reading** (running hours or mileage), the **Reported problem** in the customer's words, what it was **Received with**, and its **Condition on arrival**.
   4. **Add photos**. Arrival photos are locked once saved and the client can see them. Leave **Save to the customer's machines** (or vehicles, or equipment) ticked so a first-time item is added to the asset register with this project as its first visit.
-  5. Choose **What the customer wants**: **Evaluation** (assess it first, free), **Quote** (price it before work starts) or **Approved job** (work can begin). For an approved job, record **The client's go-ahead**: who agreed, how (in person, by phone or by email) and, if they set one, how much they agreed to spend. Set the **Priority** (Low, Normal, High, Urgent) and an optional **Wanted by** date.
+  5. Choose **What the customer wants**: **Check first** (check it before quoting, free), **Quote** (price it before work starts) or **Approved job** (work can begin). For an approved job, record **The client's go-ahead**: who agreed, how (in person, by phone or by email) and, if they set one, how much they agreed to spend. Set the **Priority** (Low, Normal, High, Urgent) and an optional **Wanted by** date.
   6. Save. The project is created with its permanent ID and its page opens. If it's linked to an asset, the project's **Intake** card has a **Service history** link.
 - **Client requests** — repair and quote requests sent from the client portal, with the date they'd like it back by. **Accept and book drop-off** picks a date and time for the client to bring it in (you're warned if that time is already booked): they get an email and a notice, and the booking shows in **Due in today** on the day. **Receive item** when the machine arrives and it becomes a project. Requests start as a **Quote**, so a price is agreed before work begins. **Decline** with a reason; the client sees your reason in the portal and is notified.
 - **Due in today** lists today's bookings that haven't been logged yet. **Receive** opens the intake form filled in from the booking (and its request and asset, if any).
@@ -440,13 +443,13 @@ Scanning a project's code with a phone opens that project in Shoplane, for anyon
 
 - **Appointments** — every booking, in **Upcoming**, **Today** and **Past** tabs. **New appointment**: title, client, date, time, type, duration in minutes and notes. An appointment you make is confirmed straight away and the client is emailed. Change an appointment's status with **Mark as** (for example Confirmed, Completed or Cancelled), or **Edit** or **Delete** it. Marking a booking **Confirmed** or **Cancelled** tells the client by email and in the portal. **Export to calendar** downloads the bookings for Outlook, Google or Apple Calendar. If you pick a time that's already booked, you're warned. You can still save it, for example when you have several bays.
 - **Client bookings** — when a client books in the portal, admins, managers and Reception are notified (if **New appointments** is on in Settings). Clients can only book a free slot, every half hour from 09:00 to 17:00. Each client can have up to 3 bookings waiting to be confirmed. Clients can't change or cancel a booking themselves: they contact you.
-- **An appointment's page** — its details, what the client said it's for, and notes. **Log as a project** turns it into a project at Reception, linked to the appointment. People with Reception or Project planning can open bookings and change their status. Only people with Reception can log them.
+- **An appointment's page** — its details, what the client said it's for, and notes. **Log as a project** turns it into a project at Reception, linked to the appointment. People who can do reception or plan work can open bookings and change their status. Only people with Reception can log them.
 - **Calendar** — projects by due date and appointments, by **Month** or **Week**. Show projects, appointments or both, and filter by status and priority. Figures at the top show projects due this month, appointments and overdue projects. Click a day to see its events, or **Create Job** to start a project due that day. Drag a project to another day to change its due date.
 - Collections and deliveries appear on the calendar by themselves once the client has chosen, and follow any change they make.
 
 ### 5.11 Assets and service reminders
 
-The asset register is every machine, vehicle or piece of equipment your customers bring in. It's called **Machines**, **Vehicles**, **Fleet** or **Equipment** in the menu, depending on your type of workshop. Each asset keeps its own service history and its service reminders. Admins, managers and anyone with Reception or Project planning can add and change assets; everyone on the team can look them up.
+The asset register is every machine, vehicle or piece of equipment your customers bring in. It's called **Machines**, **Vehicles**, **Fleet** or **Equipment** in the menu, depending on your type of workshop. Each asset keeps its own service history and its service reminders. Admins, managers and anyone who can do reception or plan work can add and change assets; everyone on the team can look them up.
 
 - **The list** — every asset with its owner, current reading and next service, and a **Due soon** or **Overdue** badge. Filter by **Due soon** or **Overdue**, or search by name, registration, serial, fleet number or owner. **Add** a new one with its owner, type, name, make and model, registration and VIN (vehicles) or serial number (everything else), current reading (hours, miles or km) and notes.
 - **An asset's page**:
@@ -466,7 +469,7 @@ The asset register is every machine, vehicle or piece of equipment your customer
 
 ### 5.12 Workshop board {roles: admin,manager,staff}
 
-**Workshop board** in the menu shows the whole workshop on one page. It's for people with the Project planning permission (admins and managers always have it).
+**Workshop board** in the menu shows the whole workshop on one page. It's for people who can plan work (admins and managers always have it).
 
 - **Counts at the top** — **Late** (past its due date), **Stuck** (the project has been in one stage for over 7 days, or a started task has had nothing done for 2 working days), **On a timer**, **Nobody on it** and **Waiting for parts**. **Timer left on** appears when a timer has run for more than 10 hours. Click a count to see only that work; click it again to see everything.
 - **Search and teams** — search by person, project number, project name, client or task. The team buttons show one team at a time. Search, team, view and sort stay in the web address, so you can bookmark a view such as "Motor shop, Late".
@@ -492,7 +495,7 @@ Staff focus on the tasks given to them and their teams.
 - **Projects you lead** — projects where you're the person the client deals with.
 - **Today's bookings** — your appointments today.
 
-**Start** starts a timer on the task. The running time shows on the task and at the top of the page, and it keeps running if you reload or switch phones. **Pause** stops it and logs the time on the task, to the nearest minute. Only one timer runs at a time: starting another task pauses the first. **Hand off** stops the timer too and logs its time, so the hand-off form doesn't ask for hours. If the task is given to someone else, your timer on it stops and logs your time. Press **Pause** when you leave for the day; **Start** again in the morning to carry on. If you forget, the timer pauses itself at the workshop's closing time (18:00 unless an admin changes it in **Settings → General**) and logs your time only up to closing. My day tells you about it the next time you open it; if you worked later, add the extra time under **Time** on the task. With no closing time set, My day reminds you after 10 hours that the timer is still running, and a timer left running logs at most 24 hours. If it logged too much, correct it under **Time** on the task. If your timer is on a task that's no longer in your list (for example its project was just closed), the timer at the top of the page has its own pause button.
+**Start** starts a timer on the task. The running time shows on the task and at the top of the page, and it keeps running if you reload or switch phones. **Pause** stops it and logs the time on the task, to the nearest minute. Only one timer runs at a time: starting another task pauses the first. **Done** stops the timer too and logs its time, so the done form doesn't ask for hours. If the task is given to someone else, your timer on it stops and logs your time. Press **Pause** when you leave for the day; **Start** again in the morning to carry on. If you forget, the timer pauses itself at the workshop's closing time (18:00 unless an admin changes it in **Settings → General**) and logs your time only up to closing. My day tells you about it the next time you open it; if you worked later, add the extra time under **Time** on the task. With no closing time set, My day reminds you after 10 hours that the timer is still running, and a timer left running logs at most 24 hours. If it logged too much, correct it under **Time** on the task. If your timer is on a task that's no longer in your list (for example its project was just closed), the timer at the top of the page has its own pause button.
 
 **Add photo** opens your phone's camera. The photo is saved on the task and shows in the project's **Files**, for your team only. **Request part** asks stores for parts for the task, as on the project page.
 
@@ -502,7 +505,7 @@ My day updates by itself when a planner gives you a task or someone takes one fr
 
 **My projects** lists projects where you or your teams have tasks. **Mine** shows only those; **All projects** shows the whole workshop. Open a project to:
 
-- **Start** your task, then **Hand off** to the next team with what you did, the hours and the next step.
+- **Start** your task, then **Done** with what you did, the hours and the next step.
 - **Take it** for a task waiting in your team.
 - See and correct your time under **Time** in the task's menu, and add time for any day.
 - **Request parts** from inventory: pick from stock or describe a part stores doesn't keep, add how many, when it's needed by and a note for stores. You're told when they're ready. Asked for the wrong part? **Cancel** it while it still says **Waiting for stores** and none of it has been issued. **Take back unused parts** returns spares to stock and takes them off the project's cost.
@@ -519,9 +522,9 @@ Depending on your teams you may also see:
 - **Invoices** — with the Billing permission (5.7).
 - **Reports** — with Reports and costs (4.7).
 - **Quality check** — passing or sending back finished work on a project (5.4).
-- **Machines, Vehicles, Fleet or Equipment** — look up a customer's asset, its service history and what's due (5.11). People with Reception or Project planning can add and edit them.
+- **Machines, Vehicles, Fleet or Equipment** — look up a customer's asset, its service history and what's due (5.11). People who can do reception or plan work can add and edit them.
 
-If a link is missing, ask an admin to add you to the right team in **Teams and access**.
+If a link is missing, ask an admin to add you to the right team, or tick what you can do, in **People**.
 
 ### 6.4 Schedule
 
@@ -541,7 +544,7 @@ The field workers are told straight away, and so is a portal client. Callouts sh
 
 **Changing a visit.** The same people can press **Change visit** on the callout's project page to move the date or time, or change who's going, until it's signed off or cancelled. A portal client is told the new time in the app, as with the booking. New field workers get the callout as if it were just booked, anyone taken off is told it's off their list, and the Calendar moves with it. Someone who is timing the callout must pause before you take them off.
 
-**Field workers.** An admin makes someone a field worker in **Users**: pick **Field worker** as their role. A field worker sees only the callouts they're going on and their tasks there. They don't see the project list, Inventory, Shipping, Reports or Settings.
+**Field workers.** An admin makes someone a field worker in **People**: pick **Field worker** as their role. A field worker sees only the callouts they're going on and their tasks there. They don't see the project list, Inventory, Shipping, Reports or Settings.
 
 **My callouts** is a field worker's home page, built for a phone. It lists earlier callouts not yet signed off, today's visits and upcoming ones. For each callout:
 
@@ -552,7 +555,7 @@ The field workers are told straight away, and so is a portal client. Callouts sh
 - **Done**, **Add photo** and **Parts used** work as on My day. Parts used asks stores for parts from stock.
 - **Sign off on site** finishes the callout: the customer types their name, signs on the screen and can add a note. Your timer stops and logs your time.
 
-A callout never goes to **Shipping** or the quality check, even when its last open task is handed off or deleted. In the client portal its last stage reads **Signed off**, not Shipped. When it's signed, the invoice is made from the agreed price. For a portal client it's sent straight away, and the client is told as with **Send to client** (in the app, by email if email is on, and by push), so it can be paid on the spot. If an accounting system is connected and set to send invoices, that system emails it. A walk-in's invoice stays a draft, which can still be paid on site. Then the workshop's **Payment before hand-over** setting applies, as it does in Shipping:
+A callout never goes to **Shipping** or the quality check, even when its last open task is done or deleted. In the client portal its last stage reads **Signed off**, not Shipped. When it's signed, the invoice is made from the agreed price. For a portal client it's sent straight away, and the client is told as with **Send to client** (in the app, by email if email is on, and by push), so it can be paid on the spot. If an accounting system is connected and set to send invoices, that system emails it. A walk-in's invoice stays a draft, which can still be paid on site. Then the workshop's **Payment before hand-over** setting applies, as it does in Shipping:
 
 - **Off**: the callout closes.
 - **Warn**: it closes if it's paid or the client says they've paid. Otherwise take payment, or say why it's unpaid, then press **Finish**.
@@ -644,7 +647,7 @@ Quote sent      The client accepts or declines in the portal
    ↓
 Approved        Tasks planned for each team
    ↓
-In progress     Teams work and hand off; parts issued from inventory; time logged
+In progress     Teams work and mark tasks done; parts issued from inventory; time logged
    ↓
 Quality check   The Management team passes it or sends it back
    ↓
@@ -685,7 +688,7 @@ Draft → (change requests only: admin sign-off) → Waiting for client → Acce
 
 ### 8.8 New people {roles: admin}
 
-- **Staff and managers** — add them in **Users** (they're emailed an invite), then put them in teams and set their hourly cost in **Teams and access**.
+- **Staff and managers** — add them in **People** with **Add a person** (they're emailed an invite), tick what they can do, and set their hourly cost there.
 - **Clients** — add them in **Clients**; they're emailed a link to set their password.
 - **Self sign-up** — or share a **Signup Code** and let them create their own account.
 - When someone leaves, deactivate them from their page in Users rather than deleting them, so their history stays.
@@ -743,7 +746,7 @@ Every role has **Report Issue** in the Help menu. Give it a **Title**, choose a 
 Open **Clients**, click **Add client**, and enter their company name and email. They're emailed a link to set their password. See 4.4. {roles: admin}
 
 **How do I add a new member of staff?**
-Open **Users**, click **New user**, and choose the Staff or Manager role. They're emailed an invite. Then add them to their teams and set their hourly cost in **Teams and access**. {roles: admin}
+Open **People**, click **Add a person**, and choose the Technician or Manager role. They're emailed an invite. Then tick what they can do and set their hourly cost on the same page. {roles: admin}
 
 **Someone didn't get their invite email.**
 Ask them to check spam, then use **Resend invite** in Users (staff) or **Send sign-in link** in Clients. {roles: admin}
@@ -773,13 +776,13 @@ Open **Machines** or **Vehicles** in your menu and choose the item; its service 
 Refresh the page. The new currency applies to invoices, projects and reports automatically. {roles: admin,manager}
 
 **I can't see Reception, Inventory, Shipping or Reports.**
-These follow your teams. Ask an admin to add you to the right team in **Teams and access**. {roles: staff}
+These follow your teams. Ask an admin to tick what you can do in **People**. {roles: staff}
 
 **A project shows "Not priced" in profit and loss.**
 It has no accepted quote yet, so there's nothing to set its costs against. {roles: admin,manager}
 
 **Labour cost shows nothing for someone.**
-They have no hourly cost. Set it in **Teams and access**. {roles: admin}
+They have no hourly cost. Set it in **People**. {roles: admin}
 
 **A purchase order is stuck at "Waiting for approval".**
 It's above the managers' limit in Settings, so an admin needs to approve it. {roles: admin,manager,staff}
@@ -828,7 +831,7 @@ It only answers from your workshop's records and this guide, so try asking anoth
 - **Agreed total** — everything the client has accepted on a project, less discounts.
 - **Team** — a department such as Machining or Shipping. Tasks go to a team first, then to a person. {roles: admin,manager,staff}
 - **Task** — one piece of work on a project for a team or person. {roles: admin,manager,staff}
-- **Handoff** — passing a finished task to the next team with a note. {roles: admin,manager,staff}
+- **Done** — marking a task finished, with a note on what was done and what's next. {roles: admin,manager,staff}
 - **Rework** — a task created when work is sent back from quality check. {roles: admin,manager,staff}
 - **Quality check** — the sign-off a project needs before it can ship. {roles: admin,manager,staff}
 - **Permission** — something a person may do beyond their role, such as Reception or Approve purchases, given by their teams or individually. {roles: admin,manager,staff}

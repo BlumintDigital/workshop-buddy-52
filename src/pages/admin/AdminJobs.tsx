@@ -20,7 +20,7 @@ import { ListPagination } from "@/components/list/ListPagination";
 import { EmptyState } from "@/components/list/EmptyState";
 
 // Single-stage filters from older links (?status=quote). Shown as a chip only while active.
-// "Evaluating" also covers projects still being routed.
+// "Checking" also covers projects still being routed.
 const STAGE_FILTERS: FilterOption[] = PROJECT_STATUSES.filter((s) => s !== "received").map((s) => ({ value: s, label: projectStatusLabel(s) }));
 const isStageFilter = (f: string) => STAGE_FILTERS.some((s) => s.value === f);
 

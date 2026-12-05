@@ -176,7 +176,7 @@ export default function ProjectFiles({ jobId, title, description, kinds, uploadK
                     </p>
                     {a.job_tasks?.title && (
                       <p className="truncate text-xs text-muted-foreground" title={a.job_tasks.title}>
-                        {a.kind === "handoff" ? "Hand-off" : "Task"}: {a.job_tasks.title}
+                        {a.kind === "handoff" ? "Done" : "Task"}: {a.job_tasks.title}
                       </p>
                     )}
                     <div className="flex items-center justify-between gap-1">

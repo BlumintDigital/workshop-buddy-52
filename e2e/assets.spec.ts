@@ -70,7 +70,7 @@ test.describe.serial("asset register", () => {
     await page.getByRole("button", { name: new RegExp(SERIAL) }).click();
     await expect(page.getByText(/Linked to/)).toBeVisible();
     await page.getByLabel("What's come in").fill(SECOND);
-    await page.getByRole("radio", { name: /^Evaluation/ }).click();
+    await page.getByRole("radio", { name: /^Check first/ }).click();
     await page.getByRole("button", { name: "Log a machine" }).click();
     await expect(page).toHaveURL(/\/projects\//, { timeout: 20_000 });
     await page.getByRole("link", { name: "Service history" }).click();
