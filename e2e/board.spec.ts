@@ -54,7 +54,7 @@ test.describe.serial("workshop board", () => {
     await expect(panel.getByText(TASK)).toBeVisible();
     await panel.getByRole("button", { name: "Reassign…" }).click();
     await panel.getByRole("button", { name: new RegExp(STAFF_NAME) }).click();
-    await expect(page.getByText(`${TASK} → Demo Staff`)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(`${TASK} → ${STAFF_NAME}`)).toBeVisible({ timeout: 15_000 });
 
     // Undo puts it back in the team queue.
     await page.getByRole("button", { name: "Undo" }).click();
