@@ -4,7 +4,7 @@
 -- still holds nothing but take_payment.
 
 begin;
-select plan(21);
+select plan(26);
 
 select public.provision_account('pp-admin@example.test', 'admin'),
        public.provision_account('pp-manager@example.test', 'manager'),
@@ -51,6 +51,15 @@ select throws_ok($$ select public.set_person_permissions('00000000-0000-0000-000
   'unknown permissions are refused');
 select throws_ok($$ select public.set_person_permissions('00000000-0000-0000-0000-0000000ee007', array['billing']) $$, '22023', null,
   'a client can''t be given permissions');
+select throws_ok($$ select public.set_person_permissions('00000000-0000-0000-0000-0000000ee002', array['billing']) $$, '22023', null,
+  'a manager target is refused');
+select throws_ok($$ select public.set_person_permissions('00000000-0000-0000-0000-0000000ee001', array['billing']) $$, '22023', null,
+  'an admin target is refused');
+select throws_ok($$ select public.set_person_permissions('00000000-0000-0000-0000-0000000ee003', array['planning', null]) $$, '22023', null,
+  'a null in the list is refused');
+select is((select count(*)::int from public.activity_logs where table_name = 'user_permissions'
+    and record_id = '00000000-0000-0000-0000-0000000ee003' and user_id = '00000000-0000-0000-0000-0000000ee001'), 4,
+  'and the log names the admin as the one who made the change');
 select throws_ok($$ select public.set_person_permissions('00000000-0000-0000-0000-0000000ee006', array['reception', 'take_payment']) $$, '22023', null,
   'a field worker can''t be given reception');
 select is(public.set_person_permissions('00000000-0000-0000-0000-0000000ee006', array[]::text[]), '{}'::text[],
@@ -67,6 +76,11 @@ select ok(not public.has_permission('00000000-0000-0000-0000-0000000ee006', 'shi
 insert into public.user_permissions (user_id, permission) values ('00000000-0000-0000-0000-0000000ee006', 'take_payment');
 select ok(public.has_permission('00000000-0000-0000-0000-0000000ee006', 'take_payment'), 'a field worker can still take payment');
 select ok(public.has_permission('00000000-0000-0000-0000-0000000ee006', 'field_work'), 'and still holds field work');
+-- Even a row written straight into the table (as an admin can) doesn't open reception to a field worker.
+set local role authenticated;  -- still the owner's aal2 session
+insert into public.user_permissions (user_id, permission) values ('00000000-0000-0000-0000-0000000ee006', 'reception');
+reset role;
+select ok(not public.has_permission('00000000-0000-0000-0000-0000000ee006', 'reception'), 'a direct reception grant still doesn''t count for a field worker');
 
 -- ---------------------------------------------------------------- Nobody else can set them
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000ee001',

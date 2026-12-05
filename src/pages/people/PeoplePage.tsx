@@ -61,6 +61,8 @@ export default function PeoplePage() {
   const [grants, setGrants] = useState<{ user_id: string; permission: Permission }[]>([]);
   const [rates, setRates] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(true);
+  // Team memberships read without an error: only then do we know nobody is in a team.
+  const [membersKnown, setMembersKnown] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [teamFilter, setTeamFilter] = useState("all");
@@ -98,6 +100,7 @@ export default function PeoplePage() {
     );
     setTeams(t.data ?? []);
     setMembers(m.data ?? []);
+    setMembersKnown(!m.error && !!m.data);
     setTeamPerms((tp.data ?? []) as typeof teamPerms);
     setGrants((g.data ?? []) as typeof grants);
     setRates(Object.fromEntries((r.data ?? []).map((x) => [x.user_id, Number(x.hourly_cost)])));
@@ -428,7 +431,7 @@ export default function PeoplePage() {
       {createOpen && (
         <AddPersonDialog
           // While nobody is in a team, a new technician starts able to do the everyday workshop jobs.
-          defaultPermissions={members.length === 0 ? DEFAULT_STAFF_PERMISSIONS : []}
+          defaultPermissions={!isLoading && membersKnown && members.length === 0 ? DEFAULT_STAFF_PERMISSIONS : []}
           onClose={() => setCreateOpen(false)}
           onAdded={() => {
             setCreateOpen(false);

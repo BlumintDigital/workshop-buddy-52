@@ -27,7 +27,8 @@ BEGIN
   IF _uid IS NULL OR NOT public.has_role(_uid, 'admin'::public.app_role) THEN
     RAISE EXCEPTION 'Only an admin can change what someone can do' USING ERRCODE = '42501';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id = _user_id AND r.role = 'staff') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id = _user_id AND r.role = 'staff')
+     OR EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id = _user_id AND r.role <> 'staff') THEN
     -- Admins and managers already hold every permission; clients never hold any.
     RAISE EXCEPTION 'Permissions are set for staff only' USING ERRCODE = '22023';
   END IF;
