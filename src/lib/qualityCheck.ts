@@ -13,7 +13,7 @@ export function openWorkTasks<T extends { title: string; status: string }>(tasks
 /** Checklist items not yet ticked. */
 export const unticked = (checklist: string[], ticked: string[]) => checklist.filter((item) => !ticked.includes(item));
 
-/** Did this person work on the project: handed off or was given a task, or logged time on it? */
+/** Did this person work on the project: marked a task done or was given a task, or logged time on it? */
 export const didWorkOn = (
   userId: string | undefined,
   tasks: { completed_by?: string | null; assigned_to?: string | null }[],

@@ -73,7 +73,7 @@ export const taskHours = (t: Pick<BoardTask, "estimated_hours">) =>
 
 const LIVE_STAGES = new Set<string>(OPEN_PROJECT_STATUSES);
 
-/** A timer is stale when its task is handed off or its project has closed or moved on. */
+/** A timer is stale when its task is done or its project has closed or moved on. */
 export const isStaleTimer = (t: BoardTimer) => t.task_status === "completed" || !LIVE_STAGES.has(t.job_status);
 
 /** The local calendar day as YYYY-MM-DD, to compare with due dates. */
