@@ -27,7 +27,7 @@ export function BillingGate({ children }: { children: ReactNode }) {
         <div className="mx-auto max-w-xl space-y-4">
           <PageBar title="Invoices" />
           <div className="rounded-lg border bg-card px-4 py-10 text-center">
-            <EmptyState title="You don't have billing access" description="Ask an admin to give you Billing in Teams and access." />
+            <EmptyState title="You don't have billing access" description="Ask an admin to tick Can invoice for you in People." />
           </div>
         </div>
       </DashboardLayout>

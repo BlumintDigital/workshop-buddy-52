@@ -316,7 +316,7 @@ export default function AdminClients() {
           columns={columns}
           isLoading={isLoading}
           getRowKey={(c) => c.user_id}
-          getRowHref={(c) => `/admin/users/${c.user_id}`}
+          getRowHref={(c) => `/people/${c.user_id}`}
           mobile={{
             title: displayName,
             trailing: portalPill,

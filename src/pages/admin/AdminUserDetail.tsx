@@ -13,6 +13,7 @@ import { StatCard } from "@/components/dashboard/StatsCards";
 import { toast } from "sonner";
 import { useBreadcrumbLabel } from "@/lib/breadcrumbs";
 import { roleLabel } from "@/lib/fieldWorkers";
+import { PersonAccessCard } from "@/components/people/PersonAccessCard";
 import {
   ArrowLeft, Briefcase, Calendar, UserX, UserCheck,
   CheckCircle2, Clock, DollarSign, Timer, Building2, Phone, MapPin, User, Receipt,
@@ -78,7 +79,7 @@ export default function AdminUserDetail() {
   const { format: fmt } = useCurrency();
   const [isLoading, setIsLoading] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
-  useBreadcrumbLabel(`/admin/users/${userId}`, profile?.full_name || null);
+  useBreadcrumbLabel(`/people/${userId}`, profile?.full_name || null);
   const [role, setRole] = useState<string>("");
   const [fieldWorker, setFieldWorker] = useState(false);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -242,6 +243,10 @@ export default function AdminUserDetail() {
             </Button>
           )}
         </div>
+
+        {userId && role === "staff" && (
+          <PersonAccessCard userId={userId} name={profile?.full_name || "this person"} canEdit={callerRole === "admin"} fieldWorker={fieldWorker} />
+        )}
 
         {/* Profile info */}
         <Card>

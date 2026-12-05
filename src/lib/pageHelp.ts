@@ -133,7 +133,7 @@ const boardForPlanners: RoleHelp = {
     "The board refreshes every minute. Press Refresh to update it now.",
   ],
   stages: ["Approved", "In progress", "Quality check"],
-  workflowNote: "Only people with Project planning see the board.",
+  workflowNote: "Only people who can plan work see the board.",
   guideHeading: "5.12 Workshop board",
 };
 

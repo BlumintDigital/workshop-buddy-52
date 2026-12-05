@@ -60,7 +60,7 @@ async function search(q: string, role: AppRole): Promise<Results> {
           id: p.id,
           label: p.company_name || p.full_name || "Unnamed",
           detail: p.company_name && p.full_name ? p.full_name : undefined,
-          to: `/admin/users/${p.id}`,
+          to: `/people/${p.id}`,
         }))
       : [],
   };

@@ -3691,6 +3691,7 @@ export type Database = {
       send_project_quote: { Args: { _quote_id: string }; Returns: string };
       session_verified: { Args: Record<PropertyKey, never>; Returns: boolean };
       set_invoice_status: { Args: { _invoice_id: string; _status: string; _reason?: string | null }; Returns: undefined };
+      set_person_permissions: { Args: { _user_id: string; _permissions: string[] }; Returns: string[] };
       set_feature_flag: {
         Args: { feature_enabled: boolean; feature_key: string };
         Returns: {

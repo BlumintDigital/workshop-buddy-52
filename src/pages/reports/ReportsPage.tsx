@@ -494,7 +494,7 @@ function TeamReport() {
           </div>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">Labour cost uses each person's hourly cost from Teams and access. People without a rate show no cost.</p>
+      <p className="text-xs text-muted-foreground">Labour cost uses each person's hourly cost from People. People without a rate show no cost.</p>
     </div>
   );
 }
@@ -510,7 +510,7 @@ export default function ReportsPage() {
         <div className="mx-auto max-w-xl space-y-4">
           <PageBar title="Reports" />
           <div className="rounded-lg border bg-card px-4 py-10 text-center">
-            <EmptyState title="You don't have reports access" description="Ask an admin to give you Reports and costs in Teams and access." />
+            <EmptyState title="You don't have reports access" description="Ask an admin to tick Can see reports and costs for you in People." />
           </div>
         </div>
       </DashboardLayout>

@@ -9,12 +9,12 @@ import { apiAsUser, openProjectAsAdmin, projectIdFromUrl } from "./helpers/proje
 // gets the customer's signature; the project closes with a draft invoice and never
 // reaches Shipping. The office moves the visit first, and the field worker sees the new
 // time; the client's portal reads "Signed off", not "Shipped". Demo Staff is put back to
-// plain staff at the end.
+// plain technician (staff) at the end.
 const CALLOUT = `E2E callout ${Date.now()}`;
 let projectId = "";
 
-async function setDemoStaffRole(page: Page, role: "Field worker" | "Staff") {
-  await page.goto("/admin/users");
+async function setDemoStaffRole(page: Page, role: "Field worker" | "Technician") {
+  await page.goto("/people");
   await page.getByRole("button", { name: "Actions for Demo Staff" }).first().click();
   const item = page.getByRole("menuitem", { name: role, exact: true });
   if (await item.isDisabled()) return page.keyboard.press("Escape");
@@ -43,7 +43,7 @@ test.describe.serial("field callouts", () => {
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage();
     await login(page, "ADMIN");
-    await setDemoStaffRole(page, "Staff");
+    await setDemoStaffRole(page, "Technician");
     await page.close();
   });
 

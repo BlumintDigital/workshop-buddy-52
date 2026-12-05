@@ -30,14 +30,12 @@ import NotFound from "./pages/NotFound.tsx";
 // Admin pages
 const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
 const AdminJobs = lazy(() => import("@/pages/admin/AdminJobs"));
-const AdminTeams = lazy(() => import("@/pages/admin/AdminTeams"));
-const AdminAppointments = lazy(() => import("@/pages/admin/AdminAppointments"));
+const PeoplePage = lazy(() => import("@/pages/people/PeoplePage"));
+const BookingsPage = lazy(() => import("@/pages/bookings/BookingsPage"));
 const AdminInvoices = lazy(() => import("@/pages/admin/AdminInvoices"));
 const ReportsPage = lazy(() => import("@/pages/reports/ReportsPage"));
-const AdminUsers = lazy(() => import("@/pages/admin/AdminUsers"));
 const AdminUserDetail = lazy(() => import("@/pages/admin/AdminUserDetail"));
 const AdminClients = lazy(() => import("@/pages/admin/AdminClients"));
-const AdminCalendar = lazy(() => import("@/pages/admin/AdminCalendar"));
 const AdminSettings = lazy(() => import("@/pages/admin/AdminSettings"));
 const AdminActivityLogs = lazy(() => import("@/pages/admin/AdminActivityLogs"));
 const AdminFeedback = lazy(() => import("@/pages/admin/AdminFeedback"));
@@ -55,11 +53,7 @@ const PrintPage = lazy(() => import("@/pages/PrintPage"));
 // Manager pages
 const ManagerDashboard = lazy(() => import("@/pages/manager/ManagerDashboard"));
 const ManagerJobs = lazy(() => import("@/pages/manager/ManagerJobs"));
-const ManagerAppointments = lazy(() => import("@/pages/manager/ManagerAppointments"));
 const ManagerInvoices = lazy(() => import("@/pages/manager/ManagerInvoices"));
-const ManagerStaff = lazy(() => import("@/pages/manager/ManagerStaff"));
-const ManagerUserDetail = lazy(() => import("@/pages/manager/ManagerUserDetail"));
-const ManagerCalendar = lazy(() => import("@/pages/manager/ManagerCalendar"));
 
 // Staff pages
 const StaffDashboard = lazy(() => import("@/pages/staff/StaffDashboard"));
@@ -126,6 +120,11 @@ function LegacyListRedirect({ to }: { to: string }) {
   return <Navigate to={`${to}${search}`} replace />;
 }
 
+function LegacyPersonRedirect() {
+  const { userId } = useParams<{ userId: string }>();
+  return <Navigate to={`/people/${userId}`} replace />;
+}
+
 function IndexRedirect() {
   const { user, role, loading, mfaCheckPending, needsMfaVerification } = useAuth();
   if (loading || mfaCheckPending) return <LoadingScreen />;
@@ -163,26 +162,22 @@ function AppRoutes() {
         {/* Admin routes */}
         <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
         <Route path="/admin/projects" element={<ProtectedRoute allowedRoles={["admin"]}><AdminJobs /></ProtectedRoute>} />
-        <Route path="/admin/appointments" element={<ProtectedRoute allowedRoles={["admin"]}><FeatureRoute feature="appointments"><AdminAppointments /></FeatureRoute></ProtectedRoute>} />
         <Route path="/admin/invoices" element={<ProtectedRoute allowedRoles={["admin"]}><AdminInvoices /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute allowedRoles={["admin", "manager", "staff"]}><FeatureRoute feature="reports"><ReportsPage /></FeatureRoute></ProtectedRoute>} />
         <Route path="/admin/reports" element={<LegacyListRedirect to="/reports" />} />
-        <Route path="/admin/users" element={<ProtectedRoute allowedRoles={["admin"]}><AdminUsers /></ProtectedRoute>} />
-        <Route path="/admin/teams" element={<ProtectedRoute allowedRoles={["admin"]}><AdminTeams /></ProtectedRoute>} />
-        <Route path="/admin/users/:userId" element={<ProtectedRoute allowedRoles={["admin"]}><AdminUserDetail /></ProtectedRoute>} />
+        {/* People (S2): staff, what they can do, teams and hourly costs, for admins and managers. */}
+        <Route path="/people" element={<ProtectedRoute allowedRoles={["admin", "manager"]}><PeoplePage /></ProtectedRoute>} />
+        <Route path="/people/:userId" element={<ProtectedRoute allowedRoles={["admin", "manager"]}><AdminUserDetail /></ProtectedRoute>} />
+        {/* Bookings: appointments as a list or a calendar. */}
+        <Route path="/bookings" element={<ProtectedRoute allowedRoles={["admin", "manager"]}><FeatureRoute feature="appointments"><BookingsPage /></FeatureRoute></ProtectedRoute>} />
         <Route path="/admin/clients" element={<ProtectedRoute allowedRoles={["admin"]}><FeatureRoute feature="client_portal"><AdminClients /></FeatureRoute></ProtectedRoute>} />
-        <Route path="/admin/calendar" element={<ProtectedRoute allowedRoles={["admin"]}><FeatureRoute feature="appointments"><AdminCalendar /></FeatureRoute></ProtectedRoute>} />
         <Route path="/admin/activity-logs" element={<ProtectedRoute allowedRoles={["admin"]}><AdminActivityLogs /></ProtectedRoute>} />
         <Route path="/admin/settings" element={<ProtectedRoute allowedRoles={["admin"]}><AdminSettings /></ProtectedRoute>} />
 
         {/* Manager routes */}
         <Route path="/manager/dashboard" element={<ProtectedRoute allowedRoles={["manager"]}><ManagerDashboard /></ProtectedRoute>} />
         <Route path="/manager/projects" element={<ProtectedRoute allowedRoles={["manager"]}><ManagerJobs /></ProtectedRoute>} />
-        <Route path="/manager/appointments" element={<ProtectedRoute allowedRoles={["manager"]}><FeatureRoute feature="appointments"><ManagerAppointments /></FeatureRoute></ProtectedRoute>} />
         <Route path="/manager/invoices" element={<ProtectedRoute allowedRoles={["manager"]}><ManagerInvoices /></ProtectedRoute>} />
-        <Route path="/manager/staff" element={<ProtectedRoute allowedRoles={["manager"]}><ManagerStaff /></ProtectedRoute>} />
-        <Route path="/manager/staff/:userId" element={<ProtectedRoute allowedRoles={["manager"]}><ManagerUserDetail /></ProtectedRoute>} />
-        <Route path="/manager/calendar" element={<ProtectedRoute allowedRoles={["manager"]}><FeatureRoute feature="appointments"><ManagerCalendar /></FeatureRoute></ProtectedRoute>} />
 
         {/* Staff routes */}
         <Route path="/staff/dashboard" element={<ProtectedRoute allowedRoles={["staff"]}><StaffDashboard /></ProtectedRoute>} />
@@ -229,6 +224,17 @@ function AppRoutes() {
         <Route path="/admin/access-review" element={<ProtectedRoute allowedRoles={["admin"]}><AdminAccessReview /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute allowedRoles={["admin", "manager", "staff", "client"]}><UserProfile /></ProtectedRoute>} />
       </Route>
+
+      {/* Users, Teams and access, and the manager's Staff page are now People; Appointments and Calendar are Bookings. */}
+      <Route path="/admin/users" element={<LegacyListRedirect to="/people" />} />
+      <Route path="/admin/users/:userId" element={<LegacyPersonRedirect />} />
+      <Route path="/admin/teams" element={<Navigate to="/people?tab=teams" replace />} />
+      <Route path="/manager/staff" element={<LegacyListRedirect to="/people" />} />
+      <Route path="/manager/staff/:userId" element={<LegacyPersonRedirect />} />
+      {(["admin", "manager"] as const).map((r) => [
+        <Route key={`${r}-appointments`} path={`/${r}/appointments`} element={<LegacyListRedirect to="/bookings" />} />,
+        <Route key={`${r}-calendar`} path={`/${r}/calendar`} element={<Navigate to="/bookings?view=calendar" replace />} />,
+      ])}
 
       {/* Old job links (emails, bookmarks, stored notifications) now point at projects. */}
       <Route path="/jobs/:id" element={<LegacyJobRedirect />} />

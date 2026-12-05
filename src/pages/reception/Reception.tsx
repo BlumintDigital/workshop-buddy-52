@@ -175,7 +175,7 @@ export default function Reception() {
         <div className="mx-auto max-w-xl space-y-4">
           <PageBar title="Reception" />
           <div className="rounded-lg border bg-card px-4 py-10 text-center">
-            <EmptyState title="You don't have reception access" description="Ask an admin to add you to the Reception team in Teams and access." />
+            <EmptyState title="You don't have reception access" description="Ask an admin to tick Can do reception for you in People." />
           </div>
         </div>
       </DashboardLayout>

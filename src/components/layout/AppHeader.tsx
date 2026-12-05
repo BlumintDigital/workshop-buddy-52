@@ -45,7 +45,8 @@ const LABELS: Record<string, string> = {
   usage: "Usage by project",
   reception: "Reception",
   shipping: "Shipping",
-  teams: "Teams and access",
+  people: "People",
+  bookings: "Bookings",
 };
 
 const HOME_LABEL: Record<string, string> = { admin: "Today", manager: "Today", staff: "My day", client: "Your orders" };

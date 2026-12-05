@@ -181,8 +181,8 @@ export function buildTodoItems(s: DashboardSnapshot, o: TodoOptions): TodoItem[]
       label: "Invites",
       count: s.pendingInvites,
       title: `${plural(s.pendingInvites, "Invite", "Invites")} not accepted yet`,
-      meta: "Resend from Users if someone missed the email",
-      to: "/admin/users",
+      meta: "Resend from People if someone missed the email",
+      to: "/people",
     });
   }
 

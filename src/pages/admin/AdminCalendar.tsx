@@ -1,7 +1,8 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, type ReactNode } from "react";
 import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addWeeks, subWeeks, eachDayOfInterval, isSameDay, parseISO, isBefore, addDays } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/layout/DashboardLayout";
+import { PageBar } from "@/components/dashboard/PageBar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,7 @@ const statusBadgeColors: Record<string, string> = {
   cancelled: "bg-secondary text-muted-foreground",
 }
 
-export default function AdminCalendar() {
+export default function AdminCalendar({ viewSwitch }: { viewSwitch?: ReactNode }) {
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [currentWeekDate, setCurrentWeekDate] = useState(new Date());
@@ -262,10 +263,7 @@ export default function AdminCalendar() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
-          <p className="text-sm text-muted-foreground">Plan projects and track appointments at a glance</p>
-        </div>
+        <PageBar title="Bookings" subtitle="Appointments, project due dates and callouts by day" actions={viewSwitch} />
 
         {/* Stats row */}
         <div className="grid grid-cols-3 gap-2 sm:gap-4">

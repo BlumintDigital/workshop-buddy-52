@@ -342,7 +342,7 @@ function TeamCard({ team, role }: { team: TeamLoadEntry[]; role: "admin" | "mana
       title="Team load"
       icon={<IconChip icon={Users} />}
       description={team.length > 0 ? "Hours logged this week, and open tasks assigned" : undefined}
-      link={{ label: "View team", to: role === "admin" ? "/admin/users" : "/manager/staff" }}
+      link={{ label: "View team", to: "/people" }}
       className="h-full"
     >
       {team.length === 0 ? (
