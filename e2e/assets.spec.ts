@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CLIENT_NAME } from "./helpers/names";
 import { login } from "./helpers/auth";
 
 // The asset register end to end: reception saves a client's machine with its first project,
@@ -14,13 +15,12 @@ test.describe.serial("asset register", () => {
     await login(page, "ADMIN");
     await page.goto("/reception");
     await page.getByLabel("Client", { exact: true }).click();
-    await page.getByRole("option", { name: /Demo Client/ }).first().click();
+    await page.getByRole("option", { name: CLIENT_NAME }).first().click();
     await page.getByLabel("What's come in").fill(FIRST);
     await page.getByLabel("Make and model").fill("Colchester Student 1800");
     await page.getByLabel("Serial or asset number").fill(SERIAL);
     await page.getByRole("button", { name: "More details" }).click();
-    await page.getByRole("button", { name: "More details" }).click();
-  await page.getByLabel("Running hours (optional)").fill("1200");
+    await page.getByLabel("Running hours (optional)").fill("1200");
     await expect(page.getByRole("checkbox", { name: /Save to the customer's machines/ })).toBeChecked();
     await page.getByRole("radio", { name: /^Approved job/ }).click();
     await page.getByRole("button", { name: "Log a machine" }).click();
