@@ -55,7 +55,7 @@ test.describe.serial("quote approval by link", () => {
     await page.getByRole("searchbox", { name: /search by project id or title/i }).fill(PROJECT);
     await page.getByRole("link", { name: new RegExp(PROJECT) }).first().click();
     await expect(page.getByText("Accepted").first()).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("button", { name: /^More.*activity/ }).click();
+    await page.getByRole("button", { name: /^More .*activity/ }).click();
     await expect(page.getByText(/accepted by link: Pat Walker/)).toBeVisible();
     await expect(page.getByText(/By link: Pat Walker/)).toBeVisible();
   });
