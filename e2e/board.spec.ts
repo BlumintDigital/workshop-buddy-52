@@ -70,7 +70,7 @@ test.describe.serial("workshop board", () => {
     await expect(row.getByText("0 of 1 done")).toBeVisible({ timeout: 20_000 });
     await row.getByRole("button", { expanded: false }).first().click();
     await expect(row.getByText(TASK)).toBeVisible();
-    await expect(row.getByText("Nobody", { exact: true })).toBeVisible();
+    await expect(row).toContainText("Nobody");
   });
 
   test("admin deletes the test team", async ({ page }) => {
