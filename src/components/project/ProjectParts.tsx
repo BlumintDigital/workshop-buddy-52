@@ -34,11 +34,25 @@ const LINE: Record<string, { label: string; tone: StatusTone }> = {
  * asked for. The team requests parts here; stores issues them from the
  * inventory portal.
  */
-export default function ProjectParts({ project, isStores, onChanged }: { project: { id: string; ref: string }; isStores: boolean; onChanged?: () => void }) {
+export default function ProjectParts({
+  project,
+  isStores,
+  onChanged,
+  hideWhenEmpty,
+  onEmpty,
+}: {
+  project: { id: string; ref: string };
+  isStores: boolean;
+  onChanged?: () => void;
+  /** Before approval the project page hides this box until something has been requested or used. */
+  hideWhenEmpty?: boolean;
+  onEmpty?: (empty: boolean) => void;
+}) {
   const { format: fmt } = useCurrency();
   const { user } = useAuth();
   const [movements, setMovements] = useState<Movement[]>([]);
   const [requests, setRequests] = useState<PartsRequest[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const [returning, setReturning] = useState<{ itemId: string; name: string; unit: string; max: number } | null>(null);
 
@@ -49,6 +63,7 @@ export default function ProjectParts({ project, isStores, onChanged }: { project
     ]);
     setMovements((m.data ?? []) as unknown as Movement[]);
     setRequests((r.data ?? []) as unknown as PartsRequest[]);
+    setLoaded(true);
   }, [project.id]);
   useEffect(() => {
     void load();
@@ -73,6 +88,12 @@ export default function ProjectParts({ project, isStores, onChanged }: { project
     void load();
   };
   const openRequests = requests.filter((r) => r.status === "open" || r.status === "partial");
+  const empty = used.length === 0 && requests.length === 0;
+  useEffect(() => {
+    if (loaded) onEmpty?.(empty);
+  }, [loaded, empty, onEmpty]);
+
+  if (hideWhenEmpty && (!loaded || empty)) return null;
 
   return (
     <Card>

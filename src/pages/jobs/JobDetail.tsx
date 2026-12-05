@@ -91,6 +91,7 @@ export default function JobDetail() {
   // Boxes hidden before their stage, opened from the "Add tasks · Request parts" line.
   const [revealed, setRevealed] = useState<{ tasks?: boolean; parts?: boolean }>({});
   const [moreOpen, setMoreOpen] = useState(false);
+  const [partsEmpty, setPartsEmpty] = useState(true);
   // Bumped by the stage banner to open the matching box's dialog.
   const [signals, setSignals] = useState<Partial<Record<NextStepKey, number>>>({});
 
@@ -335,7 +336,8 @@ export default function JobDetail() {
   const invoiceInHeader = canInvoice && status === "completed";
   const canSign = role === "admin" || role === "manager" || (job.callout_crew ?? []).includes(user?.id);
   const showTasks = !early || tasks.length > 0 || !!revealed.tasks;
-  const showParts = inventoryOn && (!early || !!revealed.parts);
+  // Parts that already exist always show; only an empty box waits for its stage.
+  const hideEmptyParts = early && !revealed.parts;
   const machine = [job.make_model, job.registration, job.serial_number].filter(Boolean).join(" · ");
   const clientLabel = clientName !== "—" ? clientName : null;
 
@@ -374,15 +376,17 @@ export default function JobDetail() {
       />
     </div>
   );
-  const partsBox = showParts && (
-    <div id="project-parts"><ProjectParts key={partsVersion} project={job} isStores={isStores} onChanged={reloadJob} /></div>
+  const partsBox = inventoryOn && (
+    <div id="project-parts">
+      <ProjectParts key={partsVersion} project={job} isStores={isStores} onChanged={reloadJob} hideWhenEmpty={hideEmptyParts} onEmpty={setPartsEmpty} />
+    </div>
   );
   const quotesBox = showQuotes && (
     <ProjectQuotes project={job} canQuote={canQuote} customerName={clientLabel} onChanged={reloadJob} openSignal={signals.write_quote ?? 0} />
   );
   const laterLinks = [
     !showTasks && canPlan && { label: "Add tasks", onClick: () => { setRevealed((r) => ({ ...r, tasks: true })); scrollTo("project-tasks"); } },
-    inventoryOn && !showParts && { label: "Request parts", onClick: () => { setRevealed((r) => ({ ...r, parts: true })); scrollTo("project-parts"); } },
+    inventoryOn && hideEmptyParts && partsEmpty && { label: "Request parts", onClick: () => { setRevealed((r) => ({ ...r, parts: true })); scrollTo("project-parts"); } },
     early && { label: "Upload file", onClick: () => { setMoreOpen(true); scrollTo("project-files"); } },
   ].filter(Boolean) as { label: string; onClick: () => void }[];
 
