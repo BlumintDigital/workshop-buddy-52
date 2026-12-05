@@ -31,7 +31,6 @@ export default function NewRequestDialog({ open, onOpenChange, onCreated, asset,
   const [type, setType] = useState<RequestType>(asset ? "job" : "quote");
   const [title, setTitle] = useState(initialTitle ?? "");
   const [description, setDescription] = useState("");
-  const [priority, setPriority] = useState("medium");
   const [preferredDate, setPreferredDate] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const assetsOn = useFeature("assets");
@@ -47,7 +46,6 @@ export default function NewRequestDialog({ open, onOpenChange, onCreated, asset,
     setType(asset ? "job" : "quote");
     setTitle(initialTitle ?? "");
     setDescription("");
-    setPriority("medium");
     setPreferredDate("");
   };
 
@@ -63,7 +61,6 @@ export default function NewRequestDialog({ open, onOpenChange, onCreated, asset,
       request_type: type,
       title: title.trim(),
       description: description.trim() || null,
-      priority,
       preferred_date: preferredDate || null,
       asset_id: asset?.id ?? (assetId || null),
     });
@@ -146,23 +143,10 @@ export default function NewRequestDialog({ open, onOpenChange, onCreated, asset,
             <p className="mt-1 text-xs text-muted-foreground text-right">{description.length}/1000</p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="f-priority">Priority</Label>
-              <Select value={priority} onValueChange={setPriority}>
-                <SelectTrigger id="f-priority"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                  <SelectItem value="urgent">Urgent</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="f-preferred-date">Preferred date</Label>
-              <DatePickerInput id="f-preferred-date" value={preferredDate} onChange={setPreferredDate} className="mt-1" />
-            </div>
+          {/* Stored as the request's preferred date, which Reception reads as "would like it by". */}
+          <div>
+            <Label htmlFor="f-preferred-date">When do you need it back? (optional)</Label>
+            <DatePickerInput id="f-preferred-date" value={preferredDate} onChange={setPreferredDate} className="mt-1" />
           </div>
 
           <Button onClick={submit} disabled={submitting} className="w-full">

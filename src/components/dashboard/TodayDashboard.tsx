@@ -17,6 +17,7 @@ import {
   Inbox,
   Info,
   MoreVertical,
+  PackagePlus,
   Plus,
   Receipt,
   RefreshCw,
@@ -66,6 +67,7 @@ import {
 import type { CardId } from "@/lib/dashboardCards";
 import { todayIso } from "@/lib/dashboardQueries";
 import { conversionFigure, efficiencyFigure, plural, type RatioFigure, type TodoItem } from "@/lib/dashboardTodo";
+import { useIndustry } from "@/lib/industry";
 import { cn } from "@/lib/utils";
 
 /** Cards that take the full width; the rest pair up two per row on large screens. */
@@ -137,6 +139,7 @@ function Summary({ items, ready }: { items: TodoItem[]; ready: boolean }) {
 }
 
 function JobsCard({ jobs, total, role }: { jobs: OpenJob[]; total: number; role: "admin" | "manager" }) {
+  const logLabel = `Log a ${useIndustry().asset.singular}`;
   const navigate = useNavigate();
   const listPath = `/${role}/projects?status=open`;
   const copyRef = (ref: string) => {
@@ -172,7 +175,7 @@ function JobsCard({ jobs, total, role }: { jobs: OpenJob[]; total: number; role:
       {jobs.length === 0 ? (
         <EmptyState icon={Wrench} title="No open projects">
           <Link to="/reception" className={inlineLink}>
-            Start one at Reception
+            {logLabel}
           </Link>{" "}
           when work comes in.
         </EmptyState>
@@ -552,15 +555,14 @@ function RevenueCard({ series, format }: { series: RevenuePoint[]; format: (n: n
 
 function RevenueStat({ icon, label, value, sub }: { icon: LucideIcon; label: string; value: string; sub?: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-lg border px-3 py-2.5">
-      <IconChip icon={icon} className="h-8 w-8 rounded-md" />
-      <div className="min-w-0">
-        <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-        <dd className="truncate text-base font-semibold tabular-nums">
-          {value}
-          {sub && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{sub}</span>}
-        </dd>
-      </div>
+    // dt and dd sit directly in the div under <dl>, as screen readers expect; the icon spans both rows.
+    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 rounded-lg border px-3 py-2.5">
+      <IconChip icon={icon} className="row-span-2 h-8 w-8 rounded-md" />
+      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+      <dd className="truncate text-base font-semibold tabular-nums">
+        {value}
+        {sub && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{sub}</span>}
+      </dd>
     </div>
   );
 }
@@ -575,6 +577,7 @@ interface TodayDashboardProps {
 
 /** The admin and manager home screen: headline figures, what's waiting, then the day's work. Cards are user-configurable. */
 export function TodayDashboard({ role }: TodayDashboardProps) {
+  const logLabel = `Log a ${useIndustry().asset.singular}`;
   const appointmentsEnabled = useFeature("appointments");
   const { format } = useCurrency();
   const { has } = usePermissions();
@@ -616,7 +619,7 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
         label: "Intake",
         icon: Inbox,
         value: String(figures.intake),
-        detail: "Received, evaluating or quoted",
+        detail: "Received, being checked or quoted",
         to: `/${role}/projects?status=intake`,
       },
       ...(canSeeMoney
@@ -734,8 +737,8 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
         <div className="flex items-center gap-2">
           <Button asChild variant="outline" size="sm" className="hidden h-10 px-4 sm:inline-flex">
             <Link to="/reception">
-              <Inbox />
-              Reception
+              <PackagePlus />
+              {logLabel}
             </Link>
           </Button>
           <Button
@@ -758,7 +761,7 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem asChild className="min-h-[44px]">
-                <Link to="/reception"><Wrench className="mr-2 h-4 w-4" />Project</Link>
+                <Link to="/reception"><PackagePlus className="mr-2 h-4 w-4" />{logLabel}</Link>
               </DropdownMenuItem>
               {appointmentsEnabled && (
                 <DropdownMenuItem asChild className="min-h-[44px]">

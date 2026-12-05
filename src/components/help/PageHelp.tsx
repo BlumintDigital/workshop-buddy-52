@@ -9,6 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { guideSlug } from "@/lib/guideAnchors";
 import { cn } from "@/lib/utils";
 import { WORKFLOW_STAGES, findPageHelp, type RoleHelp } from "@/lib/pageHelp";
+import { CLIENT_STAGES } from "@/lib/projects";
+import { useIndustry } from "@/lib/industry";
 
 const SEEN_PREFIX = "shoplane-help-seen:";
 
@@ -41,6 +43,9 @@ function isTyping(target: EventTarget | null): boolean {
 export function PageHelp() {
   const { pathname } = useLocation();
   const { role } = useAuth();
+  // Help text says "Log a machine"; use the workshop's own noun, as the intake form does.
+  const noun = useIndustry().asset.singular;
+  const words = (text: string) => text.replace(/Log a machine/g, `Log a ${noun}`);
   const isMobile = useIsMobile();
   const match = findPageHelp(pathname, role);
   const key = match?.entry.key ?? null;
@@ -104,11 +109,11 @@ export function PageHelp() {
           <SheetHeader className="space-y-2 border-b px-6 py-5 text-left">
             <p className="text-xs font-medium uppercase tracking-wider text-primary">How this page works</p>
             <SheetTitle className="text-xl">{entry.title}</SheetTitle>
-            <SheetDescription className="text-sm leading-relaxed text-foreground/80">{help.purpose}</SheetDescription>
+            <SheetDescription className="text-sm leading-relaxed text-foreground/80">{words(help.purpose)}</SheetDescription>
           </SheetHeader>
 
           <div className="space-y-6 px-6 py-5">
-            <WorkflowStrip help={help} />
+            <WorkflowStrip help={help} forClient={role === "client"} />
 
             <section className="space-y-3">
               <h3 className="text-sm font-semibold">What you can do here</h3>
@@ -116,7 +121,7 @@ export function PageHelp() {
                 {help.actions.map((action) => (
                   <li key={action} className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground">
                     <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-                    <span>{action}</span>
+                    <span>{words(action)}</span>
                   </li>
                 ))}
               </ul>
@@ -126,7 +131,7 @@ export function PageHelp() {
           <div className="mt-auto border-t px-6 py-4">
             <Button asChild variant="outline" className="w-full justify-between">
               <Link to={`/help#${guideSlug(help.guideHeading)}`} onClick={() => setOpen(false)}>
-                Read the full guide
+                Read this topic in Help
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
@@ -138,14 +143,15 @@ export function PageHelp() {
   );
 }
 
-/** A project's stages, with the ones this page works on highlighted. */
-function WorkflowStrip({ help }: { help: RoleHelp }) {
-  const highlighted = new Set(help.stages);
+/** A project's stages, with the ones this page works on highlighted. Clients see their own stage names. */
+function WorkflowStrip({ help, forClient }: { help: RoleHelp; forClient: boolean }) {
+  const highlighted = new Set<string>(help.stages);
+  const stages: readonly string[] = forClient ? CLIENT_STAGES.map((s) => s.label) : WORKFLOW_STAGES;
   return (
     <section className="space-y-3">
       <h3 className="text-sm font-semibold">Where this fits</h3>
       <ol className="flex flex-wrap items-center gap-1.5" aria-label="Project stages">
-        {WORKFLOW_STAGES.map((stage, i) => {
+        {stages.map((stage, i) => {
           const on = highlighted.has(stage);
           return (
             <li key={stage} className="flex items-center gap-1.5">
@@ -158,7 +164,7 @@ function WorkflowStrip({ help }: { help: RoleHelp }) {
               >
                 {stage}
               </span>
-              {i < WORKFLOW_STAGES.length - 1 && <span className="text-xs text-muted-foreground" aria-hidden="true">→</span>}
+              {i < stages.length - 1 && <span className="text-xs text-muted-foreground" aria-hidden="true">→</span>}
             </li>
           );
         })}
