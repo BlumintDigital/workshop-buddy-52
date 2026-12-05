@@ -124,16 +124,16 @@ const invoicesForManagers: RoleHelp = {
   };
 
 const boardForPlanners: RoleHelp = {
-  purpose: "Who has which task right now, who is on a timer, and team work nobody has taken yet, across every project.",
+  purpose: "What needs attention across the workshop, who has how much work, and how far along each project is.",
   actions: [
-    "See each person's open tasks and the estimated hours left, so you can tell who is free.",
-    "Check who is on a timer and since when. A timer left on a closed project or for more than 10 hours is flagged.",
-    "Look at Waiting in team queues for tasks nobody has taken, and open one to assign it.",
-    "Waiting for parts marks a task with parts still to come from stores.",
-    "The board refreshes every minute. Press Refresh to update it now.",
+    "Click a count at the top (Late, Stuck, On a timer, Nobody on it, Waiting for parts) to see only that work. Click it again to see everything.",
+    "Each person's tile shows their work against a 37.5 hour week. Green is fine, amber is nearly full, red is over. A task with no estimate counts as 1 hour.",
+    "Click a tile to see that person's tasks. Use Reassign… to give a task to someone else in its team, or drag it onto their tile on a computer. Undo is in the message that follows.",
+    "Switch to Projects to see each open project with its stage and how many tasks are done.",
+    "Search, team, view and sort stay in the web address, so you can bookmark them. The board refreshes every minute.",
   ],
   stages: ["Approved", "In progress", "Quality check"],
-  workflowNote: "Only people with Project planning see the board.",
+  workflowNote: "Only people with Project planning see the board. Stuck means the project has been in one stage for over 7 days, or a started task has had nothing done for 2 working days.",
   guideHeading: "5.12 Workshop board",
 };
 
