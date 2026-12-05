@@ -58,7 +58,7 @@ test.describe.serial("teams and handoffs", () => {
     // Pause straight away (under a minute logs nothing), so the hours can be typed at hand-off.
     await inHand.getByRole("button", { name: "Pause" }).click();
     await expect(page.getByText("Paused. Under a minute, so no time logged.")).toBeVisible({ timeout: 15_000 });
-    await inHand.getByRole("button", { name: "Hand off" }).click();
+    await inHand.getByRole("button", { name: "Done" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("What was done").fill("E2E: bracket welded and ground flush.");
     await dialog.getByLabel("Hours spent (optional)").fill("1.5");

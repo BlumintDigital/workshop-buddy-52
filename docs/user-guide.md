@@ -95,7 +95,7 @@ Along the top of every page:
 
 ### 3.3 Page help
 
-Pages such as Today, Projects, a project, Reception, Invoices and the Workshop board have a **?** in the header. It explains what the page is for, where it sits in a project's life and what you can do there, with a link to the full section of this guide. Press **?** on your keyboard to open it. A dot on the button means there's help you haven't read yet.
+Pages such as Today, Projects, a project, Reception, Invoices and the Workshop board have a **?** in the header. It explains what the page is for, where it sits in a project's life and what you can do there, with a link to its topic in **Help**. Press **?** on your keyboard to open it. A dot on the button means there's help you haven't read yet.
 
 ### 3.4 Ask (the assistant)
 
@@ -282,7 +282,7 @@ The same home page as admins (see 4.1): **Needs attention** with what's stuck, o
 
 ### 5.2 Projects
 
-**Projects** lists every project with its permanent ID, for example EDL-202609-001. Filter by stage with the tabs (Evaluating, Quote sent, Approved, In progress, Quality check, Ready to ship, Shipped, Cancelled), search by ID, title or client, and open a row to see the project page. **Log a machine** starts a new project at Reception.
+**Projects** lists every project with its permanent ID, for example EDL-202609-001. Filter by stage with the tabs (Checking, Quote sent, Approved, In progress, Quality check, Ready to ship, Shipped, Closed), search by ID, title or client, and open a row to see the project page. **Log a machine** starts a new project at Reception.
 
 The project page is the one place for everything about a project:
 
@@ -295,7 +295,7 @@ The project page is the one place for everything about a project:
 
 Things to know:
 
-- Every project starts at **Reception**. **New → Project** on Today, a day on the calendar, and **Log as a project** on an appointment all open the same intake form, filled in with what's already known. A project made from an appointment stays linked to it.
+- Every project starts at **Reception**. **Log a machine** on Today, a day on the calendar, and **Log as a project** on an appointment all open the same intake form, filled in with what's already known. A project made from an appointment stays linked to it.
 - **Edit** changes the title, description, estimated hours, project lead, client, due date and priority. The **Project lead** is the person the client deals with; give out the work itself as tasks.
 - The **Status** menu can only move a project back a stage or cancel it, with a reason that's saved as a team note. Move forward with the buttons in the next step panel, so nothing skips its quote, quality check or handover.
 - **Close project** ends a project the client doesn't go ahead with. It keeps its ID and history, and your reason is kept as a team note. Any timer running on it is paused and its time so far is logged. Its tasks drop off My day, and can't be timed until it's reopened. A cancelled project can be reopened at Received.
@@ -305,7 +305,7 @@ Things to know:
 
 ### 5.3 Quotes and change requests
 
-- From a project in **Evaluation**, click **New quote**. Add lines (work or part, quantity and price), choose the currency, and optionally a **Valid until** date and **Notes for the client**. Quotes have no discount; add one on the invoice. Evaluation itself is free.
+- From a project in **Checking**, click **New quote**. Add lines (work or part, quantity and price), choose the currency, and optionally a **Valid until** date and **Notes for the client**. Quotes have no discount; add one on the invoice. Evaluation itself is free.
 - Save it as a draft, check it, then press **Send to client**. Shoplane emails the client a link to the quote, using the email on the project (one-off customers) or the client's own email. The message says who it went to. If there's no email, or emails are off, it says so: press **Share link** in the message to copy the link and send it yourself. The client can accept or decline from the link, or in their portal if they use it. Accepting moves the project to **Approved**.
 - Tax is added at your workshop's default tax rate. The client sees the subtotal, the tax and the total they'll be invoiced, in the portal, on the link page and in the email. The rate is fixed when the quote is sent.
 - **PDF** downloads the quote as a PDF, in the same layout as an invoice. Clients can download it from the portal too, for example to raise a purchase order.
@@ -404,7 +404,7 @@ If a project is moved back for more work, or closed, it leaves Shipping straight
   4. **Add photos**. Arrival photos are locked once saved and the client can see them. Leave **Save to the customer's machines** (or vehicles, or equipment) ticked so a first-time item is added to the asset register with this project as its first visit.
   5. Choose **What the customer wants**: **Evaluation** (assess it first, free), **Quote** (price it before work starts) or **Approved job** (work can begin). For an approved job, record **The client's go-ahead**: who agreed, how (in person, by phone or by email) and, if they set one, how much they agreed to spend. Set the **Priority** (Low, Normal, High, Urgent) and an optional **Wanted by** date.
   6. Save. The project is created with its permanent ID and its page opens. If it's linked to an asset, the project's **Intake** card has a **Service history** link.
-- **Client requests** — repair and quote requests sent from the client portal, with their priority and preferred date. **Accept and book drop-off** picks a date and time for the client to bring it in (you're warned if that time is already booked): they get an email and a notice, and the booking shows in **Due in today** on the day. **Receive item** when the machine arrives and it becomes a project. Requests start as a **Quote**, so a price is agreed before work begins. **Decline** with a reason; the client sees your reason in the portal and is notified.
+- **Client requests** — repair and quote requests sent from the client portal, with the date they'd like it back by. **Accept and book drop-off** picks a date and time for the client to bring it in (you're warned if that time is already booked): they get an email and a notice, and the booking shows in **Due in today** on the day. **Receive item** when the machine arrives and it becomes a project. Requests start as a **Quote**, so a price is agreed before work begins. **Decline** with a reason; the client sees your reason in the portal and is notified.
 - **Due in today** lists today's bookings that haven't been logged yet. **Receive** opens the intake form filled in from the booking (and its request and asset, if any).
 - **Received this week** lists the latest machines with their stage, so the front desk can answer "where's my machine?" without leaving the page.
 
@@ -484,8 +484,8 @@ Staff focus on the tasks given to them and their teams.
 
 **My day** is your home page, built to use on a phone:
 
-- **Task in hand** — the task you're working on, with **Start**, **Pause**, **Hand off**, **Add photo**, **Request part** and **Open project**.
-- **My other tasks** — the rest of your tasks, marked **Urgent**, **High priority**, **Late**, **Rework** or **Assessment** (a project still being assessed or quoted), with **Start**. A task you paused shows **Resume** and **Hand off**.
+- **Task in hand** — the task you're working on, with **Start**, **Pause**, **Done**, **Add photo**, **Request part** and **Open project**. **Done** asks what you did, the hours and the next step, then passes the work on.
+- **My other tasks** — the rest of your tasks, marked **Urgent**, **High priority**, **Late**, **Rework** or **Checking** (a project still being checked or quoted), with **Start**. A task you paused shows **Resume** and **Done**.
 - **Waiting in your teams** — tasks given to your teams that nobody has taken yet. **Take it** makes one yours. If a colleague took it first, you're told.
 - **Projects you lead** — projects where you're the person the client deals with.
 - **Today's bookings** — your appointments today.
@@ -531,7 +531,7 @@ A **callout** is a job done at the customer's site instead of in the workshop. I
 
 **Booking a callout.** Admins, managers and anyone with Reception press **New callout** at the top of **Reception**. Choose the customer (a client or a one-off customer), say what the job is, add the phone number to call on the day, the site address, the date and time, and who's going. Then choose the price:
 
-- **Quote first** — the callout waits in **Evaluation** until a quote is approved, like any quoted project.
+- **Quote first** — the callout waits in **Checking** until a quote is approved, like any quoted project.
 - **Fixed price** — agreed up front. The draft invoice uses this price.
 - **Quote on site** — go straight to the visit and price the work there.
 
@@ -547,7 +547,7 @@ The field workers are told straight away, and so is a portal client. Callouts sh
 - **Call** rings the customer's number.
 - **On my way** tells the customer. A portal client sees it in the portal, and the customer gets an email if they have an email address and email is on in **Settings**. It works once every 15 minutes per callout.
 - **Start** and **Pause** time your site visit, as on My day. The timer pauses itself at closing time too.
-- **Hand off**, **Add photo** and **Parts used** work as on My day. Parts used asks stores for parts from stock.
+- **Done**, **Add photo** and **Parts used** work as on My day. Parts used asks stores for parts from stock.
 - **Sign off on site** finishes the callout: the customer types their name, signs on the screen and can add a note. Your timer stops and logs your time.
 
 A callout never goes to **Shipping** or the quality check, even when its last open task is handed off or deleted. In the client portal its last stage reads **Signed off**, not Shipped. When it's signed, the invoice is made from the agreed price. For a portal client it's sent straight away, and the client is told as with **Send to client** (in the app, by email if email is on, and by push), so it can be paid on the spot. If an accounting system is connected and set to send invoices, that system emails it. A walk-in's invoice stays a draft, which can still be paid on site. Then the workshop's **Payment before hand-over** setting applies, as it does in Shipping:
@@ -570,6 +570,7 @@ The client portal is your window into the work the workshop is doing for you.
 
 - **Quotes waiting for your decision**, with the total including tax, **See the lines and details**, accept (you see every line and the total before you confirm), and **Decline** (with an optional reason, for example price or timing). **Keep quote** goes back without declining.
 - **In progress** — your projects and where each one is.
+- **Latest updates** — your three newest notifications. **See all** opens the full list under the bell.
 - **Coming up** — your next appointments.
 - Invoices to pay, with links to **All projects**, **All invoices** and **All bookings**.
 - **New request** asks the workshop for a quote or repair (see 7.3).
@@ -578,11 +579,11 @@ If your profile is missing details, a reminder offers **Update profile**.
 
 ### 7.2 My projects
 
-**Projects** is everything you have with the workshop in one list: quotes waiting for your decision at the top (**Review and decide**), then requests the workshop hasn't received yet, then your projects. Each shows its state: **Waiting for the workshop**, **Accepted: bring it in**, **Declined by the workshop**, **In the workshop**, **Ready**, **Collected or delivered** or **Cancelled**. **Cancel request** withdraws a request the workshop hasn't received yet.
+**Projects** is everything you have with the workshop in one list: quotes waiting for your decision at the top (**Review and decide**), then requests the workshop hasn't received yet, then your projects. Each shows its state: **Waiting for the workshop**, **Accepted: bring it in**, **Declined by the workshop**, **In the workshop**, **Ready**, **Collected or delivered** or **Closed**. **Cancel request** withdraws a request the workshop hasn't received yet.
 
 Open a project to see:
 
-- Where it is: Received, Evaluation, Quote, In progress, Quality check, Ready, Shipped.
+- Where it is: Received, Checking, Quote sent, Being worked on, Ready, Collected or delivered. A callout ends at **Signed off** instead of Ready.
 - The photos taken when your machine arrived (**Condition on arrival**).
 - **Quotes and changes** to **accept or decline**, with the tax and total, a **Download PDF** button and the total agreed so far. You confirm an acceptance after checking the lines. A quote past its valid-until date can't be accepted: ask the workshop for an updated one. Telling the workshop why you declined helps them send a better option. After you decline, the project shows **Quote declined** until the workshop gets in touch.
 - **Messages** — the conversation with the workshop. Questions go straight to the team. You can add files too.
@@ -595,7 +596,7 @@ Open a project to see:
 Press **New request** on Your orders or Projects to ask the workshop for work:
 
 1. Choose **Request a quote** (a price before work begins) or **Request a repair** (ask them to take on the work).
-2. Give it a short **Title** and the **Details**, a **Priority** and an optional **Preferred date**. If you have machines or vehicles saved, pick which one it's for.
+2. Give it a short **Title** and the **Details**, and if it matters, **When do you need it back?** If you have machines or vehicles saved, pick which one it's for.
 3. Send it. It shows at the top of Projects as **Waiting for the workshop**. When the workshop accepts it, it shows **Accepted: bring it in**, and you get an email with the drop-off date and time (it's also in **Appointments**). Once they receive it, it becomes a project in the same list. If the workshop declines it, you see their reason.
 
 ### 7.4 Appointments and invoices
@@ -635,9 +636,9 @@ When the workshop has the asset register switched on, your menu has **Machines**
 ```text
 Received        Reception logs the machine, client, photos and condition
    ↓
-Evaluation      Technicians assess the work (free)
+Checking        Technicians check the work (free)
    ↓
-Quote           Quote sent; the client accepts or declines in the portal
+Quote sent      The client accepts or declines in the portal
    ↓
 Approved        Tasks planned for each team
    ↓
@@ -650,11 +651,11 @@ Ready to ship   Draft invoice made; shipping tells the client, who picks collect
 Shipped         Handover recorded
 ```
 
-A project can be cancelled at any stage with a reason, and reopened at Received. Every step is recorded in the project's activity, with who did it and when.
+A project can be closed at any stage with a reason, and reopened at Received. The client sees the same stages in simpler words: Received, Checking, Quote sent, Being worked on (Approved to Quality check), Ready, Collected or delivered. Every step is recorded in the project's activity, with who did it and when.
 
 ### 8.2 Your project {roles: client}
 
-You'll be told when a quote is ready, when work starts, when it passes quality check and when it's ready. Accept the quote, follow progress, message the workshop and choose collection or delivery from the project page. Your invoice arrives by email and in the portal.
+Your project moves through Received, Checking, Quote sent, Being worked on, Ready and Collected or delivered. You'll be told when a quote is ready, when work starts and when it's ready. Accept the quote, follow progress, message the workshop and choose collection or delivery from the project page. Your invoice arrives by email and in the portal.
 
 ### 8.3 Parts and purchasing {roles: admin,manager,staff}
 
@@ -693,7 +694,7 @@ Draft → (change requests only: admin sign-off) → Waiting for client → Acce
 
 Shoplane tells people about what matters to them through three channels:
 
-- **In-app** — the bell in the header (clients see **Updates** on their home page). Click one to open what it's about, or **Mark all read**.
+- **In-app** — the bell in the header (clients also see their three latest on their home page). Click one to open what it's about, or **Mark all read**.
 - **Email** — for key events such as invites, password resets, quotes, a project being ready, invoices and issue reports.
 - **Push** — alerts on your phone or computer even when Shoplane is closed. Turn them on from **Profile → Push Notifications** on each device; your browser asks for permission the first time.
 
@@ -818,6 +819,8 @@ It only answers from your workshop's records and this guide, so try asking anoth
 - **Client** — a customer with portal access to their own projects, quotes and invoices.
 - **Project** — one piece of work for a client, from reception to shipping, with a permanent ID such as EDL-202609-001.
 - **Project lead** — the person the client deals with on a project. {roles: admin,manager,staff}
+- **Stages** — where a project is: Received, Checking, Quote sent, Approved, In progress, Quality check, Ready to ship and Shipped (Signed off for a callout), or Closed. Clients see Received, Checking, Quote sent, Being worked on, Ready and Collected or delivered. {roles: admin,manager,staff}
+- **Stages** — where your project is: Received, Checking, Quote sent, Being worked on, Ready, and Collected or delivered (Signed off for a callout). {roles: client}
 - **Intake** — what reception recorded when the machine arrived: details, condition and photos.
 - **Quote** — the price for a project, which the client accepts or declines. A **change request** adjusts it after work has started.
 - **Agreed total** — everything the client has accepted on a project, less discounts.

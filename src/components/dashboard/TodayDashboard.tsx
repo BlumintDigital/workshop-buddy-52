@@ -17,6 +17,7 @@ import {
   Inbox,
   Info,
   MoreVertical,
+  PackagePlus,
   Plus,
   Receipt,
   RefreshCw,
@@ -172,7 +173,7 @@ function JobsCard({ jobs, total, role }: { jobs: OpenJob[]; total: number; role:
       {jobs.length === 0 ? (
         <EmptyState icon={Wrench} title="No open projects">
           <Link to="/reception" className={inlineLink}>
-            Start one at Reception
+            Log a machine
           </Link>{" "}
           when work comes in.
         </EmptyState>
@@ -616,7 +617,7 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
         label: "Intake",
         icon: Inbox,
         value: String(figures.intake),
-        detail: "Received, evaluating or quoted",
+        detail: "Received, being checked or quoted",
         to: `/${role}/projects?status=intake`,
       },
       ...(canSeeMoney
@@ -734,8 +735,8 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
         <div className="flex items-center gap-2">
           <Button asChild variant="outline" size="sm" className="hidden h-10 px-4 sm:inline-flex">
             <Link to="/reception">
-              <Inbox />
-              Reception
+              <PackagePlus />
+              Log a machine
             </Link>
           </Button>
           <Button
@@ -758,7 +759,7 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem asChild className="min-h-[44px]">
-                <Link to="/reception"><Wrench className="mr-2 h-4 w-4" />Project</Link>
+                <Link to="/reception"><PackagePlus className="mr-2 h-4 w-4" />Log a machine</Link>
               </DropdownMenuItem>
               {appointmentsEnabled && (
                 <DropdownMenuItem asChild className="min-h-[44px]">

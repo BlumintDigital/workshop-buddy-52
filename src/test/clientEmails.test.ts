@@ -35,7 +35,10 @@ describe("client emails written from database rows", () => {
   });
   it("quote stage sends the quote email; other stages the status update", () => {
     expect(projectStatusEmail({ ref: "P-1", title: "Gearbox", status: "quote" }, "l").subject).toBe("Quote ready: P-1 · Gearbox");
-    expect(projectStatusEmail({ ref: "P-1", title: "Gearbox", status: "review" }, "l").html).toContain("Quality check");
+    // Clients get their own stage names: the quality check is still "Being worked on".
+    expect(projectStatusEmail({ ref: "P-1", title: "Gearbox", status: "review" }, "l").html).toContain("Being worked on");
+    expect(projectStatusEmail({ ref: "P-1", title: "Gearbox", status: "evaluation" }, "l").html).toContain("Checking");
+    expect(projectStatusEmail({ ref: "C-1", title: "Callout", status: "completed", is_callout: true }, "l").html).toContain("Signed off");
   });
   it("only confirmed and cancelled bookings email", () => {
     const a = { title: "MOT", appointment_date: "2026-12-02", appointment_time: "09:30:00" };

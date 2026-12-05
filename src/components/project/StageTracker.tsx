@@ -1,27 +1,21 @@
 import { Check } from "lucide-react";
-import { CLIENT_STAGES } from "@/lib/projects";
+import { clientStages } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 
 /**
- * Where the project is, in the client's terms. Seven stages from "Received" to
- * "Shipped"; a cancelled project shows a single line instead. A callout has no quality
- * check or "Ready" step: an older one in "review" shows as in progress, and it ends at "Signed off".
+ * Where the project is, in the client's terms: the same stages as the status pill and the emails,
+ * from "Received" to "Collected or delivered". A callout has no "Ready" step and ends at "Signed off".
+ * A cancelled project shows a single line instead.
  */
 export default function StageTracker({ status, dates, callout }: { status: string; dates?: Partial<Record<string, string>>; callout?: boolean }) {
   if (status === "cancelled") {
-    return <p className="rounded-md bg-secondary px-3 py-2 text-sm text-muted-foreground">This project was cancelled.</p>;
+    return <p className="rounded-md bg-secondary px-3 py-2 text-sm text-muted-foreground">This project was closed.</p>;
   }
-  const stages = callout
-    ? CLIENT_STAGES.filter((s) => s.key !== "quality" && s.key !== "ready").map((s) =>
-        s.key === "in_progress" ? { ...s, statuses: [...s.statuses, "review"] }
-        : s.key === "shipped" ? { ...s, statuses: [...s.statuses, "completed"] }
-        : s,
-      )
-    : CLIENT_STAGES;
+  const stages = clientStages(callout);
   const current = stages.findIndex((s) => s.statuses.includes(status));
 
   return (
-    <ol className={cn("grid grid-cols-1 gap-2 sm:gap-0", callout ? "sm:grid-cols-5" : "sm:grid-cols-7")} aria-label="Project progress">
+    <ol className={cn("grid grid-cols-1 gap-2 sm:gap-0", callout ? "sm:grid-cols-5" : "sm:grid-cols-6")} aria-label="Project progress">
       {stages.map((stage, i) => {
         const done = i < current || (i === current && stage.key === "shipped");
         const active = i === current && !done;
@@ -48,7 +42,7 @@ export default function StageTracker({ status, dates, callout }: { status: strin
               {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : i + 1}
             </span>
             <span className={cn("text-sm sm:text-xs", active ? "font-semibold text-foreground" : done ? "text-foreground" : "text-muted-foreground")}>
-              {callout && stage.key === "shipped" ? "Signed off" : stage.label}
+              {stage.label}
               {dates?.[stage.key] && <span className="block text-xs text-muted-foreground">{dates[stage.key]}</span>}
               <span className="sr-only">{done ? " (done)" : active ? " (current)" : ""}</span>
             </span>

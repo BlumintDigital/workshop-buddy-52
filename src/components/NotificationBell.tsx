@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { Bell } from "lucide-react";
+import { OPEN_NOTIFICATIONS_EVENT } from "@/lib/notifications";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -26,6 +27,12 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_NOTIFICATIONS_EVENT, show);
+    return () => window.removeEventListener(OPEN_NOTIFICATIONS_EVENT, show);
+  }, []);
 
   useEffect(() => {
     if (!user) return;

@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, CheckCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/dashboard/Panel";
+import { openNotifications } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+
+/** How many updates the home page shows; the bell in the header keeps the full list. */
+const SHOWN = 3;
 
 interface Notification {
   id: string;
@@ -29,6 +30,7 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
+/** The latest few updates on the client home page, with "See all" opening the bell. Hidden when there are none. */
 export default function NotificationsPanel() {
   const { user } = useAuth();
   const [items, setItems] = useState<Notification[]>([]);
@@ -43,7 +45,7 @@ export default function NotificationsPanel() {
         .select("id, title, message, link, read, created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
-        .limit(10);
+        .limit(SHOWN);
       if (!active) return;
       setItems((data as Notification[]) || []);
       setLoading(false);
@@ -53,7 +55,7 @@ export default function NotificationsPanel() {
     const channel = supabase
       .channel(`client-notifs-${user.id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, (p) => {
-        setItems((prev) => [p.new as Notification, ...prev].slice(0, 10));
+        setItems((prev) => [p.new as Notification, ...prev].slice(0, SHOWN));
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, (p) => {
         const u = p.new as Notification;
@@ -66,87 +68,58 @@ export default function NotificationsPanel() {
     };
   }, [user]);
 
-  const unread = items.filter((n) => !n.read).length;
-
   const markOne = async (n: Notification) => {
     if (n.read) return;
     await supabase.from("notifications").update({ read: true }).eq("id", n.id);
     setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
   };
 
-  const markAll = async () => {
-    if (!user || unread === 0) return;
-    const { error } = await supabase.from("notifications").update({ read: true }).eq("user_id", user.id).eq("read", false);
-    if (error) { toast.error("Couldn't mark notifications as read"); return; }
-    setItems((prev) => prev.map((n) => ({ ...n, read: true })));
-  };
+  if (loading || items.length === 0) return null;
 
   return (
-    <Card className="col-span-2 lg:col-span-12">
-      <CardContent className="p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">Updates</p>
-            <h3 className="mt-1 flex items-center gap-2 text-display text-2xl">
-              <Bell className="h-5 w-5 text-primary" /> Notifications
-              {unread > 0 && (
-                <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
-                  {unread} new
+    <Panel
+      title="Latest updates"
+      actions={
+        <button
+          type="button"
+          onClick={openNotifications}
+          className="inline-flex min-h-[44px] items-center rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          See all
+        </button>
+      }
+    >
+      <ul className="divide-y">
+        {items.map((n) => {
+          const inner = (
+            <span className="flex items-start gap-3">
+              <span aria-hidden className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", n.read ? "bg-muted-foreground/30" : "bg-primary")} />
+              <span className="min-w-0 flex-1">
+                <span className={cn("block text-sm", n.read ? "text-foreground/80" : "font-semibold text-foreground")}>
+                  {n.title}
+                  {!n.read && <span className="sr-only"> (new)</span>}
                 </span>
-              )}
-            </h3>
-          </div>
-          {unread > 0 && (
-            <Button size="sm" variant="ghost" onClick={markAll} className="shrink-0">
-              <CheckCheck className="h-4 w-4" /> Mark all read
-            </Button>
-          )}
-        </div>
-
-        <div className="mt-4 space-y-1.5">
-          {loading ? (
-            <p className="py-4 text-sm text-muted-foreground">Loading…</p>
-          ) : items.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-8 text-sm text-muted-foreground">
-              <Bell className="h-6 w-6 text-primary/60" />
-              You're all caught up — no notifications yet.
-            </div>
-          ) : (
-            items.map((n) => {
-              const inner = (
-                <div className="flex items-start gap-3">
-                  <span
-                    className={cn(
-                      "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                      n.read ? "bg-muted-foreground/30" : "bg-primary",
-                    )}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className={cn("text-sm", n.read ? "font-medium text-foreground/80" : "font-semibold text-foreground")}>
-                      {n.title}
-                    </p>
-                    {n.message && <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{n.message}</p>}
-                    <p className="mt-1 text-xs text-muted-foreground">{timeAgo(n.created_at)}</p>
-                  </div>
-                </div>
-              );
-              const cls = cn(
-                "block rounded-xl px-3 py-3 min-h-[56px] transition-colors",
-                n.read ? "hover:bg-secondary/60" : "bg-primary-soft hover:bg-primary-soft/70",
-              );
-              return n.link ? (
-                <Link key={n.id} to={n.link} onClick={() => markOne(n)} className={cls}>
+                {n.message && <span className="mt-0.5 block text-xs text-muted-foreground line-clamp-2">{n.message}</span>}
+                <span className="mt-1 block text-xs text-muted-foreground">{timeAgo(n.created_at)}</span>
+              </span>
+            </span>
+          );
+          const cls = "block min-h-[56px] w-full px-4 py-3 text-left transition-colors hover:bg-secondary/60";
+          return (
+            <li key={n.id}>
+              {n.link ? (
+                <Link to={n.link} onClick={() => markOne(n)} className={cls}>
                   {inner}
                 </Link>
               ) : (
-                <button key={n.id} onClick={() => markOne(n)} className={cn(cls, "w-full text-left")}>
+                <button type="button" onClick={() => markOne(n)} className={cls}>
                   {inner}
                 </button>
-              );
-            })
-          )}
-        </div>
-      </CardContent>
-    </Card>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
   );
 }

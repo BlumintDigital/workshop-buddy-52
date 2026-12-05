@@ -1,4 +1,5 @@
-import { PROJECT_STATUS_TONE, projectStatusLabel } from "@/lib/projects";
+import { useAuth } from "@/hooks/useAuth";
+import { PROJECT_STATUS_TONE, clientStatusLabel, projectStatusLabel } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 
 const TONE = {
@@ -33,9 +34,12 @@ export function StatusPill({ tone, children, className }: StatusPillProps) {
   );
 }
 
-/** A project's status, labelled the same way everywhere. */
+/** A project's status: the workshop's stage names for staff, the client's stage names for clients. */
 export function JobStatusPill({ status }: { status: string }) {
-  return <StatusPill tone={PROJECT_STATUS_TONE[status] ?? "neutral"}>{projectStatusLabel(status)}</StatusPill>;
+  const forClient = useAuth().role === "client";
+  // The quality check reads "Being worked on" to a client, so it takes that stage's colour too.
+  const tone = PROJECT_STATUS_TONE[forClient && status === "review" ? "in_progress" : status] ?? "neutral";
+  return <StatusPill tone={tone}>{forClient ? clientStatusLabel(status) : projectStatusLabel(status)}</StatusPill>;
 }
 
 /** Priority as a pill for urgent and high, plain text otherwise, so only what needs attention stands out. */

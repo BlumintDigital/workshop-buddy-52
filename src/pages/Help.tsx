@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
-import { ExternalLink, FileText } from "lucide-react";
-import { useLocation } from "react-router-dom";
+import { useEffect, useMemo } from "react";
+import { ArrowLeft, ArrowRight, ExternalLink, FileText } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
 import { guideSlug } from "@/lib/guideAnchors";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { useAuth, type AppRole } from "@/hooks/useAuth";
 import guideMarkdown from "../../docs/user-guide.md?raw";
 
@@ -167,160 +167,169 @@ function filterBlocksByRole(blocks: Block[], role: AppRole | null): Block[] {
   return result;
 }
 
+type Topic = { id: string; title: string; section: string; blocks: Block[] };
+type Section = { id: string; title: string; topics: Topic[] };
+
+/** Drops the "5." or "5.9" numbering from a heading; the topic list shows the order instead. */
+const plainTitle = (text: string) => text.replace(/^\d+(\.\d+)*\.?\s+/, "");
+
+/**
+ * Splits the guide into short topics, one per ### heading. A section with no ### headings (FAQ,
+ * Glossary) is a topic of its own; a section's intro text goes with its first topic.
+ */
+function toSections(blocks: Block[]): Section[] {
+  const sections: (Section & { intro: Block[] })[] = [];
+  for (const b of blocks) {
+    const section = sections[sections.length - 1];
+    if (b.type === "h1") continue;
+    if (b.type === "h2") sections.push({ id: b.id, title: plainTitle(b.text), topics: [], intro: [] });
+    else if (!section) continue;
+    else if (b.type === "h3")
+      section.topics.push({ id: b.id, title: plainTitle(b.text), section: section.title, blocks: section.topics.length ? [] : [...section.intro] });
+    else if (section.topics.length) section.topics[section.topics.length - 1].blocks.push(b);
+    else section.intro.push(b);
+  }
+  return sections.map(({ intro, ...sec }) =>
+    sec.topics.length ? sec : { ...sec, topics: [{ id: sec.id, title: sec.title, section: sec.title, blocks: intro }] },
+  );
+}
+
+function renderBlock(b: Block, idx: number) {
+  if (b.type === "h1" || b.type === "h2" || b.type === "h3")
+    return (
+      <h3 key={idx} id={b.id} className="mb-2 mt-6 text-lg font-semibold">
+        {b.text}
+      </h3>
+    );
+  if (b.type === "p") return <p key={idx} className="mb-3 leading-relaxed text-foreground/90" dangerouslySetInnerHTML={{ __html: inline(b.text) }} />;
+  if (b.type === "ul" || b.type === "ol") {
+    const List = b.type;
+    return (
+      <List key={idx} className={`mb-4 space-y-1.5 pl-6 text-foreground/90 ${b.type === "ul" ? "list-disc" : "list-decimal"}`}>
+        {b.items.map((it, j) => (
+          <li key={j} dangerouslySetInnerHTML={{ __html: inline(it) }} />
+        ))}
+      </List>
+    );
+  }
+  if (b.type === "code")
+    return (
+      <pre key={idx} className="mb-4 overflow-x-auto rounded-md border border-border bg-muted/50 p-4 font-mono text-xs leading-relaxed">
+        {b.text}
+      </pre>
+    );
+  return <hr key={idx} className="my-6 border-border" />;
+}
+
+/**
+ * Help, as short topics: a topic list, and one topic at a time at /help#<topic>. The "?" help on
+ * each page links straight to its topic (src/lib/pageHelp.ts). docs/user-guide.md is the source.
+ */
 export default function Help() {
   const { role } = useAuth();
   const allBlocks = useMemo(() => parse(guideMarkdown), []);
-
   const blocks = useMemo(() => filterBlocksByRole(allBlocks, role), [allBlocks, role]);
+  const sections = useMemo(() => toSections(blocks), [blocks]);
+  const topics = useMemo(() => sections.flatMap((s) => s.topics), [sections]);
 
-  const toc = useMemo(
-    () => blocks.flatMap((b) => (b.type === "h2" ? [{ id: b.id, text: b.text }] : [])),
-    [blocks]
-  );
-  const [active, setActive] = useState<string>("");
   const { hash } = useLocation();
+  const wanted = decodeURIComponent(hash.slice(1));
+  // An old link to a whole section opens its first topic.
+  const at = topics.findIndex((t) => t.id === wanted);
+  const sectionAt = at < 0 ? sections.findIndex((s) => s.id === wanted) : -1;
+  const index = at >= 0 ? at : sectionAt >= 0 ? topics.indexOf(sections[sectionAt].topics[0]) : -1;
+  const topic = index >= 0 ? topics[index] : null;
+  const prev = index > 0 ? topics[index - 1] : null;
+  const next = index >= 0 && index < topics.length - 1 ? topics[index + 1] : null;
 
-  // Links from the in-page help ("Read the full guide") open /help#<section>; this page loads
-  // lazily, so the browser's own jump to the anchor happens before the section exists.
+  // Each topic is its own short page, so start it at the top.
   useEffect(() => {
-    if (!hash || role === null) return;
-    const el = document.getElementById(decodeURIComponent(hash.slice(1)));
-    if (el) el.scrollIntoView({ block: "start" });
-  }, [hash, role, blocks]);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting);
-        if (visible.length) setActive(visible[0].target.id);
-      },
-      { rootMargin: "-30% 0px -60% 0px", threshold: 0 }
-    );
-    toc.forEach((h) => {
-      const el = document.getElementById(h.id);
-      if (el) observer.observe(el);
-    });
-    return () => observer.disconnect();
-  }, [toc]);
+    window.scrollTo({ top: 0 });
+  }, [index]);
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Help &amp; User Guide</h1>
-            <p className="text-sm text-muted-foreground">
-              Everything you need to use Shoplane, for every role.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button asChild variant="outline">
-              <a href={PDF_URL} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="mr-2 h-4 w-4" />
-                Open PDF
-              </a>
-            </Button>
-            <Button asChild>
-              <a href={PDF_URL} download="Workshop_Buddy_User_Guide.pdf">
-                <FileText className="mr-2 h-4 w-4" />
-                Download PDF
-              </a>
-            </Button>
-          </div>
-        </header>
-
-        <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-          <aside className="hidden lg:block">
-            <Card className="sticky top-20">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm">Contents</CardTitle>
-                <CardDescription className="text-xs">Jump to a section</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <nav className="space-y-1">
-                  {toc.map((h) => (
-                    <a
-                      key={h.id}
-                      href={`#${h.id}`}
-                      className={`block rounded-md px-2 py-1.5 text-sm transition-colors ${
-                        active === h.id
-                          ? "bg-accent text-accent-foreground font-medium"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                      }`}
-                    >
-                      {h.text}
-                    </a>
-                  ))}
-                </nav>
-              </CardContent>
-            </Card>
-          </aside>
-
-          <Card>
-            <CardContent className="prose-like px-6 py-8">
-              {blocks.map((b, idx) => {
-                if (b.type === "h1")
-                  return (
-                    <h2 key={idx} id={b.id} className="mb-4 mt-2 text-2xl font-semibold tracking-tight">
-                      {b.text}
-                    </h2>
-                  );
-                if (b.type === "h2")
-                  return (
-                    <h2
-                      key={idx}
-                      id={b.id}
-                      className="mb-3 mt-10 scroll-mt-24 border-b border-border pb-2 text-2xl font-semibold text-primary"
-                    >
-                      {b.text}
-                    </h2>
-                  );
-                if (b.type === "h3")
-                  return (
-                    <h3 key={idx} id={b.id} className="mb-2 mt-6 text-lg font-semibold">
-                      {b.text}
-                    </h3>
-                  );
-                if (b.type === "p")
-                  return (
-                    <p
-                      key={idx}
-                      className="mb-3 leading-relaxed text-foreground/90"
-                      dangerouslySetInnerHTML={{ __html: inline(b.text) }}
-                    />
-                  );
-                if (b.type === "ul")
-                  return (
-                    <ul key={idx} className="mb-4 list-disc space-y-1.5 pl-6 text-foreground/90">
-                      {b.items.map((it, j) => (
-                        <li key={j} dangerouslySetInnerHTML={{ __html: inline(it) }} />
-                      ))}
-                    </ul>
-                  );
-                if (b.type === "ol")
-                  return (
-                    <ol key={idx} className="mb-4 list-decimal space-y-1.5 pl-6 text-foreground/90">
-                      {b.items.map((it, j) => (
-                        <li key={j} dangerouslySetInnerHTML={{ __html: inline(it) }} />
-                      ))}
-                    </ol>
-                  );
-                if (b.type === "code")
-                  return (
-                    <pre
-                      key={idx}
-                      className="mb-4 overflow-x-auto rounded-md border border-border bg-muted/50 p-4 font-mono text-xs leading-relaxed"
-                    >
-                      {b.text}
-                    </pre>
-                  );
-                if (b.type === "hr")
-                  return <hr key={idx} className="my-8 border-border" />;
-                return null;
-              })}
-            </CardContent>
-          </Card>
-        </div>
+      <div className="mx-auto max-w-3xl space-y-6">
+        {topic ? (
+          <>
+            <nav aria-label="Breadcrumb" className="text-sm">
+              <Link to="/help" className="inline-flex min-h-[44px] items-center gap-1.5 font-medium text-primary hover:underline">
+                <ArrowLeft className="h-4 w-4" aria-hidden />
+                All help topics
+              </Link>
+            </nav>
+            <article>
+              <p className="text-sm text-muted-foreground">{topic.section}</p>
+              <h1 id={topic.id} className="mt-1 text-2xl font-semibold tracking-tight">
+                {topic.title}
+              </h1>
+              <Card className="mt-4">
+                <CardContent className="px-6 py-6">{topic.blocks.length ? topic.blocks.map(renderBlock) : <p className="text-muted-foreground">Nothing here yet.</p>}</CardContent>
+              </Card>
+            </article>
+            <nav aria-label="More topics" className="grid gap-3 sm:grid-cols-2">
+              {prev ? (
+                <Link to={`#${prev.id}`} className="rounded-lg border bg-card px-4 py-3 text-sm transition-colors hover:bg-secondary/60">
+                  <span className="block text-xs text-muted-foreground">Previous</span>
+                  <span className="font-medium">{prev.title}</span>
+                </Link>
+              ) : (
+                <span />
+              )}
+              {next && (
+                <Link to={`#${next.id}`} className="rounded-lg border bg-card px-4 py-3 text-right text-sm transition-colors hover:bg-secondary/60">
+                  <span className="block text-xs text-muted-foreground">Next</span>
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    {next.title}
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </span>
+                </Link>
+              )}
+            </nav>
+          </>
+        ) : (
+          <>
+            <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h1 className="text-2xl font-semibold tracking-tight">Help</h1>
+                <p className="text-sm text-muted-foreground">Pick a topic. The ? on each page opens the topic for that page.</p>
+              </div>
+              <div className="flex gap-2">
+                <Button asChild variant="outline">
+                  <a href={PDF_URL} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    Open PDF
+                  </a>
+                </Button>
+                <Button asChild variant="outline">
+                  <a href={PDF_URL} download="Shoplane_User_Guide.pdf">
+                    <FileText className="mr-2 h-4 w-4" />
+                    Download PDF
+                  </a>
+                </Button>
+              </div>
+            </header>
+            <nav aria-label="Help topics" className="space-y-6">
+              {sections.map((sec) => (
+                <section key={sec.id} aria-labelledby={`topics-${sec.id}`}>
+                  <h2 id={`topics-${sec.id}`} className="mb-2 text-sm font-semibold text-muted-foreground">
+                    {sec.title}
+                  </h2>
+                  <ul className="divide-y rounded-lg border bg-card">
+                    {sec.topics.map((t) => (
+                      <li key={t.id}>
+                        <Link to={`#${t.id}`} className="flex min-h-[48px] items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-secondary/60">
+                          {t.title}
+                          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </nav>
+          </>
+        )}
       </div>
     </DashboardLayout>
   );
