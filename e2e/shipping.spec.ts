@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CLIENT_NAME, STAFF_NAME } from "./helpers/names";
 import { login } from "./helpers/auth";
 import { logProjectAtReception, openProjectAsAdmin } from "./helpers/projects";
 
@@ -10,12 +11,12 @@ const TASK = `Final assembly ${Date.now()}`;
 test.describe.serial("shipping", () => {
   test("a project is logged and its work is given to the technician", async ({ page }) => {
     await login(page, "ADMIN");
-    await logProjectAtReception(page, PROJECT, { client: "Demo Client" });
+    await logProjectAtReception(page, PROJECT, { client: CLIENT_NAME });
     await page.getByRole("button", { name: "Add task" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Task", { exact: true }).fill(TASK);
     await dialog.getByLabel("Person").click();
-    await page.getByRole("option", { name: "Demo Staff" }).click();
+    await page.getByRole("option", { name: STAFF_NAME }).click();
     await dialog.getByRole("button", { name: "Add task" }).click();
     await expect(page.getByRole("button", { name: TASK, exact: true })).toBeVisible({ timeout: 15_000 });
     // The Status menu can only move back or cancel; forward moves use the stage buttons.
