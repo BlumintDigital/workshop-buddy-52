@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CLIENT_NAME } from "./helpers/names";
 import { account, login } from "./helpers/auth";
 
 // A client walks in who doesn't use the portal: reception saves them as a client while logging
@@ -51,6 +52,6 @@ test.describe.serial("reception clients", () => {
     await expect(page.getByText("is already a client with these details")).toBeVisible();
     await page.getByRole("button", { name: "Use their record" }).click();
     await expect(page.getByRole("radio", { name: "Existing client" })).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByLabel("Client", { exact: true })).toContainText("Demo Client");
+    await expect(page.getByLabel("Client", { exact: true })).toContainText(CLIENT_NAME);
   });
 });

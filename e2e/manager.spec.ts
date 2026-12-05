@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CLIENT_NAME, STAFF_NAME } from "./helpers/names";
 import { login } from "./helpers/auth";
 import { logProjectAtReception } from "./helpers/projects";
 
@@ -18,12 +19,12 @@ test.describe("manager role", () => {
     await expect(page.getByRole("heading", { name: "Staff", level: 1 })).toBeVisible();
     // Requires the "Managers can view all profiles" RLS policy (restored
     // 2026-07-02) — without it every name renders as "Unknown".
-    await expect(page.getByText("Demo Staff")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(STAFF_NAME)).toBeVisible({ timeout: 15_000 });
   });
 
   test("manager logs a project at reception for the demo client", async ({ page }) => {
     await login(page, "MANAGER");
-    await logProjectAtReception(page, JOB_TITLE, { client: "Demo Client" });
+    await logProjectAtReception(page, JOB_TITLE, { client: CLIENT_NAME });
     await expect(page.getByText(/EDL-\d{6}-\d{3}/).first()).toBeVisible();
   });
 

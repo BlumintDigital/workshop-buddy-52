@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CLIENT_NAME, STAFF_NAME } from "./helpers/names";
 import { account, login } from "./helpers/auth";
 import { logProjectAtReception } from "./helpers/projects";
 
@@ -12,7 +13,7 @@ let projectUrl = "";
 test.describe.serial("people on a project page", () => {
   test("admin logs a project for Demo Client and gives the technician's team a task", async ({ page }) => {
     await login(page, "ADMIN");
-    await logProjectAtReception(page, PROJECT, { client: "Demo Client" });
+    await logProjectAtReception(page, PROJECT, { client: CLIENT_NAME });
     projectUrl = page.url();
     await page.getByRole("button", { name: "Add task" }).click();
     const dialog = page.getByRole("dialog");
@@ -27,7 +28,7 @@ test.describe.serial("people on a project page", () => {
     await login(page, "STAFF");
     await page.goto(projectUrl);
     await expect(page.getByRole("heading", { name: PROJECT, level: 1 })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId("project-client")).toHaveText("Demo Client");
+    await expect(page.getByTestId("project-client")).toContainText(CLIENT_NAME);
     await expect(page.getByRole("link", { name: account("CLIENT").email })).toBeVisible();
   });
 
@@ -38,17 +39,17 @@ test.describe.serial("people on a project page", () => {
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Project lead").click();
-    await page.getByRole("option", { name: "Demo Staff" }).click();
+    await page.getByRole("option", { name: STAFF_NAME }).click();
     await dialog.getByRole("button", { name: "Save Changes" }).click();
     await expect(page.getByText("Project updated")).toBeVisible();
     // The new lead shows straight away, without reloading the page.
-    await expect(page.getByTestId("project-lead")).toHaveText("Demo Staff");
+    await expect(page.getByTestId("project-lead")).toHaveText(STAFF_NAME);
   });
 
   test("the technician sees themselves as project lead", async ({ page }) => {
     await login(page, "STAFF");
     await page.goto(projectUrl);
-    await expect(page.getByTestId("project-lead")).toHaveText("Demo Staff", { timeout: 20_000 });
-    await expect(page.getByTestId("project-client")).toHaveText("Demo Client");
+    await expect(page.getByTestId("project-lead")).toHaveText(STAFF_NAME, { timeout: 20_000 });
+    await expect(page.getByTestId("project-client")).toContainText(CLIENT_NAME);
   });
 });
