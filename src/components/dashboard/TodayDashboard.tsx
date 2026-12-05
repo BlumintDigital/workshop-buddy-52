@@ -555,15 +555,14 @@ function RevenueCard({ series, format }: { series: RevenuePoint[]; format: (n: n
 
 function RevenueStat({ icon, label, value, sub }: { icon: LucideIcon; label: string; value: string; sub?: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-lg border px-3 py-2.5">
-      <IconChip icon={icon} className="h-8 w-8 rounded-md" />
-      <div className="min-w-0">
-        <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-        <dd className="truncate text-base font-semibold tabular-nums">
-          {value}
-          {sub && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{sub}</span>}
-        </dd>
-      </div>
+    // dt and dd sit directly in the div under <dl>, as screen readers expect; the icon spans both rows.
+    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 rounded-lg border px-3 py-2.5">
+      <IconChip icon={icon} className="row-span-2 h-8 w-8 rounded-md" />
+      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+      <dd className="truncate text-base font-semibold tabular-nums">
+        {value}
+        {sub && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{sub}</span>}
+      </dd>
     </div>
   );
 }
