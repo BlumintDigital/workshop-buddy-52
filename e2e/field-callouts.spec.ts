@@ -86,6 +86,7 @@ test.describe.serial("field callouts", () => {
     await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Visit changed. The client and field workers have been told.")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/08:00–16:00/).first()).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /^More.*activity/ }).click();
     await expect(page.getByText("Visit moved").first()).toBeVisible();
   });
 
