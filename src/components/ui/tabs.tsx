@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 const Tabs = TabsPrimitive.Root;
 
 /**
- * `variant="pill"`: the redesign's segmented pill switch (round track on the surface colour, active
- * segment in solid foreground). The default variant is unchanged.
+ * The redesign's segmented pill switch: a round track on the surface colour, the active segment in solid
+ * foreground. `variant` is kept for callers that pass "pill"; both values now look the same.
  */
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
@@ -17,8 +17,7 @@ const TabsList = React.forwardRef<
     ref={ref}
     data-variant={variant}
     className={cn(
-      "group/tabs inline-flex items-center justify-center p-1 text-muted-foreground",
-      variant === "pill" ? "h-11 rounded-full bg-surface" : "h-10 rounded-md bg-muted",
+      "inline-flex h-11 items-center justify-center rounded-full bg-surface p-1 text-muted-foreground [[role=dialog]_[data-card]_&]:bg-card [[data-card]_[data-card]_&]:bg-card",
       className,
     )}
     {...props}
@@ -33,9 +32,8 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
-      // Pill: 36px segment whose hit area reaches into the track's padding, so the target is 44px tall.
-      "group-data-[variant=pill]/tabs:relative group-data-[variant=pill]/tabs:h-9 group-data-[variant=pill]/tabs:rounded-full group-data-[variant=pill]/tabs:px-4 group-data-[variant=pill]/tabs:font-semibold group-data-[variant=pill]/tabs:after:absolute group-data-[variant=pill]/tabs:after:inset-x-0 group-data-[variant=pill]/tabs:after:-inset-y-1 group-data-[variant=pill]/tabs:data-[state=inactive]:hover:text-foreground group-data-[variant=pill]/tabs:data-[state=active]:bg-foreground group-data-[variant=pill]/tabs:data-[state=active]:text-background group-data-[variant=pill]/tabs:data-[state=active]:shadow-none",
+      // 36px segment whose hit area reaches into the track's padding, so the target is 44px tall.
+      "relative inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full px-4 text-sm font-semibold ring-offset-background transition-colors after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=inactive]:hover:text-foreground data-[state=active]:bg-foreground data-[state=active]:text-background",
       className,
     )}
     {...props}

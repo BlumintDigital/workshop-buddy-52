@@ -6,15 +6,15 @@ interface PageBarProps {
   actions?: ReactNode;
 }
 
-/** Compact page header: title and context on the left, actions on the right. */
+/** Page header as on Today: a big wide title, one muted line under it, pill actions on the right. */
 export function PageBar({ title, subtitle, actions }: PageBarProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+        <h1 className="font-wide break-words text-[32px] leading-none sm:text-[40px] lg:text-[44px]">{title}</h1>
+        {subtitle && <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
-    </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
   );
 }

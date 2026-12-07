@@ -185,6 +185,16 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
   }
+  /* Card (ui/card.tsx, DataList): a borderless white card on the canvas. Inside another card, a dialog,
+     a sheet or a popover it becomes a surface-coloured tile instead, so nested cards never merge.
+     Kept in the components layer (equal specificity, nested rule last) so a page's own utility classes
+     still win. The transparent 1px border lets a page tint it, e.g. border-warning/40. */
+  [data-card] {
+    @apply rounded-3xl border border-transparent bg-card text-card-foreground;
+  }
+  :where([data-card], [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) [data-card] {
+    @apply rounded-2xl bg-surface;
+  }
   /* Diagonal hatch: the "not yet / remaining" part of a meter, unused hours, past months. */
   .bg-hatch {
     background-image: repeating-linear-gradient(135deg, hsl(var(--hatch)) 0 1.5px, transparent 1.5px 7px);

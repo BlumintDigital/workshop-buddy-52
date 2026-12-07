@@ -49,11 +49,12 @@ export function DataList<T>({ rows, columns, getRowKey, getRowHref, mobile, isLo
   const isMobile = useIsMobile();
 
   if (!isLoading && rows.length === 0) {
-    return <div className="rounded-lg border bg-card px-4 py-10 text-center">{empty}</div>;
+    return <div data-card="" className="px-4 py-10 text-center">{empty}</div>;
   }
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-lg border bg-card">
+    // A plain card (see [data-card] in index.css) holding borderless rows, as on Today's "Due soonest".
+    <div data-card="" className="min-w-0 overflow-hidden p-2">
       {!isMobile && (
       <div>
         <Table>
@@ -62,7 +63,7 @@ export function DataList<T>({ rows, columns, getRowKey, getRowHref, mobile, isLo
               {columns.map((c) => (
                 <TableHead
                   key={c.key}
-                  className={cn("h-10 text-xs font-medium text-muted-foreground", c.hideBelow && HIDE[c.hideBelow], c.align === "right" && "text-right", c.className)}
+                  className={cn(c.hideBelow && HIDE[c.hideBelow], c.align === "right" && "text-right", c.className)}
                 >
                   {c.header}
                 </TableHead>
@@ -94,7 +95,7 @@ export function DataList<T>({ rows, columns, getRowKey, getRowHref, mobile, isLo
                           {i === 0 && href ? (
                             // The first cell's link stretches over the whole row, so any cell is clickable
                             // while the row stays a real link for keyboard and screen-reader users.
-                            <Link to={href} className="font-medium after:absolute after:inset-0 after:content-[''] hover:underline">
+                            <Link to={href} className="font-semibold after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
                               {c.cell(row)}
                             </Link>
                           ) : (
@@ -114,10 +115,10 @@ export function DataList<T>({ rows, columns, getRowKey, getRowHref, mobile, isLo
       )}
 
       {isMobile && (
-      <ul className="divide-y">
+      <ul className="divide-y divide-border/60">
         {isLoading
           ? Array.from({ length: 5 }).map((_, i) => (
-              <li key={i} className="space-y-2 p-4">
+              <li key={i} className="space-y-2 p-3">
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-3 w-1/2" />
               </li>
@@ -136,13 +137,13 @@ export function DataList<T>({ rows, columns, getRowKey, getRowHref, mobile, isLo
               return (
                 <li key={getRowKey(row)} className="relative">
                   {href ? (
-                    <Link to={href} className="block min-h-[56px] p-4 active:bg-secondary">
+                    <Link to={href} className="block min-h-[56px] rounded-2xl p-3 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-surface">
                       {body}
                     </Link>
                   ) : (
-                    <div className="p-4">{body}</div>
+                    <div className="p-3">{body}</div>
                   )}
-                  {actions && <div className="flex justify-end gap-2 px-4 pb-3">{actions(row)}</div>}
+                  {actions && <div className="flex justify-end gap-2 px-3 pb-3">{actions(row)}</div>}
                 </li>
               );
             })}
