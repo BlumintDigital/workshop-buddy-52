@@ -28,7 +28,7 @@ export default function SuppliersSection({ suppliers, canManage, onChanged }: { 
     <div className="space-y-4">
       {canManage && (
         <div className="flex justify-end">
-          <Button onClick={() => setEditing("new")}>
+          <Button size="lg" onClick={() => setEditing("new")}>
             <Plus aria-hidden />
             Add supplier
           </Button>

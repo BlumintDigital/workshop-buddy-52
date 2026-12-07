@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,8 +23,9 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { emailAppointmentStatus } from "@/lib/email";
 import { appointmentStatusLabel } from "@/lib/appointments";
 
-const statusColors: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  pending: "outline", confirmed: "secondary", in_progress: "default", completed: "default", cancelled: "destructive",
+// Same tones as the bookings list.
+const STATUS_TONE: Record<string, StatusTone> = {
+  pending: "neutral", confirmed: "info", in_progress: "info", completed: "success", cancelled: "neutral",
 };
 
 const APPT_STATUSES = ["pending", "confirmed", "in_progress", "completed", "cancelled"];
@@ -121,9 +122,9 @@ export default function AppointmentDetail() {
             <Skeleton className="h-9 w-56" />
             <Skeleton className="h-5 w-24 rounded-full" />
           </div>
-          <Skeleton className="h-48 rounded-xl" />
-          <Skeleton className="h-32 rounded-xl" />
-          <Skeleton className="h-24 rounded-xl" />
+          <Skeleton className="h-48 rounded-3xl" />
+          <Skeleton className="h-32 rounded-3xl" />
+          <Skeleton className="h-24 rounded-3xl" />
         </div>
       </DashboardLayout>
     );
@@ -137,19 +138,19 @@ export default function AppointmentDetail() {
         </Button>
 
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{appt.title}</h1>
-            <p className="text-sm text-muted-foreground capitalize">{appt.type} appointment</p>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
+          <div className="min-w-0">
+            <h1 className="font-wide break-words text-[32px] leading-none sm:text-[40px] lg:text-[44px]">{appt.title}</h1>
+            <p className="mt-2 text-sm text-muted-foreground capitalize">{appt.type} appointment</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             {canManage ? (
               <Select value={appt.status} onValueChange={handleStatusChange}>
-                <SelectTrigger className="w-36 h-9">
+                <SelectTrigger className="h-11 w-40 rounded-full border-transparent bg-card">
                   <SelectValue>
-                    <Badge variant={statusColors[appt.status] || "outline"}>
+                    <StatusPill tone={STATUS_TONE[appt.status] ?? "neutral"} className="capitalize">
                       {appt.status?.replace("_", " ")}
-                    </Badge>
+                    </StatusPill>
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -159,13 +160,13 @@ export default function AppointmentDetail() {
                 </SelectContent>
               </Select>
             ) : (
-              <Badge variant={statusColors[appt.status] || "outline"}>
+              <StatusPill tone={STATUS_TONE[appt.status] ?? "neutral"}>
                 {appointmentStatusLabel(appt.status ?? "")}
-              </Badge>
+              </StatusPill>
             )}
             {/* Logging happens at Reception, so only offer it to people who can open Reception. */}
             {canManage && (appt.job_id || has("reception")) && (
-              <Button size="sm" onClick={handleOpenCreateJob}>
+              <Button size="lg" onClick={handleOpenCreateJob}>
                 <Briefcase className="mr-2 h-4 w-4" />{appt.job_id ? "Open its project" : "Log as a project"}
               </Button>
             )}
@@ -175,7 +176,7 @@ export default function AppointmentDetail() {
         {/* Details card */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Details</CardTitle>
+            <CardTitle>Details</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -233,7 +234,7 @@ export default function AppointmentDetail() {
         {/* Notes card */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2">
               <FileText className="h-4 w-4" />Notes
             </CardTitle>
           </CardHeader>

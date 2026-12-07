@@ -7,8 +7,10 @@ import { JobStatusPill, PriorityLabel } from "@/components/dashboard/StatusPill"
 import { ListControls } from "@/components/list/ListControls";
 import { DataList, type Column } from "@/components/list/DataList";
 import { EmptyState } from "@/components/list/EmptyState";
+import { FigureTiles } from "@/components/list/FigureTiles";
 import { formatDate } from "@/lib/format";
 import ProjectName from "@/components/project/ProjectName";
+import { localToday } from "@/lib/projectFilters";
 
 export default function StaffJobs() {
   const { user } = useAuth();
@@ -50,7 +52,11 @@ export default function StaffJobs() {
   const filtered = jobs
     .filter((j) => (filter === "mine" ? isMine(j) : filter === "all" ? true : j.status === filter))
     .filter((j) => !q || j.title?.toLowerCase().includes(q) || j.ref?.toLowerCase().includes(q));
-  const openMine = mine.filter((j) => j.status !== "completed" && j.status !== "cancelled").length;
+  const openMineRows = mine.filter((j) => j.status !== "completed" && j.status !== "cancelled");
+  const openMine = openMineRows.length;
+  const today = localToday();
+  const lateMine = openMineRows.filter((j) => j.due_date && j.due_date < today).length;
+  const openTasks = Object.values(myTaskJobs).reduce((n, t) => n + t.length, 0);
 
   const assignment = (job: any) => {
     const open = myTaskJobs[job.id] ?? [];
@@ -74,6 +80,16 @@ export default function StaffJobs() {
           title="Projects"
           subtitle={isLoading ? "Loading…" : `${openMine} open projects with work for you`}
         />
+        {!isLoading && (
+          <FigureTiles
+            label="Your work"
+            figures={[
+              { label: "Open projects for you", value: openMine },
+              { label: "Your open tasks", value: openTasks },
+              { label: "Yours past due", value: lateMine, tone: lateMine > 0 ? "warning" : "plain", note: lateMine > 0 ? "Check the due dates" : undefined },
+            ]}
+          />
+        )}
         <ListControls
           filters={[
             { value: "mine", label: "Mine", count: mine.length },

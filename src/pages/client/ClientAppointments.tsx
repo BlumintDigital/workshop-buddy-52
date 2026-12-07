@@ -9,8 +9,7 @@ import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/components/layout/DashboardLayout";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +24,11 @@ import { generateICS, downloadICS } from "@/lib/ical";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+
+// Same tones as the workshop's bookings list.
+const STATUS_TONE: Record<string, StatusTone> = {
+  pending: "neutral", confirmed: "info", in_progress: "info", completed: "success", cancelled: "neutral",
+};
 
 
 export default function ClientAppointments() {
@@ -117,24 +121,20 @@ export default function ClientAppointments() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-foreground/80">
-          Appointments are for consultations, drop-offs, or site visits. To request a quote or have work done, use{" "}
-          <Link to="/client/projects?new=request" className="font-medium text-primary hover:underline">New request</Link>.
-        </div>
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Appointments</h1>
-            <p className="text-sm text-muted-foreground">Book and manage your appointments</p>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
+          <div className="min-w-0">
+            <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Appointments</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Book and manage your appointments</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {appointments.length > 0 && (
-              <Button variant="outline" onClick={handleExportCalendar}>
+              <Button size="lg" variant="outline" onClick={handleExportCalendar}>
                 <Download className="mr-2 h-4 w-4" />Export
               </Button>
             )}
             <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild><Button><Plus className="mr-2 h-4 w-4" />Book Appointment</Button></DialogTrigger>
+            <DialogTrigger asChild><Button size="lg"><Plus className="mr-2 h-4 w-4" />Book Appointment</Button></DialogTrigger>
             <DialogContent className="sm:max-w-lg">
               <DialogHeader><DialogTitle>Book Appointment</DialogTitle></DialogHeader>
               <div className="space-y-4">
@@ -220,8 +220,11 @@ export default function ClientAppointments() {
           </Dialog>
           </div>
         </div>
-        <Card>
-          <CardContent className="p-0">
+        <p className="rounded-2xl bg-primary-soft px-4 py-3 text-sm">
+          Appointments are for consultations, drop-offs, or site visits. To request a quote or have work done, use{" "}
+          <Link to="/client/projects?new=request" className="font-semibold text-primary hover:underline">New request</Link>.
+        </p>
+        <div data-card="" className="overflow-hidden p-2">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -238,18 +241,17 @@ export default function ClientAppointments() {
                 ) : appointments.map((a) => (
                   <TableRow key={a.id}>
                     <TableCell className="font-medium">
-                      <Link to={`/appointments/${a.id}`} className="text-primary hover:underline">{a.title}</Link>
+                      <Link to={`/appointments/${a.id}`} className="font-semibold hover:underline">{a.title}</Link>
                     </TableCell>
                     <TableCell>{formatDate(a.appointment_date)}</TableCell>
                     <TableCell>{a.appointment_time?.slice(0, 5)}</TableCell>
                     <TableCell className="capitalize">{a.type}</TableCell>
-                    <TableCell><Badge variant="outline">{appointmentStatusLabel(a.status)}</Badge></TableCell>
+                    <TableCell><StatusPill tone={STATUS_TONE[a.status] ?? "neutral"}>{appointmentStatusLabel(a.status)}</StatusPill></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          </CardContent>
-        </Card>
+        </div>
       </div>
     </DashboardLayout>
   );

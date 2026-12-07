@@ -8,6 +8,7 @@ import { PageBar } from "@/components/dashboard/PageBar";
 import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
 import { ListControls } from "@/components/list/ListControls";
 import { EmptyState } from "@/components/list/EmptyState";
+import { FigureTiles } from "@/components/list/FigureTiles";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChoiceDialog, NotifyDialog, SHIPMENT_STATE, ShipDialog, type Shipment } from "@/components/shipping/ShipmentDialogs";
@@ -91,7 +92,7 @@ export default function ShippingPortal() {
       <DashboardLayout>
         <div className="mx-auto max-w-xl space-y-4">
           <PageBar title="Shipping" />
-          <div className="rounded-lg border bg-card px-4 py-10 text-center">
+          <div data-card="" className="px-4 py-10 text-center">
             <EmptyState title="You don't have shipping access" description="Ask an admin to tick Can ship for you in People." />
           </div>
         </div>
@@ -108,18 +109,24 @@ export default function ShippingPortal() {
     <DashboardLayout>
       <div className="mx-auto min-w-0 max-w-5xl space-y-4">
         <PageBar title="Shipping" subtitle="Projects that passed their quality check, until they're collected or dispatched." />
+        {!loading && (
+          <FigureTiles
+            label="Waiting to leave"
+            figures={TABS.filter((t) => t.value !== "shipped").map((t) => ({ label: t.label, value: counts[t.value] }))}
+          />
+        )}
         <ListControls filters={TABS.map((t) => ({ value: t.value, label: t.label, count: t.value === "shipped" ? undefined : counts[t.value] }))} filter={tab} onFilterChange={setTab} />
         {tab === "shipped" && shippedError && !shipped?.length ? (
-          <div role="alert" className="rounded-lg border bg-card px-4 py-10 text-center">
+          <div role="alert" data-card="" className="px-4 py-10 text-center">
             <EmptyState title="Couldn't load shipped items" description="Check your connection and try again." />
             <Button variant="outline" className="mt-3" disabled={shippedBusy} onClick={() => void loadShipped(0)}>
               Try again
             </Button>
           </div>
         ) : loading || (tab === "shipped" && shipped === null) ? (
-          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-48 w-full rounded-3xl" />
         ) : shown.length === 0 ? (
-          <div className="rounded-lg border bg-card px-4 py-10 text-center">
+          <div data-card="" className="px-4 py-10 text-center">
             <EmptyState title={tab === "shipped" ? "Nothing shipped yet" : "Nothing here"} description={tab === "ready" ? "Projects appear here as soon as they pass their quality check." : undefined} />
           </div>
         ) : (
@@ -129,7 +136,7 @@ export default function ShippingPortal() {
               if (!job) return null;
               const walkIn = !job.client_id;
               return (
-                <li key={r.id} className="rounded-lg border bg-card p-4">
+                <li key={r.id} data-card="" className="p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 space-y-0.5">
                       <Link to={projectPath(job.id)} className="font-mono text-xs text-muted-foreground hover:underline">

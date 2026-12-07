@@ -4,11 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { PageBar } from "@/components/dashboard/PageBar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { JobStatusPill, PriorityLabel, StatusPill } from "@/components/dashboard/StatusPill";
+import { FigureTiles } from "@/components/list/FigureTiles";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChevronLeft, ChevronRight, Briefcase, CalendarDays, AlertTriangle, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -36,20 +37,9 @@ const priorityDot: Record<string, string> = {
   low: "bg-success",
 };
 
-const priorityBadgeColors: Record<string, string> = {
-  urgent: "bg-destructive-soft text-destructive",
-  high: "bg-destructive-soft text-destructive",
-  medium: "bg-warning-soft text-warning",
-  low: "bg-success-soft text-success",
-};
-
-const statusBadgeColors: Record<string, string> = {
-  pending: "bg-secondary text-muted-foreground",
-  in_progress: "bg-info-soft text-info",
-  review: "bg-warning-soft text-warning",
-  completed: "bg-success-soft text-success",
-  cancelled: "bg-secondary text-muted-foreground",
-}
+// The pill switch from Today, on the white filter card: a surface track, the chosen item in solid foreground.
+const TRACK = "h-11 gap-0.5 rounded-full bg-surface p-1";
+const PILL = "h-9 rounded-full px-3.5 font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background";
 
 export default function AdminCalendar({ viewSwitch }: { viewSwitch?: ReactNode }) {
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
@@ -191,7 +181,7 @@ export default function AdminCalendar({ viewSwitch }: { viewSwitch?: ReactNode }
       draggable={ev.type === "job"}
       onDragStart={ev.type === "job" ? (e) => { e.stopPropagation(); handleDragStart(e, ev.id); } : undefined}
       className={cn(
-        "flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-xs leading-tight",
+        "flex items-center gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight",
         ev.type === "appointment"
           ? "bg-info-soft text-info"
           : ev.type === "callout"
@@ -225,15 +215,16 @@ export default function AdminCalendar({ viewSwitch }: { viewSwitch?: ReactNode }
         onDragLeave={handleDragLeave}
         onDrop={(e) => handleDrop(e, day)}
         className={cn(
-          "p-1 border rounded-md text-left transition-colors hover:bg-muted/50 cursor-pointer",
-          isWeek ? "min-h-[200px]" : "min-h-[80px]",
-          isSelected && "ring-2 ring-primary",
-          isToday && "bg-accent/30",
-          dragOverDate && isSameDay(day, dragOverDate) && "bg-primary/10 ring-2 ring-primary/30"
+          // A quiet grid: a hairline above each day, a surface fill on hover and when picked.
+          "cursor-pointer rounded-xl border-t border-border/60 p-1.5 text-left transition-colors hover:bg-surface",
+          isWeek ? "min-h-[200px]" : "min-h-[88px]",
+          isSelected && "bg-surface ring-2 ring-foreground/70",
+          dragOverDate && isSameDay(day, dragOverDate) && "bg-primary-soft ring-2 ring-primary/40"
         )}
       >
         <div className="flex items-center justify-between">
-          <span className={cn("text-xs font-medium", isToday && "text-primary font-bold")}>
+          {/* Today is the one ink pill on the grid. */}
+          <span className={cn("inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-medium", isToday && "bg-ink font-semibold text-ink-foreground dark:bg-primary dark:text-primary-foreground")}>
             {isWeek ? format(day, "EEE, MMM d") : format(day, "d")}
           </span>
           <div className="flex items-center gap-1">
@@ -262,56 +253,40 @@ export default function AdminCalendar({ viewSwitch }: { viewSwitch?: ReactNode }
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <PageBar title="Bookings" subtitle="Appointments, project due dates and callouts by day" actions={viewSwitch} />
 
-        {/* Stats row */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-4">
-          <Card className="p-3 sm:p-4 flex flex-col sm:flex-row items-center gap-1 sm:gap-3">
-            <Briefcase className="h-4 w-4 sm:h-5 sm:w-5 text-primary shrink-0" />
-            <div className="text-center sm:text-left min-w-0">
-              <p className="text-xl sm:text-2xl font-bold">{totalJobs}</p>
-              <p className="text-xs text-muted-foreground leading-tight">Projects due this month</p>
-            </div>
-          </Card>
-          <Card className="p-3 sm:p-4 flex flex-col sm:flex-row items-center gap-1 sm:gap-3">
-            <CalendarDays className="h-4 w-4 sm:h-5 sm:w-5 text-primary shrink-0" />
-            <div className="text-center sm:text-left min-w-0">
-              <p className="text-xl sm:text-2xl font-bold">{totalAppts}</p>
-              <p className="text-xs text-muted-foreground leading-tight">Appointments</p>
-            </div>
-          </Card>
-          <Card className="p-3 sm:p-4 flex flex-col sm:flex-row items-center gap-1 sm:gap-3">
-            <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 text-destructive shrink-0" />
-            <div className="text-center sm:text-left min-w-0">
-              <p className="text-xl sm:text-2xl font-bold">{overdueJobs}</p>
-              <p className="text-xs text-muted-foreground leading-tight">Overdue projects</p>
-            </div>
-          </Card>
-        </div>
+        <FigureTiles
+          label="This month"
+          figures={[
+            { label: "Projects due this month", value: totalJobs },
+            { label: "Appointments", value: totalAppts },
+            { label: "Overdue projects", value: overdueJobs, tone: overdueJobs > 0 ? "warning" : "plain", note: overdueJobs > 0 ? "Past their due date" : undefined },
+          ]}
+        />
 
         {/* Filters */}
         <Card className="p-4">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium">View:</span>
-              <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as "month" | "week")} size="sm">
-                <ToggleGroupItem value="month" className="text-xs">Month</ToggleGroupItem>
-                <ToggleGroupItem value="week" className="text-xs">Week</ToggleGroupItem>
+              <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as "month" | "week")} className={TRACK}>
+                <ToggleGroupItem value="month" className={PILL}>Month</ToggleGroupItem>
+                <ToggleGroupItem value="week" className={PILL}>Week</ToggleGroupItem>
               </ToggleGroup>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium">Show:</span>
-              <ToggleGroup type="multiple" value={showTypes} onValueChange={(v) => v.length && setShowTypes(v)} size="sm">
-                <ToggleGroupItem value="appointment" className="text-xs">Appointments</ToggleGroupItem>
-                <ToggleGroupItem value="job" className="text-xs">Projects</ToggleGroupItem>
-                <ToggleGroupItem value="callout" className="text-xs">Callouts</ToggleGroupItem>
+              <ToggleGroup type="multiple" value={showTypes} onValueChange={(v) => v.length && setShowTypes(v)} className={TRACK}>
+                <ToggleGroupItem value="appointment" className={PILL}>Appointments</ToggleGroupItem>
+                <ToggleGroupItem value="job" className={PILL}>Projects</ToggleGroupItem>
+                <ToggleGroupItem value="callout" className={PILL}>Callouts</ToggleGroupItem>
               </ToggleGroup>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium">Status:</span>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="h-9 w-[130px] text-xs" aria-label="Filter by status"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-11 w-[140px] rounded-full border-transparent bg-surface" aria-label="Filter by status"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All</SelectItem>
                   <SelectItem value="pending">Pending</SelectItem>
@@ -323,7 +298,7 @@ export default function AdminCalendar({ viewSwitch }: { viewSwitch?: ReactNode }
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium">Priority:</span>
               <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-                <SelectTrigger className="h-9 w-[110px] text-xs" aria-label="Filter by priority"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-11 w-[120px] rounded-full border-transparent bg-surface" aria-label="Filter by priority"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All</SelectItem>
                   <SelectItem value="high">High</SelectItem>
@@ -343,18 +318,18 @@ export default function AdminCalendar({ viewSwitch }: { viewSwitch?: ReactNode }
                 <Button variant="ghost" size="icon" onClick={goBack} aria-label="Previous">
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <Button variant="outline" size="sm" className="text-xs" onClick={() => { const now = new Date(); setCurrentMonth(now); setCurrentWeekDate(now); setSelectedDate(now); }}>
+                <Button variant="outline" size="sm" onClick={() => { const now = new Date(); setCurrentMonth(now); setCurrentWeekDate(now); setSelectedDate(now); }}>
                   Today
                 </Button>
               </div>
-              <CardTitle className="text-lg">{headerLabel}</CardTitle>
+              <CardTitle className="font-wide text-xl">{headerLabel}</CardTitle>
               <Button variant="ghost" size="icon" onClick={goForward} aria-label="Next">
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-7 gap-px">
+            <div className="grid grid-cols-7 gap-1">
               {dayNames.map((d) => (
                 <div key={d} className="text-center text-xs font-medium text-muted-foreground py-2">{d}</div>
               ))}
@@ -369,7 +344,7 @@ export default function AdminCalendar({ viewSwitch }: { viewSwitch?: ReactNode }
           <Card>
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base">{format(selectedDate, "EEEE, MMMM d, yyyy")}</CardTitle>
+                <CardTitle>{format(selectedDate, "EEEE, MMMM d, yyyy")}</CardTitle>
                 <Button size="sm" variant="outline" onClick={() => openCreateJob(selectedDate)}>
                   <Plus className="h-4 w-4 mr-1" /> Create Job
                 </Button>
@@ -381,7 +356,7 @@ export default function AdminCalendar({ viewSwitch }: { viewSwitch?: ReactNode }
               ) : (
                 <div className="space-y-3">
                   {selectedEvents.map((ev) => (
-                    <div key={ev.id} className="rounded-md border p-3">
+                    <div key={ev.id} data-card="" className="p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
                           <p className="font-medium text-sm">{ev.title}</p>
@@ -394,15 +369,13 @@ export default function AdminCalendar({ viewSwitch }: { viewSwitch?: ReactNode }
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          {ev.type === "job" && ev.priority && (
-                            <Badge variant="secondary" className={cn("text-xs capitalize", priorityBadgeColors[ev.priority])}>
-                              {ev.priority}
-                            </Badge>
+                          {ev.type === "job" && ev.priority && <span className="text-xs"><PriorityLabel priority={ev.priority} /></span>}
+                          {ev.type === "job" ? (
+                            <JobStatusPill status={ev.status} />
+                          ) : (
+                            <StatusPill tone={ev.type === "appointment" ? "info" : "neutral"} className="capitalize">{ev.status.replace("_", " ")}</StatusPill>
                           )}
-                          <Badge variant={ev.type === "appointment" ? "default" : "secondary"} className={cn("text-xs capitalize", ev.type === "job" && statusBadgeColors[ev.status])}>
-                            {ev.status.replace("_", " ")}
-                          </Badge>
-                          <Badge variant="outline" className="text-xs capitalize">{ev.type}</Badge>
+                          <span className="text-xs capitalize text-muted-foreground">{ev.type}</span>
                         </div>
                       </div>
                       {ev.type === "callout" && (

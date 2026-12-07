@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/dashboard/StatusPill";
 import { ListControls, type FilterOption } from "@/components/list/ListControls";
 import { DataList, type Column } from "@/components/list/DataList";
 import { EmptyState } from "@/components/list/EmptyState";
+import { FigureTiles } from "@/components/list/FigureTiles";
 import { AssetFormDialog } from "@/components/assets/AssetDialogs";
 import { useAssetList, useReceptionClients, type AssetRow } from "@/hooks/useAssets";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -80,12 +81,22 @@ export default function AssetsPage() {
           title={profile.asset.navLabel}
           subtitle={isLoading ? "Loading…" : `${rows.length} ${rows.length === 1 ? profile.asset.singular : profile.asset.plural}${counts.due ? ` · ${counts.due} due for service` : ""}`}
           actions={canManage ? (
-            <Button onClick={() => setAdding(true)}>
+            <Button size="lg" onClick={() => setAdding(true)}>
               <Plus />
               Add {profile.asset.singular}
             </Button>
           ) : undefined}
         />
+        {!isLoading && rows.length > 0 && (
+          <FigureTiles
+            label={`${profile.asset.navLabel} at a glance`}
+            figures={[
+              { label: `All ${profile.asset.plural}`, value: rows.length },
+              { label: "Due soon", value: counts.due - counts.overdue },
+              { label: "Overdue", value: counts.overdue, tone: counts.overdue > 0 ? "warning" : "plain", note: counts.overdue > 0 ? "Service is past due" : undefined },
+            ]}
+          />
+        )}
         <ListControls filters={filters} filter={filter} onFilterChange={setFilter} search={search} onSearchChange={setSearch} searchPlaceholder={profile.intake.findPlaceholder.replace(/^Find /, "Search ")} />
         <DataList
           rows={visible}

@@ -55,7 +55,7 @@ describe("Workshop board page", () => {
     renderPage();
     const late = await screen.findByRole("button", { name: /Late/ });
     expect(late.textContent).toContain("1");
-    expect(screen.getByRole("group", { name: "Show only what needs attention" }).textContent).toContain("1Nobody on it");
+    expect(screen.getByRole("group", { name: "Show only what needs attention" }).textContent).toContain("Nobody on it1");
     expect(screen.getByRole("region", { name: "Motor shop" })).toBeTruthy();
     expect(screen.getByText("Free")).toBeTruthy();
     fireEvent.click(late);

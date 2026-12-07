@@ -326,7 +326,7 @@ export function ReminderDialog({
           {!reminder && (
             <div className="flex flex-wrap gap-2" aria-label="Common services">
               {profile.reminderPresets.map((p) => (
-                <button key={p.title} type="button" onClick={() => applyPreset(p.title)} className="rounded-full border px-3 py-1 text-sm hover:bg-secondary">
+                <button key={p.title} type="button" onClick={() => applyPreset(p.title)} className="min-h-9 rounded-full border px-3 py-1 text-sm hover:bg-secondary">
                   {p.title}
                 </button>
               ))}
