@@ -31,7 +31,7 @@ export function AdminOnboardingChecklist() {
 
   if (loading) {
     return (
-      <Card className="rounded-3xl border-0">
+      <Card>
         <CardHeader className="pb-3">
           <Skeleton className="h-6 w-56" />
         </CardHeader>
@@ -51,7 +51,7 @@ export function AdminOnboardingChecklist() {
   const progress = Math.round((activeCompletedCount / activeSteps.length) * 100);
 
   return (
-    <Card className="rounded-3xl border-0">
+    <Card>
       <CardHeader className="pb-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
