@@ -92,7 +92,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
               <div id="main-content" tabIndex={-1} className="flex-1 min-w-0 max-w-full overflow-x-hidden p-3 outline-none sm:p-6">
                 <PageBoundary>{children}</PageBoundary>
               </div>
-              <footer className="border-t px-3 pb-24 pt-3 text-center text-xs text-muted-foreground sm:px-6 md:pb-3">
+              <footer className="px-3 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] pt-3 text-center text-xs text-muted-foreground sm:px-6 md:pb-4">
                 Shoplane · © {new Date().getFullYear()} Blumint Digital Limited · Registered in England and Wales · Company No. 15709531
               </footer>
             </SidebarInset>

@@ -27,14 +27,14 @@ export function MobileTabBar() {
 
   const tabClass = (active: boolean) =>
     cn(
-      "relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors",
-      active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+      "relative flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-glow",
+      active ? "bg-glow text-glow-foreground" : "text-ink-muted hover:text-ink-foreground",
     );
 
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-card pb-[env(safe-area-inset-bottom,0px)] md:hidden"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-40 flex gap-1 rounded-full bg-ink p-1.5 shadow-elevation md:hidden"
     >
       {items.map((item) => {
         const active = isItemActive(item, pathname);

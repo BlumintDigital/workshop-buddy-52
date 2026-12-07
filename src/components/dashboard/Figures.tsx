@@ -72,7 +72,7 @@ export function Figures({ items }: { items: Figure[] }) {
           key={f.label}
           to={f.to}
           className={cn(
-            "group relative flex min-h-[148px] min-w-0 flex-col rounded-xl border bg-card p-4 text-card-foreground shadow-sm transition-[border-color,box-shadow] hover:border-foreground/20 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5",
+            "group relative flex min-h-[148px] min-w-0 flex-col rounded-3xl bg-card p-4 text-card-foreground transition-shadow hover:ring-1 hover:ring-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5",
             items.length % 2 === 1 && i === items.length - 1 && "col-span-2 lg:col-span-1",
           )}
         >
@@ -84,7 +84,7 @@ export function Figures({ items }: { items: Figure[] }) {
               <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             )}
           </span>
-          <span className="mt-3 truncate text-2xl font-semibold leading-tight tabular-nums tracking-tight sm:text-[1.75rem]">{f.value}</span>
+          <span className="font-wide mt-3 truncate text-2xl leading-tight sm:text-[1.75rem]">{f.value}</span>
           {f.chart && (
             <span className="mt-2 block h-8" aria-hidden>
               {f.chart}

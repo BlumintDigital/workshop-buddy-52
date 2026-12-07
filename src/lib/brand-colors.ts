@@ -116,7 +116,7 @@ function softTint(hsl: string): string {
 }
 
 /** WCAG contrast ratio between two colours, each an HSL triplet or a hex string. */
-function contrastBetween(a: string, b: string): number | null {
+export function contrastBetween(a: string, b: string): number | null {
   const ha = a.startsWith("#") ? a : hslStringToHex(a);
   const hb = b.startsWith("#") ? b : hslStringToHex(b);
   if (!ha || !hb) return null;
@@ -124,9 +124,9 @@ function contrastBetween(a: string, b: string): number | null {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-/** The dark theme's button text (#0F1A14) and card surface (#1B201D). */
+/** The dark theme's button text (#0F1A14) and card surface (#171C19). */
 const DARK_INK = "#0f1a14";
-const DARK_CARD = "#1b201d";
+const DARK_CARD = "#171c19";
 
 /** Contrast ratio of an HSL colour against the dark theme's near-black button text. */
 export function contrastWithDarkInk(hsl: string): number | null {
@@ -168,6 +168,28 @@ function darkTint(hsl: string): string {
 }
 
 /**
+ * The "glow" accent for a brand: a pale fill of the same hue (count badges, the money card, the
+ * active phone tab) and the dark text that sits on it. Lightens the fill until that text passes AA.
+ * `lightness` is where the fill starts: 78% for the light theme, 70% for the dark one.
+ */
+export function glowPair(hsl: string, lightness = 78): { glow: string; onGlow: string } {
+  const parts = hsl.trim().split(/\s+/);
+  if (parts.length !== 3) return { glow: hsl, onGlow: hsl };
+  const h = parts[0];
+  const sRaw = parseFloat(parts[1]);
+  // Near-neutral brands stay neutral; saturated ones are capped so the fill reads as a tint, not neon.
+  const s = sRaw < 12 ? sRaw : Math.min(sRaw + 15, 60);
+  const onGlow = `${h} ${Math.min(s, 50)}% 10%`;
+  let l = lightness;
+  let glow = `${h} ${s}% ${l}%`;
+  while (l < 95 && (contrastBetween(glow, onGlow) ?? 0) < 4.5) {
+    l += 2;
+    glow = `${h} ${s}% ${l}%`;
+  }
+  return { glow, onGlow };
+}
+
+/**
  * Applies the workshop's brand colours as --brand-* variables on <html>. The
  * stylesheet maps them onto the light and dark palettes, so each theme gets a
  * variant that keeps text on buttons and links readable.
@@ -184,6 +206,12 @@ export function applyBrandColors(colors: BrandColors) {
   setOrClear("--brand-primary-dark", primary ? ensureReadablePrimaryDark(primary) : null);
   setOrClear("--brand-primary-soft-dark", primary ? darkTint(primary) : null);
   setOrClear("--brand-accent", colors.accent ? adjustL(colors.accent, 0) : null);
+  const glow = primary ? glowPair(primary, 78) : null;
+  const glowDark = primary ? glowPair(primary, 70) : null;
+  setOrClear("--brand-glow", glow?.glow ?? null);
+  setOrClear("--brand-on-glow", glow?.onGlow ?? null);
+  setOrClear("--brand-glow-dark", glowDark?.glow ?? null);
+  setOrClear("--brand-on-glow-dark", glowDark?.onGlow ?? null);
   // Clear variables written by earlier versions, which overrode both themes.
   for (const legacy of ["--primary", "--primary-soft", "--sidebar-primary", "--ring", "--accent", "--sidebar-accent"]) {
     root.style.removeProperty(legacy);

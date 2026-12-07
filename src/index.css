@@ -9,11 +9,23 @@
 @layer base {
   :root {
     color-scheme: light;
-    --background: 80 14% 96%;          /* #F5F6F3 */
+    --background: 100 14% 92%;         /* #E9EDE7 tinted canvas: white cards sit on it without borders */
     --foreground: 144 9% 11%;          /* #1A1F1C  15.4:1 */
 
     --card: 0 0% 100%;
     --card-foreground: 144 9% 11%;
+
+    /* Redesign: surface = sidebar and tiles inside cards; ink = hero card and active nav pill;
+       glow = pale brand accent (badges, money card), derived from the brand in brand-colors.ts. */
+    --surface: 80 18% 97%;             /* #F7F8F5 */
+    --ink: 144 11% 9%;                 /* #151A17 */
+    --ink-foreground: 120 13% 94%;     /* #EEF2EE  16:1 on ink */
+    --ink-muted: 136 7% 68%;           /* #A9B4AC  8.2:1 on ink */
+    --glow: var(--brand-glow, 136 51% 77%);              /* #A8E3B8 */
+    --glow-foreground: var(--brand-on-glow, 149 47% 11%); /* #0F2A1C  10.5:1 on glow */
+    --glow-panel: var(--glow);
+    --glow-panel-foreground: var(--glow-foreground);
+    --hatch: 144 11% 9% / 0.16;        /* "not yet / remaining" fill, see .bg-hatch */
 
     --popover: 0 0% 100%;
     --popover-foreground: 144 9% 11%;
@@ -26,7 +38,7 @@
     --secondary-foreground: 144 9% 11%;
 
     --muted: 90 12% 93%;               /* #EEF0EC */
-    --muted-foreground: 142 6% 36%;    /* #56615A  5.95:1 on background */
+    --muted-foreground: 142 6% 36%;    /* #56615A  5.45:1 on canvas, 6.1:1 on surface */
 
     --accent: var(--brand-accent, 142 26% 92%);
     --accent-foreground: 144 9% 11%;
@@ -51,10 +63,10 @@
 
     --radius: 0.625rem;
 
-    --sidebar-background: 0 0% 100%;
+    --sidebar-background: var(--surface);
     --sidebar-foreground: 142 6% 36%;
-    --sidebar-primary: var(--primary);
-    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-primary: var(--ink);     /* active nav item: solid ink pill */
+    --sidebar-primary-foreground: var(--ink-foreground);
     --sidebar-accent: var(--primary-soft);
     --sidebar-accent-foreground: 144 9% 11%;
     --sidebar-border: 108 9% 89%;
@@ -75,11 +87,20 @@
 
   .dark {
     color-scheme: dark;
-    --background: 150 9% 9%;           /* #141816 */
+    --background: 140 11% 5%;          /* #0C0F0D */
     --foreground: 105 9% 91%;          /* #E8EBE7 */
-    --card: 144 8% 12%;                /* #1B201D */
+    --card: 144 10% 10%;               /* #171C19 */
     --card-foreground: 105 9% 91%;
-    --popover: 144 8% 12%;
+    --surface: 135 10% 8%;             /* #121613 */
+    --ink: 150 14% 17%;                /* #252F2A  lifts the hero off the dark canvas */
+    --ink-foreground: 120 13% 94%;
+    --ink-muted: 136 7% 68%;           /* 6.6:1 on ink */
+    --glow: var(--brand-glow-dark, 142 48% 70%);              /* #8FD8AA */
+    --glow-foreground: var(--brand-on-glow-dark, 147 48% 8%); /* #0B1F14 */
+    --glow-panel: var(--primary-soft); /* a pale card would glare on the dark canvas */
+    --glow-panel-foreground: var(--foreground);
+    --hatch: 105 9% 91% / 0.14;
+    --popover: 144 10% 10%;
     --popover-foreground: 105 9% 91%;
     --primary: var(--brand-primary-dark, 148 38% 63%);  /* #7CC49E */
     --primary-foreground: 147 27% 8%;
@@ -105,7 +126,7 @@
     --border: 137 8% 18%;
     --input: 140 7% 24%;
     --ring: var(--primary);
-    --sidebar-background: 140 9% 7%;
+    --sidebar-background: var(--surface);
     --sidebar-foreground: 142 6% 62%;
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: 147 27% 8%;
@@ -155,6 +176,18 @@
     font-family: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
     font-weight: 600;
     letter-spacing: -0.025em;
+  }
+  /* Wide Archivo for figures and page titles (the wdth axis ships in @fontsource-variable/archivo/wdth.css). */
+  .font-wide {
+    font-stretch: 118%;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+  /* Diagonal hatch: the "not yet / remaining" part of a meter, unused hours, past months. */
+  .bg-hatch {
+    background-image: repeating-linear-gradient(135deg, hsl(var(--hatch)) 0 1.5px, transparent 1.5px 7px);
   }
   .tabular-nums {
     font-variant-numeric: tabular-nums;
