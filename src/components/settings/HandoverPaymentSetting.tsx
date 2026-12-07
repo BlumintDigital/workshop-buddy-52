@@ -56,7 +56,7 @@ export default function HandoverPaymentSetting() {
               aria-checked={value === o.value}
               disabled={value === null || saving}
               onClick={() => void choose(o.value)}
-              className={cn("rounded-lg border p-3 text-left disabled:opacity-60", value === o.value ? "border-primary bg-primary-soft" : "border-input bg-card hover:bg-secondary")}
+              className={cn("rounded-2xl border p-3 text-left disabled:opacity-60", value === o.value ? "border-primary bg-primary-soft" : "border-input bg-card hover:bg-secondary")}
             >
               <span className="flex items-center gap-1.5 text-sm font-semibold">
                 {value === o.value && <Check className="h-4 w-4 text-primary" aria-hidden />}

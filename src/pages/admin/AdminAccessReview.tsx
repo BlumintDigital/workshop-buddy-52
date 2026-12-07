@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { StatusPill } from "@/components/dashboard/StatusPill";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ShieldCheck, AlertTriangle, Download, UserX, UserCheck, Trash2 } from "lucide-react";
@@ -74,14 +74,12 @@ export default function AdminAccessReview() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight flex items-center gap-2">
-              Access Review
-            </h1>
-            <p className="text-sm text-muted-foreground">Quarterly audit of user accounts and privileges</p>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
+          <div className="min-w-0">
+            <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Access Review</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Quarterly audit of user accounts and privileges</p>
           </div>
-          <Button variant="outline" size="sm" onClick={handleExport} className="gap-2 shrink-0">
+          <Button variant="outline" size="lg" onClick={handleExport} className="shrink-0 gap-2 px-5">
             <Download className="h-4 w-4" />
             Export CSV
           </Button>
@@ -166,19 +164,15 @@ export default function AdminAccessReview() {
                       <TableCell className="font-medium">
                         {u.full_name ?? "—"}
                         {!u.is_active && (
-                          <Badge variant="destructive" className="ml-2 text-xs">Inactive</Badge>
+                          <StatusPill tone="danger" className="ml-2">Inactive</StatusPill>
                         )}
                       </TableCell>
                       <TableCell className="capitalize">{u.role || <span className="text-muted-foreground">none</span>}</TableCell>
                       <TableCell>
                         {stale ? (
-                          <Badge variant="outline" className="border-warning/40 bg-warning-soft text-warning">
-                            Stale
-                          </Badge>
+                          <StatusPill tone="warning">Stale</StatusPill>
                         ) : (
-                          <Badge variant="outline" className="border-success/40 bg-success-soft text-success">
-                            Active
-                          </Badge>
+                          <StatusPill tone="success">Active</StatusPill>
                         )}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">

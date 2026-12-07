@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { PageBar } from "@/components/dashboard/PageBar";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -379,10 +380,7 @@ export default function UserProfile() {
   return (
     <DashboardLayout>
       <div className="max-w-6xl space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
-          <p className="text-sm text-muted-foreground">Manage your account information</p>
-        </div>
+        <PageBar title="Profile" subtitle="Manage your account information" />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           <div className="space-y-6 lg:col-span-2 min-w-0">
@@ -457,7 +455,7 @@ export default function UserProfile() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <Lock className="h-5 w-5 text-primary" />
-              <CardTitle className="text-lg">Security</CardTitle>
+              <CardTitle>Security</CardTitle>
             </div>
             <CardDescription>Change your password. Use at least 8 characters with upper, lower, and a number.</CardDescription>
           </CardHeader>
@@ -528,7 +526,7 @@ export default function UserProfile() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-primary" />
-              <CardTitle className="text-lg">Two-Factor Authentication</CardTitle>
+              <CardTitle>Two-Factor Authentication</CardTitle>
             </div>
             <CardDescription>
               Add an extra layer of security to your account using an authenticator app
@@ -548,7 +546,7 @@ export default function UserProfile() {
                 </div>
 
                 {/* Backup codes */}
-                <div className="rounded-md border p-3 space-y-2">
+                <div className="rounded-2xl bg-surface p-4 space-y-2">
                   <div className="flex items-center gap-2">
                     <KeyRound className="h-4 w-4 text-primary" />
                     <span className="text-sm font-medium">Backup codes</span>
@@ -589,7 +587,7 @@ export default function UserProfile() {
                 </div>
 
                 {/* Trusted devices */}
-                <div className="rounded-md border p-3 space-y-2">
+                <div className="rounded-2xl bg-surface p-4 space-y-2">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-primary" />
                     <span className="text-sm font-medium">Trusted devices</span>
@@ -668,7 +666,7 @@ export default function UserProfile() {
                   Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.)
                 </p>
                 <div className="flex justify-center">
-                  <img src={qrCode} alt="2FA QR Code" className="rounded-lg border p-2" />
+                  <img src={qrCode} alt="2FA QR Code" className="rounded-2xl border bg-white p-2" />
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Or enter this secret manually:</p>
@@ -721,7 +719,7 @@ export default function UserProfile() {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <BadgeCheck className="h-5 w-5 text-primary" />
-                  <CardTitle className="text-lg">Account</CardTitle>
+                  <CardTitle>Account</CardTitle>
                 </div>
                 <CardDescription>At a glance</CardDescription>
               </CardHeader>
@@ -765,7 +763,7 @@ export default function UserProfile() {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-5 w-5 text-primary" />
-                  <CardTitle className="text-lg">Security status</CardTitle>
+                  <CardTitle>Security status</CardTitle>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
@@ -790,7 +788,7 @@ export default function UserProfile() {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <Lightbulb className="h-5 w-5 text-primary" />
-                  <CardTitle className="text-lg">Tips</CardTitle>
+                  <CardTitle>Tips</CardTitle>
                 </div>
               </CardHeader>
               <CardContent className="space-y-2 text-sm text-muted-foreground">

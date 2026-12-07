@@ -623,10 +623,10 @@ export default function AdminSettings() {
   if (loading || authLoading) return (
     <DashboardLayout>
       <div className="mx-auto max-w-6xl space-y-4" aria-busy="true">
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Settings</h1>
         <div className="grid gap-6 md:grid-cols-[220px_1fr]">
-          <Skeleton className="hidden h-72 md:block" />
-          <Skeleton className="h-96" />
+          <Skeleton className="hidden h-72 rounded-3xl md:block" />
+          <Skeleton className="h-96 rounded-3xl" />
         </div>
       </div>
     </DashboardLayout>
@@ -664,18 +664,18 @@ export default function AdminSettings() {
         <Tabs value={activeTab} onValueChange={setActiveTab} orientation="vertical" className="grid gap-6 md:grid-cols-[220px_minmax(0,1fr)]">
           <TabsList
             aria-label="Settings sections"
-            className="-mx-3 flex h-auto justify-start gap-1.5 overflow-x-auto bg-transparent px-3 pb-1 [scrollbar-width:none] md:sticky md:top-20 md:mx-0 md:flex-col md:items-stretch md:gap-0.5 md:self-start md:px-0 [&::-webkit-scrollbar]:hidden"
+            className="flex h-auto w-full justify-start gap-1 overflow-x-auto p-1 [scrollbar-width:none] md:sticky md:top-20 md:flex-col md:items-stretch md:self-start md:overflow-visible md:rounded-3xl md:p-2 [&::-webkit-scrollbar]:hidden"
           >
             {SETTINGS_SECTIONS.filter((s) => s.value !== "integrations" || accountingEnabled).map(({ value, label, hint, icon: Icon }) => (
               <TabsTrigger
                 key={value}
                 value={value}
-                className="h-9 shrink-0 justify-start gap-2 rounded-full border border-input bg-card px-3.5 text-sm font-medium text-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none md:h-auto md:rounded-md md:border-0 md:bg-transparent md:px-3 md:py-2.5 md:text-left md:hover:bg-secondary md:data-[state=active]:bg-primary"
+                className="group h-9 shrink-0 justify-start gap-2.5 px-4 text-foreground data-[state=active]:bg-sidebar-primary data-[state=active]:text-sidebar-primary-foreground md:h-auto md:min-h-[44px] md:whitespace-normal md:rounded-2xl md:px-3 md:py-2.5 md:text-left md:after:inset-0 md:data-[state=inactive]:hover:bg-card"
               >
                 <Icon className="hidden h-4 w-4 shrink-0 md:block" aria-hidden />
                 <span className="flex flex-col items-start">
                   <span>{label}</span>
-                  <span className="hidden text-xs font-normal md:block">{hint}</span>
+                  <span className="hidden text-xs font-normal text-muted-foreground group-data-[state=active]:text-sidebar-primary-foreground/75 md:block">{hint}</span>
                 </span>
               </TabsTrigger>
             ))}
@@ -705,7 +705,7 @@ export default function AdminSettings() {
                           </SelectContent>
                         </Select>
                       ) : (
-                        <p id="industry" className="mt-1 rounded-md border bg-muted/40 px-3 py-2 text-sm">{INDUSTRIES[settings.industry as keyof typeof INDUSTRIES]?.label ?? settings.industry}</p>
+                        <p id="industry" className="mt-1 rounded-xl bg-surface px-3 py-2 text-sm">{INDUSTRIES[settings.industry as keyof typeof INDUSTRIES]?.label ?? settings.industry}</p>
                       )}
                       <p className="mt-1 text-xs text-muted-foreground">
                         {INDUSTRIES[settings.industry as keyof typeof INDUSTRIES]?.description} Sets the wording and the reception form for everyone.{" "}
@@ -744,7 +744,7 @@ export default function AdminSettings() {
               <aside className="space-y-4 lg:sticky lg:top-6">
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-lg">Where this appears</CardTitle>
+                    <CardTitle>Where this appears</CardTitle>
                     <CardDescription>How general info is used across the app</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2 text-sm text-muted-foreground">
@@ -756,7 +756,7 @@ export default function AdminSettings() {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-lg">Tips</CardTitle>
+                    <CardTitle>Tips</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 text-sm text-muted-foreground">
                     <p>• Use a contact email your team actually monitors.</p>
@@ -767,7 +767,7 @@ export default function AdminSettings() {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-lg">Quick links</CardTitle>
+                    <CardTitle>Quick links</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 text-sm">
                     <button type="button" onClick={() => setActiveTab("branding")} className="block text-left text-primary hover:underline">→ Customize branding & logo</button>
@@ -876,7 +876,7 @@ export default function AdminSettings() {
                     </p>
                   </div>
                   {!goalsEnabled && (
-                    <p className="text-sm text-muted-foreground rounded-md border border-dashed p-3">
+                    <p className="text-sm text-muted-foreground rounded-2xl border border-dashed p-3">
                       Goal controls are unavailable while the Goals feature is disabled.
                     </p>
                   )}

@@ -7,7 +7,6 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { usePermissions } from "@/hooks/usePermissions";
 import { StatusPill } from "@/components/dashboard/StatusPill";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -102,8 +101,8 @@ export default function GoalsPage() {
               </Button>
             )}
             <div className="min-w-0">
-              <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">Goals</h1>
-              <p className="text-sm text-muted-foreground lg:text-base">
+              <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Goals</h1>
+              <p className="mt-2 text-sm text-muted-foreground lg:text-base">
                 {range.label}
                 {refreshedAt && ` · updated ${refreshedAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`}
               </p>
@@ -125,7 +124,7 @@ export default function GoalsPage() {
             <Button variant="outline" size="icon" className="h-10 w-10" aria-label="Refresh" onClick={() => void load()}>
               <RefreshCw className="h-4 w-4" />
             </Button>
-            <Button variant="outline" className="h-10" onClick={toggleFullscreen}>
+            <Button variant="outline" className="h-10 px-5" onClick={toggleFullscreen}>
               {fullscreen ? <Minimize2 className="mr-1.5 h-4 w-4" aria-hidden /> : <Maximize2 className="mr-1.5 h-4 w-4" aria-hidden />}
               {fullscreen ? "Exit full screen" : "Full screen"}
             </Button>
@@ -134,16 +133,16 @@ export default function GoalsPage() {
 
         {loading ? (
           <div className="space-y-4">
-            <Skeleton className="h-56 w-full rounded-xl" />
-            <Skeleton className="h-28 w-full rounded-xl" />
+            <Skeleton className="h-56 w-full rounded-3xl" />
+            <Skeleton className="h-28 w-full rounded-3xl" />
           </div>
         ) : (
           <>
-            <section aria-label="Monthly goal" className="space-y-4 rounded-xl border bg-card p-5 sm:p-8">
+            <section aria-label="Monthly goal" className="space-y-5 rounded-3xl bg-glow-panel p-5 text-glow-panel-foreground [--muted-foreground:var(--glow-panel-foreground)] sm:p-8">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-muted-foreground lg:text-base">{offset === 0 ? "Delivered this month" : `Delivered in ${range.label}`}</p>
-                  <p className="text-5xl font-semibold tabular-nums tracking-tight lg:text-7xl">{fmt(delivered)}</p>
+                  <p className="font-wide break-words text-5xl leading-none sm:text-6xl lg:text-[96px]">{fmt(delivered)}</p>
                   <p className="text-sm text-muted-foreground lg:text-base">
                     Agreed value of projects that passed their quality check{goal ? ` · goal ${fmt(goal)}` : ""}
                   </p>
@@ -156,7 +155,17 @@ export default function GoalsPage() {
               </div>
               {pct != null ? (
                 <div className="space-y-2">
-                  <Progress value={pct} aria-label="Monthly goal progress" className="h-4 lg:h-6" />
+                  {/* Done solid, the rest of the goal hatched ("not yet"). */}
+                  <div
+                    role="progressbar"
+                    aria-label="Monthly goal progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={pct}
+                    className="h-4 overflow-hidden rounded-full bg-hatch lg:h-6"
+                  >
+                    <div className="h-full rounded-full bg-glow-panel-foreground" style={{ width: `${pct}%` }} />
+                  </div>
                   <p className="text-sm text-muted-foreground lg:text-base">
                     {pct}% of the monthly goal{offset === 0 && pct < 100 ? ` · ${expectedPct}% of the month has gone` : ""}
                   </p>
@@ -173,16 +182,16 @@ export default function GoalsPage() {
                 ["Hours logged", Math.round((summary?.hours_logged ?? 0) * 10) / 10],
                 ["Tasks done", summary?.handoffs ?? 0],
               ].map(([label, value]) => (
-                <div key={label} className="rounded-xl border bg-card p-4 lg:p-6">
+                <div key={label} className="rounded-3xl bg-card p-4 lg:p-6">
                   <dt className="text-xs font-medium text-muted-foreground lg:text-sm">{label}</dt>
-                  <dd className="text-3xl font-semibold tabular-nums lg:text-5xl">{value}</dd>
+                  <dd className="font-wide mt-1 text-4xl leading-none lg:text-6xl">{value}</dd>
                 </div>
               ))}
             </dl>
 
-            <section aria-label="Team" className="flex-1 rounded-xl border bg-card">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b px-5 py-3 lg:px-8 lg:py-4">
-                <h2 className="text-base font-semibold lg:text-xl">Team</h2>
+            <section aria-label="Team" className="flex-1 rounded-3xl bg-card">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b px-5 py-4 lg:px-8 lg:py-5">
+                <h2 className="text-[17px] font-semibold lg:text-xl">Team</h2>
                 <p className="text-xs text-muted-foreground lg:text-sm">
                   Work value is each finished task's share of its project's agreed quote.
                   {has("reports") && !fullscreen && (

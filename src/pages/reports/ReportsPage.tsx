@@ -265,7 +265,7 @@ function ProfitAndLoss() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-3xl bg-card p-5">
         <div>
           <Label htmlFor="pl-saved" className="text-xs">Saved report</Label>
           <Select value={savedId || "none"} onValueChange={(v) => { setSavedId(v === "none" ? "" : v); if (v === "none") setConfig(defaultConfig()); setParams((p) => { if (v === "none") p.delete("report"); else p.set("report", v); return p; }, { replace: true }); }}>
@@ -362,15 +362,15 @@ function ProfitAndLoss() {
           ["Margin", total.margin_pct == null ? "—" : `${total.margin_pct}%`],
           ["Projects at a loss", `${losses} of ${shown.length}`],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-lg border bg-card p-4">
+          <div key={label} className="rounded-2xl bg-card p-4">
             <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-            <dd className={cn("text-xl font-semibold tabular-nums", label === "Profit" && (total.profit ?? 0) < 0 && "text-destructive")}>{value}</dd>
+            <dd className={cn("font-wide mt-1 text-2xl leading-tight", label === "Profit" && (total.profit ?? 0) < 0 && "text-destructive")}>{value}</dd>
             {label === "Projects at a loss" && unpriced > 0 && <dd className="text-xs text-muted-foreground">{unpriced} not priced yet</dd>}
           </div>
         ))}
       </dl>
 
-      <div className="rounded-lg border bg-card">
+      <div className="rounded-3xl bg-card">
         {loading ? (
           <div className="space-y-2 p-4"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /></div>
         ) : shown.length === 0 ? (
@@ -446,7 +446,7 @@ function TeamReport() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-3xl bg-card p-5">
         <div>
           <Label htmlFor="tm-from" className="text-xs">From</Label>
           <Input id="tm-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="mt-1 h-10 w-40" />
@@ -459,7 +459,7 @@ function TeamReport() {
           <Download className="mr-1.5 h-4 w-4" aria-hidden />CSV
         </Button>
       </div>
-      <div className="rounded-lg border bg-card">
+      <div className="rounded-3xl bg-card">
         {!people ? (
           <div className="space-y-2 p-4"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /></div>
         ) : (
@@ -509,7 +509,7 @@ export default function ReportsPage() {
       <DashboardLayout>
         <div className="mx-auto max-w-xl space-y-4">
           <PageBar title="Reports" />
-          <div className="rounded-lg border bg-card px-4 py-10 text-center">
+          <div className="rounded-3xl bg-card px-4 py-10 text-center">
             <EmptyState title="You don't have reports access" description="Ask an admin to tick Can see reports and costs for you in People." />
           </div>
         </div>

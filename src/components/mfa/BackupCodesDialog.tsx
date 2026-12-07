@@ -49,7 +49,7 @@ export default function BackupCodesDialog({ open, codes, onClose }: Props) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-2 gap-2 rounded-md border bg-muted/40 p-3 font-mono text-sm">
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-surface p-4 font-mono text-sm">
           {codes.map((c) => (
             <div key={c} className="text-center tracking-wider">{c}</div>
           ))}

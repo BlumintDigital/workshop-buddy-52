@@ -91,7 +91,7 @@ export function TeamsSection({
       </div>
 
       {teams.length === 0 ? (
-        <div className="rounded-lg border bg-card px-4 py-10 text-center">
+        <div className="rounded-3xl bg-card px-4 py-10 text-center">
           <EmptyState
             title="No teams yet"
             description="You don't need teams: tick what each person can do on their own page. Create teams such as Fabrication or Machining if you want to group people."
@@ -110,7 +110,7 @@ export function TeamsSection({
               <Card key={t.id}>
                 <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">
                   <div className="min-w-0">
-                    <CardTitle className="text-base">{t.name}</CardTitle>
+                    <CardTitle>{t.name}</CardTitle>
                     {t.description && <p className="mt-0.5 text-sm text-muted-foreground">{t.description}</p>}
                   </div>
                   <DropdownMenu>
@@ -145,7 +145,7 @@ export function TeamsSection({
                   <div>
                     <p className="mb-1.5 text-xs font-medium text-muted-foreground">{plural(teamMembers.length, "person", "people")}</p>
                     {teamMembers.length > 0 && (
-                      <ul className="divide-y rounded-md border">
+                      <ul className="divide-y rounded-2xl bg-surface">
                         {teamMembers.map((m) => (
                           <li key={m.user_id} className="flex items-center justify-between gap-2 px-3 py-1.5">
                             <span className="truncate text-sm">{personName[m.user_id] ?? "Former user"}</span>
