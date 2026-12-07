@@ -165,7 +165,7 @@ export default function JobDetail() {
     setClientUsers(roles.filter(r => r.role === "client").map(r => ({ id: r.user_id, full_name: profileMap.get(r.user_id) || "Unknown" })));
   };
 
-  // Status and logged hours change when tasks are handed off or time is logged.
+  // Status and logged hours change when tasks are marked done or time is logged.
   const reloadJob = async () => {
     if (!id) return;
     const { data } = await supabase.from("jobs").select("*").eq("id", id).single();

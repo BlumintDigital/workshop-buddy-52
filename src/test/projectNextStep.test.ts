@@ -22,7 +22,7 @@ describe("nextStep", () => {
     expect(step("quote", { declined: true })).toBe("Write quote");
   });
 
-  it("only offers the quality check once every task is handed off", () => {
+  it("only offers the quality check once every task is done", () => {
     expect(step("in_progress", { tasksTotal: 2, tasksOpen: 1 })).toBeNull();
     expect(step("in_progress")).toBeNull();
   });

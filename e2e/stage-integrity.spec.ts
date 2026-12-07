@@ -5,7 +5,7 @@ import { apiAsUser, logProjectAtReception, projectIdFromUrl } from "./helpers/pr
 // A project's stage only moves through the stage functions on the server, which check
 // the current stage first. Stage names can't be used as task titles.
 const STAMP = Date.now();
-const STAGE_MESSAGE = "Quality check and shipping are stages, not tasks. They start automatically when every task is handed off.";
+const STAGE_MESSAGE = "Quality check and shipping are stages, not tasks. They start automatically when every task is done.";
 
 async function addTask(page: Page, title: string) {
   await page.getByRole("button", { name: "Add task" }).click();

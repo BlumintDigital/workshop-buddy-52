@@ -1,10 +1,10 @@
 // Quality check and shipping are project stages, not tasks. A task with one of
-// these names would never be handed off, so the project would never reach QC.
+// these names would never be done, so the project would never reach QC.
 // Keep in step with public.is_reserved_task_title() in the database.
 
 const RESERVED = new Set(["quality check", "qc", "final inspection", "shipping", "ship", "hand over", "handover"]);
 
-export const RESERVED_TASK_TITLE_MESSAGE = "Quality check and shipping are stages, not tasks. They start automatically when every task is handed off.";
+export const RESERVED_TASK_TITLE_MESSAGE = "Quality check and shipping are stages, not tasks. They start automatically when every task is done.";
 
 /** True when the whole title (ignoring case, spacing and punctuation) names a stage. */
 export function isReservedTaskTitle(title: string): boolean {
