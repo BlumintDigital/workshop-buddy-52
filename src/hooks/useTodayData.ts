@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { DASHBOARD_KEY, DASHBOARD_STALE_MS, useDashboardSnapshotFetcher } from "@/hooks/useDashboardQueries";
-import type { DashboardSnapshot, Efficiency, QuoteConversion, TeamLoadEntry } from "@/lib/dashboardQueries";
+import type { DashboardJob, DashboardSnapshot, Efficiency, QuoteConversion, StageCount, TeamLoadEntry } from "@/lib/dashboardQueries";
 
 export type { TeamLoadEntry } from "@/lib/dashboardQueries";
 
@@ -19,15 +19,20 @@ export type TodayFigures = {
   appointmentsToday: number;
   efficiency: Efficiency;
   quoteConversion: QuoteConversion;
+  /** Sent quotes (not change requests) with no reply for STALE_QUOTE_DAYS. */
+  staleQuotes: number;
 };
 
-export type OpenJob = DashboardSnapshot["openJobs"][number];
+export type OpenJob = DashboardJob;
 export type TodayAppointment = { id: string; title: string | null; appointment_time: string; duration_minutes: number | null };
 export type RevenuePoint = { label: string; value: number };
 
 export type TodayData = {
   figures: TodayFigures;
   openJobs: OpenJob[];
+  priorityJobs: OpenJob[];
+  myJobs: OpenJob[];
+  stageCounts: Record<string, StageCount>;
   appointments: TodayAppointment[];
   revenueSeries: RevenuePoint[];
   teamLoad: TeamLoadEntry[];
@@ -98,8 +103,12 @@ export function buildTodayData(snapshot: DashboardSnapshot, now = new Date()): T
       appointmentsToday: snapshot.appointments.length,
       efficiency: snapshot.efficiency,
       quoteConversion: snapshot.quoteConversion,
+      staleQuotes: snapshot.staleQuotes.filter((q) => q.kind === "quote").length,
     },
     openJobs: snapshot.openJobs,
+    priorityJobs: snapshot.priorityJobs,
+    myJobs: snapshot.myJobs,
+    stageCounts: snapshot.stageCounts,
     appointments: snapshot.appointments,
     revenueSeries: series,
     teamLoad: snapshot.teamLoad,

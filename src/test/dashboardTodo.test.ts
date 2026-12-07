@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { DashboardSnapshot } from "@/lib/dashboardQueries";
-import { buildTodoItems, conversionFigure, efficiencyFigure, listPreview, type TodoOptions } from "@/lib/dashboardTodo";
+import { buildTodoItems, conversionFigure, efficiencyFigure, listPreview, todoHint, todoTotals, type TodoOptions } from "@/lib/dashboardTodo";
 
 const empty: DashboardSnapshot = {
   openJobs: [],
+  priorityJobs: [],
+  myJobs: [],
+  stageCounts: {},
   openCount: 0,
   intakeCount: 0,
   dueCount: 0,
@@ -111,5 +114,27 @@ describe("ratio figures", () => {
 
   it("shows conversion with the quotes behind it", () => {
     expect(conversionFigure({ accepted: 3, declined: 1, pct: 75 })).toEqual({ value: "75%", detail: "3 of 4 quotes approved, last 90 days" });
+  });
+});
+
+describe("hero totals and hint", () => {
+  it("counts every item, a one-off line as one, and the urgent ones", () => {
+    const items = buildTodoItems(
+      { ...empty, overdueInvoices: [{ id: "i", invoice_number: "INV-1", client_id: null, due_date: "2026-11-01", amount: 10 }], reviewCount: 3 },
+      { ...opts, mfaEnabled: false },
+    );
+    expect(todoTotals(items)).toEqual({ total: 5, urgent: 1 });
+    expect(todoTotals([])).toEqual({ total: 0, urgent: 0 });
+  });
+
+  it("gives advice for the most urgent line, and nothing when the list is empty", () => {
+    expect(todoHint([])).toBeNull();
+    const overdue = buildTodoItems(
+      { ...empty, overdueInvoices: [1, 2].map((n) => ({ id: `i${n}`, invoice_number: `INV-${n}`, client_id: null, due_date: null, amount: 1 })) },
+      opts,
+    );
+    expect(todoHint(overdue)).toBe("Start with the 2 overdue invoices: that's money already earned.");
+    const stock = buildTodoItems({ ...empty, lowStock: [{ id: "s", name: "Bolts", quantity: 0, min_stock: 5, unit: null }] }, opts);
+    expect(todoHint(stock)).toBe('Start with "Item at or below reorder level".');
   });
 });

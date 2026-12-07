@@ -19,9 +19,9 @@ import { DataList, type Column } from "@/components/list/DataList";
 import { ListPagination } from "@/components/list/ListPagination";
 import { EmptyState } from "@/components/list/EmptyState";
 
-// Single-stage filters from older links (?status=quote). Shown as a chip only while active.
-// "Checking" also covers projects still being routed.
-const STAGE_FILTERS: FilterOption[] = PROJECT_STATUSES.filter((s) => s !== "received").map((s) => ({ value: s, label: projectStatusLabel(s) }));
+// Single-stage filters, from the stage tiles on Today and older links (?status=quote). Each is exactly
+// one status, so the list matches the tile's count. Shown as a chip only while active.
+const STAGE_FILTERS: FilterOption[] = PROJECT_STATUSES.map((s) => ({ value: s, label: projectStatusLabel(s) }));
 const isStageFilter = (f: string) => STAGE_FILTERS.some((s) => s.value === f);
 
 // Lists the Today dashboard links to. Each one is the same server definition (dashboard_todo_projects)
@@ -58,7 +58,6 @@ export default function AdminJobs() {
       ? supabase.rpc("dashboard_todo_projects", { p_kind: currentFilter }, { count: "exact" }).select("*").order("created_at", { ascending: false })
       : supabase.from("jobs").select("*", { count: "exact" }).order("created_at", { ascending: false });
     if (isProjectChip(currentFilter)) query = applyProjectFilter(query, projectChipFilter(currentFilter, { today: localToday(), userId }));
-    else if (currentFilter === "evaluation") query = query.in("status", ["received", "evaluation"]);
     else if (!todo) query = query.eq("status", currentFilter);
     const search = projectSearchFilter(currentSearch);
     if (search) query = query.or(search);

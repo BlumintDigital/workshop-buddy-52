@@ -74,7 +74,7 @@ export async function countReviewJobs(): Promise<number> {
   return count || 0;
 }
 
-export type StaleQuote = { id: string; title: string; quoted_total: number | null; days: number };
+export type StaleQuote = { id: string; kind: "quote" | "change"; title: string; quoted_total: number | null; days: number };
 
 export type DraftInvoice = { id: string; invoice_number: string; job_id: string | null; total: number };
 
@@ -92,8 +92,20 @@ export type QuoteConversion = { accepted: number; declined: number; pct: number 
  * It runs as the caller, so row-level security applies exactly as for the separate queries above.
  * Every count is exact; the lists are previews.
  */
+export type DashboardJob = { id: string; ref: string; title: string; status: string; priority: string | null; due_date: string | null; assignee: string | null };
+
+/** Projects in one stage, and how many of them are past their due date. */
+export type StageCount = { count: number; late: number };
+
 export type DashboardSnapshot = {
-  openJobs: { id: string; ref: string; title: string; status: string; priority: string | null; due_date: string | null; assignee: string | null }[];
+  /** Six open projects, soonest due first. */
+  openJobs: DashboardJob[];
+  /** Six open projects, urgent first. */
+  priorityJobs: DashboardJob[];
+  /** Six open projects the caller leads, soonest due first. */
+  myJobs: DashboardJob[];
+  /** Keyed by status: the open stages plus completed (Ready to ship). Missing stages have none. */
+  stageCounts: Record<string, StageCount>;
   openCount: number;
   intakeCount: number;
   dueCount: number;
@@ -144,6 +156,12 @@ export async function fetchDashboardSnapshot(
   const d = data as any;
   return {
     openJobs: d.open_jobs ?? [],
+    // Fallbacks for a database without the 20261207100000 migration yet.
+    priorityJobs: d.priority_jobs ?? [],
+    myJobs: d.my_jobs ?? [],
+    stageCounts: Object.fromEntries(
+      Object.entries(d.stage_counts ?? {}).map(([status, c]: [string, any]) => [status, { count: num(c?.count), late: num(c?.late) }]),
+    ),
     openCount: num(d.open_count),
     intakeCount: num(d.intake_count),
     dueCount: num(d.due_count),
@@ -185,6 +203,7 @@ export async function fetchDashboardSnapshot(
     lowStock: d.low_stock ?? [],
     staleQuotes: (d.stale_quotes ?? []).map((row: any) => ({
       id: row.id,
+      kind: row.kind,
       title: `${row.job_ref ?? ""}-${row.kind === "quote" ? "Q" : "CR"}${row.number} · ${row.job_title ?? ""}`,
       quoted_total: row.subtotal,
       days: Math.floor((now.getTime() - new Date(row.sent_at ?? now).getTime()) / 86_400_000),

@@ -27,7 +27,7 @@ export function CardCustomiser({ layout, onVisibleChange, onMove, onReset }: Car
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="ghost" className="h-11 rounded-full bg-card px-5 font-semibold hover:bg-card/70">
           <SlidersHorizontal />
           Customise
         </Button>

@@ -205,6 +205,41 @@ export function sortTodo(items: TodoItem[]): TodoItem[] {
   return [...items].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 }
 
+/** Totals for the hero: every line counts its items, a one-off line (2FA) counts as one. */
+export function todoTotals(items: TodoItem[]): { total: number; urgent: number } {
+  const n = (i: TodoItem) => i.count ?? 1;
+  return {
+    total: items.reduce((sum, i) => sum + n(i), 0),
+    urgent: items.filter((i) => i.severity === "danger").reduce((sum, i) => sum + n(i), 0),
+  };
+}
+
+/**
+ * One plain sentence about where to start, from the most urgent line. Fixed rules, no guessing:
+ * each kind has its own advice, anything else just names the line.
+ */
+export function todoHint(items: TodoItem[]): string | null {
+  const first = items[0];
+  if (!first) return null;
+  const n = first.count ?? 1;
+  switch (first.id) {
+    case "overdue-invoices":
+      return `Start with the ${plural(n, "overdue invoice", `${n} overdue invoices`)}: that's money already earned.`;
+    case "at-risk":
+      return `${plural(n, "One project is", `${n} projects are`)} costing more than they bring in. Check the price or the hours.`;
+    case "uninvoiced-projects":
+      return `${plural(n, "A finished project has", `${n} finished projects have`)} no invoice yet. Send ${plural(n, "it", "them")} to get paid.`;
+    case "review-jobs":
+      return `${plural(n, "A project is", `${n} projects are`)} waiting for a quality check before ${plural(n, "it", "they")} can ship.`;
+    case "stale-quotes":
+      return `${plural(n, "A quote has", `${n} quotes have`)} had no reply for a few days. A quick call often settles it.`;
+    case "enable-2fa":
+      return "Turn on two-factor sign-in first. It takes about 2 minutes.";
+    default:
+      return `Start with "${first.title}".`;
+  }
+}
+
 /** A figure for a ratio card: the value, or null with a reason when there is nothing to show yet. */
 export type RatioFigure = { value: string | null; detail: string };
 

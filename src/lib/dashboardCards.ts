@@ -4,17 +4,9 @@
 
 import type { AppRole } from "@/hooks/useAuth";
 
-export type CardId =
-  | "attention"
-  | "figures"
-  | "onboarding"
-  | "jobs"
-  | "schedule"
-  | "team"
-  | "efficiency"
-  | "conversion"
-  | "revenue"
-  | "activity";
+// Ids are stored in people's saved layouts, so they never change even when a card does:
+// "figures" is now the stage strip, "revenue" the money card, "efficiency" the merged labour card.
+export type CardId = "attention" | "figures" | "onboarding" | "jobs" | "schedule" | "efficiency" | "revenue" | "activity";
 
 export type CardMeta = {
   id: CardId;
@@ -29,17 +21,30 @@ export type CardMeta = {
 };
 
 export const CARDS: CardMeta[] = [
-  { id: "figures", title: "Figures", description: "Open projects, intake, money owed, revenue", defaults: { admin: true, manager: true } },
-  { id: "attention", title: "To do", description: "Overdue invoices, sign-offs, approvals and more, with exact counts", required: true, defaults: { admin: true, manager: true } },
+  { id: "attention", title: "Waiting on you", description: "Overdue invoices, sign-offs, approvals and more, with exact counts", required: true, defaults: { admin: true, manager: true } },
+  // Shown only to people with Billing, whatever this says.
+  { id: "revenue", title: "Money", description: "Paid this month, the last six months, awaiting payment and overdue. Needs Billing access", defaults: { admin: true, manager: true } },
   { id: "onboarding", title: "Setup checklist", description: "Steps left to finish setting up the workshop", defaults: { admin: true } },
-  { id: "jobs", title: "Projects in progress", description: "Open projects, soonest due first", defaults: { admin: true, manager: true } },
-  { id: "efficiency", title: "Labour efficiency", description: "Hours logged this week against hours available", defaults: { admin: true, manager: true } },
-  { id: "conversion", title: "Quote conversion", description: "Quotes approved out of quotes decided, last 90 days", defaults: { admin: true, manager: true } },
+  { id: "figures", title: "Where the work is", description: "Projects at each stage, from Received to Ready to ship, and quote conversion", defaults: { admin: true, manager: true } },
+  { id: "jobs", title: "Due soonest", description: "Open projects by due date or priority, or just yours", defaults: { admin: true, manager: true } },
+  { id: "efficiency", title: "Labour this week", description: "Hours logged against hours available, and each person's load", defaults: { admin: true, manager: true } },
   { id: "schedule", title: "Today's appointments", description: "Bookings for today", feature: "appointments", defaults: { admin: true, manager: true } },
-  { id: "team", title: "Team load", description: "Open tasks, who has more than a week of work, and hours logged, with a link to the board", defaults: { admin: true, manager: true } },
-  { id: "revenue", title: "Revenue trend", description: "Paid invoices over the last 6 months", defaults: { admin: true, manager: false } },
-  { id: "activity", title: "Activity feed", description: "Recent changes across the workshop", defaults: { admin: false } },
+  { id: "activity", title: "Recent activity", description: "Recent changes across the workshop", defaults: { admin: false } },
 ];
+
+/**
+ * Brings layouts saved before the redesign up to date. "team" (Team load) merged into "efficiency":
+ * the merged card takes the first of the two positions and shows if either was shown.
+ * "conversion" became a line on the stage strip, so it is dropped.
+ */
+export function migratePrefs(prefs: DashboardPrefs): DashboardPrefs {
+  const seen = (id: string) => prefs.order.includes(id) || prefs.hidden.includes(id);
+  const shown = (id: string) => seen(id) && !prefs.hidden.includes(id);
+  const hidden = prefs.hidden.filter((id) => id !== "team" && id !== "efficiency" && id !== "conversion");
+  if ((seen("efficiency") || seen("team")) && !shown("efficiency") && !shown("team")) hidden.push("efficiency");
+  const order = prefs.order.filter((id) => id !== "conversion").map((id) => (id === "team" ? "efficiency" : id));
+  return { order: [...new Set(order)], hidden };
+}
 
 export type DashboardPrefs = { order: string[]; hidden: string[] };
 
@@ -60,6 +65,7 @@ export function resolveLayout(
   features: { appointments: boolean },
 ): LayoutEntry[] {
   const available = cardsForRole(role, features);
+  if (prefs) prefs = migratePrefs(prefs);
   const byId = new Map(available.map((c) => [c.id as string, c]));
   const seen = new Set(prefs?.order ?? []);
 
