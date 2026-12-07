@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cardsForRole,
   layoutToPrefs,
+  migratePrefs,
   moveCard,
   resolveLayout,
   setCardVisible,
@@ -17,16 +18,16 @@ const visibleIds = (layout: ReturnType<typeof resolveLayout>) =>
 describe("resolveLayout", () => {
   it("uses role defaults when nothing is saved", () => {
     const admin = resolveLayout("admin", null, withAppointments);
-    // Headline figures first, then the To do summary.
-    expect(ids(admin).slice(0, 2)).toEqual(["figures", "attention"]);
-    expect(visibleIds(admin)).toEqual(expect.arrayContaining(["efficiency", "conversion"]));
-    expect(visibleIds(admin)).toContain("revenue");
+    // What's waiting on you first, the money card beside it, then the stage strip.
+    expect(ids(admin).slice(0, 2)).toEqual(["attention", "revenue"]);
+    expect(visibleIds(admin)).toEqual(expect.arrayContaining(["figures", "jobs", "efficiency", "revenue"]));
     expect(visibleIds(admin)).not.toContain("activity");
 
+    // Managers see the money card by default too; the page still hides it without Billing.
     const manager = resolveLayout("manager", null, withAppointments);
     expect(ids(manager)).not.toContain("onboarding");
     expect(ids(manager)).not.toContain("activity");
-    expect(visibleIds(manager)).not.toContain("revenue");
+    expect(visibleIds(manager)).toContain("revenue");
   });
 
   it("drops cards whose feature is off", () => {
@@ -59,6 +60,34 @@ describe("resolveLayout", () => {
   });
 });
 
+describe("layouts saved before the redesign", () => {
+  const old = ["figures", "attention", "onboarding", "jobs", "efficiency", "conversion", "schedule", "team", "revenue", "activity"];
+
+  it("merges Team load into the labour card at the first of the two positions and drops conversion", () => {
+    const layout = resolveLayout("admin", { order: ["jobs", "team", "attention", "efficiency", "conversion"], hidden: [] }, withAppointments);
+    expect(ids(layout).slice(0, 3)).toEqual(["jobs", "efficiency", "attention"]);
+    expect(ids(layout)).not.toContain("team");
+    expect(ids(layout)).not.toContain("conversion");
+    expect(ids(layout)).toHaveLength(cardsForRole("admin", withAppointments).length);
+  });
+
+  it("shows the labour card if either old card was shown, and hides it only if both were hidden", () => {
+    const vis = (hidden: string[]) =>
+      resolveLayout("admin", { order: old, hidden }, withAppointments).find((e) => e.meta.id === "efficiency")?.visible;
+    expect(vis([])).toBe(true);
+    expect(vis(["efficiency"])).toBe(true);
+    expect(vis(["team"])).toBe(true);
+    expect(vis(["efficiency", "team"])).toBe(false);
+  });
+
+  it("keeps the old card positions and visibility for the renamed cards", () => {
+    const layout = resolveLayout("admin", { order: old, hidden: ["revenue", "conversion"] }, withAppointments);
+    expect(ids(layout)).toEqual(["figures", "attention", "onboarding", "jobs", "efficiency", "schedule", "revenue", "activity"]);
+    expect(visibleIds(layout)).not.toContain("revenue");
+    expect(migratePrefs({ order: old, hidden: ["conversion"] }).hidden).toEqual([]);
+  });
+});
+
 describe("editing a layout", () => {
   it("moves cards and round-trips through prefs", () => {
     const start = resolveLayout("admin", null, withAppointments);
@@ -66,11 +95,11 @@ describe("editing a layout", () => {
     const index = ids(moved).indexOf("jobs");
     expect(index).toBe(ids(start).indexOf("jobs") - 1);
 
-    const hidden = setCardVisible(moved, "team", false);
+    const hidden = setCardVisible(moved, "efficiency", false);
     const prefs = layoutToPrefs(hidden);
-    expect(prefs.hidden).toContain("team");
+    expect(prefs.hidden).toContain("efficiency");
     expect(ids(resolveLayout("admin", prefs, withAppointments))).toEqual(ids(hidden));
-    expect(visibleIds(resolveLayout("admin", prefs, withAppointments))).not.toContain("team");
+    expect(visibleIds(resolveLayout("admin", prefs, withAppointments))).not.toContain("efficiency");
   });
 
   it("ignores moves past either end", () => {

@@ -14,7 +14,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Panel } from "./Panel";
-import { IconChip } from "./Figures";
 import { StatusPill, type StatusTone } from "./StatusPill";
 import { useFeature } from "@/hooks/useFeatureFlags";
 import { useVisibleInterval } from "@/hooks/useVisibleInterval";
@@ -77,8 +76,10 @@ export function ActivityFeed() {
     <Panel
       title="Recent activity"
       description="The last five changes across the workshop"
-      icon={<IconChip icon={History} />}
-      link={{ label: "View all", to: "/admin/activity-logs" }}
+      link={{ label: "View all activity", to: "/admin/activity-logs" }}
+      linkStyle="icon"
+      divided={false}
+      className="h-full"
     >
       {loading ? (
         <div className="space-y-3 p-5" aria-busy="true" aria-label="Loading activity">

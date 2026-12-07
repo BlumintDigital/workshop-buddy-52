@@ -10,7 +10,7 @@ test.describe("manager role", () => {
     await login(page, "MANAGER");
     await expect(page).toHaveURL(/\/manager\/dashboard/);
     await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "To do", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Waiting on you", exact: true })).toBeVisible();
   });
 
   test("manager sees the People page (their old Staff page redirects there)", async ({ page }) => {

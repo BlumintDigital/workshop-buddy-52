@@ -1,88 +1,47 @@
-import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { toast } from "sonner";
-import {
-  ArrowRight,
-  Banknote,
-  CalendarCheck,
-  CalendarDays,
-  CalendarPlus,
-  ChevronDown,
-  ChevronRight,
-  ClipboardCheck,
-  Clock,
-  Copy,
-  ExternalLink,
-  Gauge,
-  Inbox,
-  Info,
-  MoreVertical,
-  PackagePlus,
-  Plus,
-  Receipt,
-  RefreshCw,
-  Trophy,
-  UserPlus,
-  Users,
-  Wallet,
-  Wrench,
-  type LucideIcon,
-} from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis } from "recharts";
+import { useId, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { CalendarDays, CalendarPlus, CheckCircle2, ChevronDown, Clock, Info, PackagePlus, Plus, Receipt, RefreshCw, UserPlus, Users, Wrench, type LucideIcon } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AdminOnboardingChecklist } from "@/components/onboarding/AdminOnboardingChecklist";
 import { ActivityFeed } from "./ActivityFeed";
 import { CardCustomiser } from "./CardCustomiser";
 import { CardError } from "./CardError";
 import { ChartFigure } from "./ChartFigure";
-import { Figures, IconChip, MiniSplit, Sparkline, TrendBadge, type Figure } from "./Figures";
-import { Panel } from "./Panel";
-import { JobStatusPill, PriorityLabel, StatusPill } from "./StatusPill";
-import { TodoSummary } from "./TodoSummary";
+import { GoLink, Panel } from "./Panel";
+import { JobStatusPill } from "./StatusPill";
 import { useAttentionItems } from "@/hooks/useAttentionItems";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useDashboardPrefs } from "@/hooks/useDashboardPrefs";
 import { useFeature } from "@/hooks/useFeatureFlags";
 import { usePermissions } from "@/hooks/usePermissions";
-import {
-  useTodayData,
-  type OpenJob,
-  type RevenuePoint,
-  type TeamLoadEntry,
-  type TodayAppointment,
-  type TodayData,
-} from "@/hooks/useTodayData";
+import { useWorkshopSettings } from "@/hooks/useWorkshopSettings";
+import { useTodayData, type OpenJob, type TeamLoadEntry, type TodayAppointment, type TodayData } from "@/hooks/useTodayData";
 import type { CardId } from "@/lib/dashboardCards";
 import { todayIso } from "@/lib/dashboardQueries";
-import { conversionFigure, efficiencyFigure, plural, type RatioFigure, type TodoItem } from "@/lib/dashboardTodo";
+import { conversionFigure, efficiencyFigure, plural, todoHint, todoTotals, type TodoItem, type TodoSeverity } from "@/lib/dashboardTodo";
 import { useIndustry } from "@/lib/industry";
+import { projectStatusLabel } from "@/lib/projects";
 import { WEEK_HOURS } from "@/lib/shopBoard";
 import { cn } from "@/lib/utils";
 
-/** Cards that take the full width; the rest pair up two per row on large screens. */
-const WIDE: ReadonlySet<CardId> = new Set(["attention", "onboarding", "figures", "jobs", "revenue", "activity"]);
-
-function formatDue(due: string | null): { text: string; late: boolean } {
-  if (!due) return { text: "No due date", late: false };
-  const today = todayIso();
-  if (due < today) return { text: `Late · ${new Date(due).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`, late: true };
-  if (due === today) return { text: "Due today", late: false };
-  return { text: new Date(due).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }), late: false };
-}
+type Role = "admin" | "manager";
 
 const hours = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const money = (format: (n: number) => string, n: number) => format(n).replace(/\.00$/, "");
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
+function formatDue(due: string | null): { text: string; late: boolean; today: boolean } {
+  if (!due) return { text: "No due date", late: false, today: false };
+  const today = todayIso();
+  if (due < today) return { text: `Late · ${shortDate(due)}`, late: true, today: false };
+  if (due === today) return { text: "Due today", late: false, today: true };
+  return { text: new Date(due).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }), late: false, today: false };
+}
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -91,24 +50,18 @@ function initials(name: string): string {
 
 /** A person as an initials avatar; no one assigned shows a dashed placeholder. */
 function PersonAvatar({ name }: { name: string | null }) {
-  if (!name) {
-    return <span aria-hidden className="h-8 w-8 shrink-0 rounded-full border border-dashed" />;
-  }
+  if (!name) return <span aria-hidden className="h-7 w-7 shrink-0 rounded-full border-[1.5px] border-dashed border-muted-foreground/50" />;
   return (
-    <Avatar aria-hidden className="h-8 w-8">
-      <AvatarFallback className="bg-primary-soft text-xs font-medium text-primary">{initials(name)}</AvatarFallback>
+    <Avatar aria-hidden className="h-7 w-7">
+      <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary">{initials(name)}</AvatarFallback>
     </Avatar>
   );
-}
-
-function CountBadge({ n }: { n: number }) {
-  return <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">{n}</span>;
 }
 
 /** Empty state that keeps the card's shape: a muted icon, one line in bold, then what to do. */
 function EmptyState({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children?: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 px-5 py-5">
+    <div className="flex items-start gap-3 px-5 pb-5 pt-1">
       <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-dashed text-muted-foreground">
         <Icon className="h-4 w-4" />
       </span>
@@ -119,258 +72,301 @@ function EmptyState({ icon: Icon, title, children }: { icon: LucideIcon; title: 
   );
 }
 
-const inlineLink = "font-medium text-primary underline-offset-4 hover:underline";
+const inlineLink = "rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-/** The line under the page title: what To do holds, in words. */
-function Summary({ items, ready }: { items: TodoItem[]; ready: boolean }) {
-  if (!ready) return <>Here's how the workshop stands</>;
-  const total = items.reduce((sum, i) => sum + (i.count ?? 1), 0);
-  const urgent = items.filter((i) => i.severity === "danger").reduce((sum, i) => sum + (i.count ?? 1), 0);
-  if (total === 0) return <>Nothing waiting on you</>;
+/** Severity dots. The title says the state too, so colour is never the only cue. */
+const DOT: Record<TodoSeverity, string> = { danger: "bg-destructive", warning: "bg-warning", info: "bg-glow" };
+
+/** "Waiting on you": the to-do total, the urgent count, a hint about where to start, and each line as a link to its list. */
+function HeroCard({ items, isLoading, isError, onRetry }: { items: TodoItem[]; isLoading: boolean; isError: boolean; onRetry: () => void }) {
+  const { total, urgent } = todoTotals(items);
+  const hint = todoHint(items);
   return (
-    <>
-      {total} {plural(total, "thing", "things")} to do
-      {urgent > 0 && (
-        <>
-          , <span className="font-medium text-destructive">{urgent} urgent</span>
-        </>
+    // The ink card is dark in both themes, so it takes the dark theme's tokens (red, amber, focus ring).
+    <Panel title="Waiting on you" tone="ink" divided={false} className="dark flex h-full flex-col">
+      {isLoading ? (
+        <div className="grid gap-4 px-5 pb-5 md:grid-cols-2" aria-busy="true" aria-label="Loading what's waiting on you">
+          <Skeleton className="h-28 w-24 bg-white/10" />
+          <div className="space-y-2">
+            <Skeleton className="h-11 w-full bg-white/10" />
+            <Skeleton className="h-11 w-full bg-white/10" />
+            <Skeleton className="h-11 w-full bg-white/10" />
+          </div>
+        </div>
+      ) : isError ? (
+        <CardError what="what's waiting on you" onRetry={onRetry} />
+      ) : total === 0 ? (
+        <div className="flex flex-1 flex-col justify-end gap-3 px-5 pb-6 pt-2">
+          <CheckCircle2 className="h-10 w-10 text-glow" aria-hidden />
+          <p className="font-wide text-3xl leading-tight sm:text-4xl">Nothing waiting on you</p>
+          <p className="max-w-md text-sm text-muted-foreground">Overdue invoices, sign-offs, approvals and low stock show up here when they need you.</p>
+        </div>
+      ) : (
+        <div className="grid flex-1 gap-x-6 gap-y-5 px-5 pb-5 md:grid-cols-2">
+          <div className="flex min-w-0 flex-col">
+            <p className="font-wide text-[88px] leading-[0.9] sm:text-[112px]">
+              {total}
+              <span className="sr-only"> {plural(total, "thing", "things")} to do</span>
+            </p>
+            {urgent > 0 && (
+              <p className="mt-4">
+                <span className="inline-flex items-center gap-2 rounded-full bg-destructive py-1 pl-1.5 pr-3 text-sm font-semibold text-destructive-foreground">
+                  <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-black/20 px-1 text-xs tabular-nums">{urgent}</span>
+                  urgent
+                </span>
+              </p>
+            )}
+            {hint && <p className="mt-6 max-w-xs text-sm text-muted-foreground md:mt-auto md:pt-6">{hint}</p>}
+          </div>
+          <ul className="flex min-w-0 flex-col gap-2" aria-label="Waiting on you">
+            {items.map((item) => (
+              <li key={item.id}>
+                <Link
+                  to={item.to}
+                  className="flex min-h-[48px] items-center gap-3 rounded-2xl bg-white/[0.06] px-3 py-2.5 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-glow"
+                >
+                  <span aria-hidden className={cn("h-2.5 w-2.5 shrink-0 rounded-full", DOT[item.severity])} />
+                  <span className="min-w-0 flex-1 text-sm">
+                    <span className="sr-only">{item.label}: </span>
+                    {item.title}
+                  </span>
+                  {item.count !== null && <span className="font-wide text-base">{item.count}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-    </>
+    </Panel>
   );
 }
 
-function JobsCard({ jobs, total, role }: { jobs: OpenJob[]; total: number; role: "admin" | "manager" }) {
-  const logLabel = `Log a ${useIndustry().asset.singular}`;
-  const navigate = useNavigate();
-  const listPath = `/${role}/projects?status=open`;
-  const copyRef = (ref: string) => {
-    void navigator.clipboard?.writeText(ref).then(
-      () => toast.success(`Copied ${ref}`),
-      () => toast.error("Couldn't copy the reference"),
-    );
-  };
+/** "Paid in <month>": the money card. Six months of payments as bars, then what's owed. */
+function MoneyCard({ data, format, role }: { data: TodayData; format: (n: number) => string; role: Role }) {
+  const { revenueSeries: series, figures } = data;
+  const last = series[series.length - 1];
+  const previous = series[series.length - 2];
+  const max = Math.max(...series.map((p) => p.value), 1);
+  const month = new Date().toLocaleDateString(undefined, { month: "long" });
+  const delta = figures.revenueDelta;
+  const overdue = figures.overdueAmount > 0;
+  const tile =
+    "flex min-h-[64px] flex-col justify-center rounded-2xl bg-white/45 px-3.5 py-2.5 transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/5 dark:hover:bg-white/10";
   return (
     <Panel
-      title="Projects in progress"
-      icon={<IconChip icon={Wrench} />}
-      description={jobs.length > 0 ? "Open projects, soonest due first" : undefined}
-      actions={
-        <Button asChild variant="outline" size="sm" className="hidden h-9 sm:inline-flex">
-          <Link to={listPath}>View all</Link>
-        </Button>
-      }
-      footer={
-        jobs.length > 0 ? (
-          <>
-            <span className="tabular-nums">
-              Showing {jobs.length} of {total} open {plural(total, "project", "projects")}
+      title={`Paid in ${month}`}
+      description="Paid invoices, by the month they were paid"
+      tone="glow"
+      divided={false}
+      link={{ label: "View reports", to: "/reports" }}
+      linkStyle="icon"
+      className="flex h-full flex-col"
+    >
+      <div className="flex flex-1 flex-col px-5 pb-5">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="font-wide text-5xl leading-none sm:text-6xl">{money(format, last?.value ?? 0)}</span>
+          {delta !== null && previous && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-glow-panel-foreground px-2.5 py-1 text-xs font-semibold text-glow-panel">
+              <span aria-hidden>{delta >= 0 ? "▲" : "▼"}</span>
+              <span className="sr-only">{delta >= 0 ? "Up" : "Down"}</span>
+              {Math.abs(delta)}% vs {previous.label}
             </span>
-            <Link to={listPath} className={cn(inlineLink, "inline-flex min-h-[44px] items-center gap-1 sm:min-h-0")}>
-              View all projects
-              <ArrowRight className="h-4 w-4" aria-hidden />
+          )}
+        </p>
+        {delta === null && previous && <p className="mt-2 text-sm text-muted-foreground">Nothing paid in {previous.label} to compare</p>}
+        <div className="mt-auto pt-6">
+          <ChartFigure
+            label="Paid invoices for the last six months"
+            rows={series.map((p) => ({ label: p.label, value: p.value > 0 ? money(format, p.value) : "Nothing paid" }))}
+            valueHeader="Paid"
+          >
+            <div className="flex h-[118px] items-end gap-2 sm:gap-2.5">
+              {series.map((p, i) => (
+                <div
+                  key={p.label}
+                  className={cn("min-w-0 flex-1 rounded-xl", i === series.length - 1 ? "bg-glow-panel-foreground" : "bg-hatch")}
+                  style={{ height: `${Math.max(4, (p.value / max) * 100)}%` }}
+                />
+              ))}
+            </div>
+            <div className="mt-1.5 flex gap-2 text-center text-xs sm:gap-2.5">
+              {series.map((p) => (
+                <span key={p.label} className="min-w-0 flex-1 truncate">
+                  {p.label}
+                </span>
+              ))}
+            </div>
+          </ChartFigure>
+          <div className="mt-5 grid grid-cols-2 gap-2.5">
+            <Link to={`/${role}/invoices?status=sent`} className={tile}>
+              <span className="text-xs">Awaiting payment</span>
+              <span className="font-wide text-xl">{money(format, figures.awaitingPayment)}</span>
             </Link>
-          </>
-        ) : undefined
+            <Link to={`/${role}/invoices?status=overdue`} className={tile}>
+              <span className="text-xs">Overdue</span>
+              <span className={cn("font-wide text-xl", overdue && "text-destructive")}>{overdue ? money(format, figures.overdueAmount) : "None"}</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+/** Received to Ready to ship: a tile each, in order. "completed" is Ready to ship. */
+const STAGES = ["received", "evaluation", "quote", "pending", "in_progress", "review", "completed"] as const;
+
+/** "Where the work is": projects at each stage, each tile opening that stage's list. A stage with a problem turns amber and says why. */
+function StageStrip({ data, role }: { data: TodayData; role: Role }) {
+  const count = (s: string) => data.stageCounts[s]?.count ?? 0;
+  const total = STAGES.reduce((sum, s) => sum + count(s), 0);
+  const max = Math.max(...STAGES.map(count), 1);
+  const conversion = conversionFigure(data.figures.quoteConversion);
+  return (
+    <Panel
+      title="Where the work is"
+      description={`Projects by stage, Received to Ready to ship · ${total} in all`}
+      divided={false}
+      link={{ label: "View all open projects", to: `/${role}/projects?status=open` }}
+      linkStyle="icon"
+    >
+      <ul className="grid grid-cols-2 gap-2 px-5 pb-5 sm:grid-cols-4 lg:grid-cols-7">
+        {STAGES.map((status) => {
+          const n = count(status);
+          const late = data.stageCounts[status]?.late ?? 0;
+          const problem =
+            status === "quote" && data.figures.staleQuotes > 0
+              ? { text: `${data.figures.staleQuotes} with no reply`, tone: "text-warning" }
+              : status === "in_progress" && late > 0
+                ? { text: `${late} past due`, tone: "text-destructive" }
+                : null;
+          return (
+            <li key={status} className="min-w-0">
+              <Link
+                to={`/${role}/projects?status=${status}`}
+                className={cn(
+                  "flex h-full min-h-[118px] flex-col gap-0.5 rounded-2xl px-3.5 pb-3 pt-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  problem ? "bg-warning-soft hover:bg-warning-soft/70" : "bg-surface hover:bg-secondary",
+                )}
+              >
+                <span className="text-[13px] text-muted-foreground">{projectStatusLabel(status)}</span>
+                <span className="font-wide text-[40px] leading-[1.05]">
+                  {n}
+                  <span className="sr-only"> {plural(n, "project", "projects")}</span>
+                </span>
+                {problem && <span className={cn("text-xs font-semibold", problem.tone)}>{problem.text}</span>}
+                {status === "quote" && conversion.value && <span className="text-xs text-muted-foreground">{conversion.value} approved, 90 days</span>}
+                <span aria-hidden className="mt-auto block h-2 overflow-hidden rounded-full bg-hatch">
+                  <span className={cn("block h-full rounded-full", problem ? "bg-warning" : "bg-primary")} style={{ width: `${(n / max) * 100}%` }} />
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
+
+type JobView = "due" | "priority" | "mine";
+
+const VIEW_LINE: Record<JobView, string> = {
+  due: "Open projects, soonest due first",
+  priority: "Open projects, urgent first",
+  mine: "Projects you lead, soonest due first",
+};
+
+/** "Due soonest": six open projects as a list, by due date, by priority or just the ones you lead. */
+function JobsCard({ data, role }: { data: TodayData; role: Role }) {
+  const [view, setView] = useState<JobView>("due");
+  const logLabel = `Log a ${useIndustry().asset.singular}`;
+  const jobs: OpenJob[] = view === "due" ? data.openJobs : view === "priority" ? data.priorityJobs : data.myJobs;
+  const listPath = `/${role}/projects?status=${view === "mine" ? "mine" : "open"}`;
+  return (
+    <Panel
+      title="Due soonest"
+      description={VIEW_LINE[view]}
+      divided={false}
+      className="h-full"
+      actions={
+        <>
+          <Tabs value={view} onValueChange={(v) => setView(v as JobView)}>
+            <TabsList variant="pill" aria-label="Which projects">
+              <TabsTrigger value="due">Due</TabsTrigger>
+              <TabsTrigger value="priority">Priority</TabsTrigger>
+              <TabsTrigger value="mine">Mine</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <GoLink to={listPath} label={view === "mine" ? "View all your projects" : "View all open projects"} className="hidden sm:inline-flex" />
+        </>
       }
     >
       {jobs.length === 0 ? (
-        <EmptyState icon={Wrench} title="No open projects">
-          <Link to="/reception" className={inlineLink}>
-            {logLabel}
-          </Link>{" "}
-          when work comes in.
-        </EmptyState>
+        view === "mine" ? (
+          <EmptyState icon={Wrench} title="You don't lead any open projects">
+            Projects where you are the lead show here.
+          </EmptyState>
+        ) : (
+          <EmptyState icon={Wrench} title="No open projects">
+            <Link to="/reception" className={inlineLink}>
+              {logLabel}
+            </Link>{" "}
+            when work comes in.
+          </EmptyState>
+        )
       ) : (
-        <>
-          {/* Phones: a stacked list, every row opens the project. */}
-          <ul className="divide-y sm:hidden">
-            {jobs.map((job) => {
-              const due = formatDue(job.due_date);
-              return (
-                <li key={job.id}>
+        <ul className="px-3 pb-3">
+          {jobs.map((job) => {
+            const due = formatDue(job.due_date);
+            const dueClass = due.late ? "font-semibold text-destructive" : due.today ? "font-semibold text-foreground" : "text-muted-foreground";
+            return (
+              <li
+                key={job.id}
+                className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-2xl border-t px-2 py-3 transition-colors first:border-t-0 focus-within:bg-surface hover:bg-surface sm:grid-cols-[minmax(0,1fr)_10rem_8.5rem_6.5rem_2.25rem]"
+              >
+                <div className="min-w-0">
+                  {/* The title is the row's one link; it stretches over the whole row. */}
                   <Link
                     to={`/projects/${job.id}`}
-                    className="flex min-h-[64px] items-center gap-3 px-5 py-3 transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="block truncate text-sm font-semibold after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
                   >
-                    <PersonAvatar name={job.assignee} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{job.title}</span>
-                      <span className={cn("block truncate text-xs", due.late ? "font-medium text-destructive" : "text-muted-foreground")}>
-                        <span className="font-mono text-muted-foreground">{job.ref}</span> · {due.text}
-                      </span>
-                    </span>
-                    <JobStatusPill status={job.status} />
+                    {job.title}
                   </Link>
-                </li>
-              );
-            })}
-          </ul>
-          {/* Wider screens: a proper table with avatars, status badges and row actions. */}
-          <div className="hidden sm:block">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/40 hover:bg-muted/40">
-                  <TableHead className="h-10 pl-5">Project</TableHead>
-                  <TableHead className="h-10">Lead</TableHead>
-                  <TableHead className="h-10">Status</TableHead>
-                  <TableHead className="hidden h-10 lg:table-cell">Priority</TableHead>
-                  <TableHead className="h-10 text-right">Due</TableHead>
-                  <TableHead className="h-10 w-14 pr-5">
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {jobs.map((job) => {
-                  const due = formatDue(job.due_date);
-                  return (
-                    <TableRow
-                      key={job.id}
-                      className="cursor-pointer"
-                      onClick={(e) => {
-                        // The title is the real link; the rest of the row is a shortcut for the mouse.
-                        if ((e.target as HTMLElement).closest("a,button,[role=menuitem]")) return;
-                        navigate(`/projects/${job.id}`);
-                      }}
-                    >
-                      <TableCell className="max-w-0 py-3 pl-5">
-                        <Link
-                          to={`/projects/${job.id}`}
-                          className="block truncate font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {job.title}
-                        </Link>
-                        <span className="block font-mono text-xs text-muted-foreground">{job.ref}</span>
-                      </TableCell>
-                      <TableCell className="w-[13rem] py-3">
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <PersonAvatar name={job.assignee} />
-                          <span className={cn("truncate", !job.assignee && "text-muted-foreground")}>{job.assignee ?? "No lead"}</span>
-                        </span>
-                      </TableCell>
-                      <TableCell className="w-[9.5rem] py-3">
-                        <JobStatusPill status={job.status} />
-                      </TableCell>
-                      <TableCell className="hidden w-[7rem] py-3 lg:table-cell">
-                        <PriorityLabel priority={job.priority ?? "normal"} />
-                      </TableCell>
-                      <TableCell className="w-[8.5rem] whitespace-nowrap py-3 text-right tabular-nums">
-                        {due.late ? (
-                          <StatusPill tone="danger">{due.text}</StatusPill>
-                        ) : (
-                          <span className={cn(due.text === "Due today" ? "font-medium text-foreground" : "text-muted-foreground")}>{due.text}</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="py-3 pr-4 text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground" aria-label={`Actions for ${job.title}`}>
-                              <MoreVertical />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem asChild>
-                              <Link to={`/projects/${job.id}`}>
-                                <ExternalLink className="mr-2 h-4 w-4" />
-                                Open project
-                              </Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => copyRef(job.ref)}>
-                              <Copy className="mr-2 h-4 w-4" />
-                              Copy reference
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </>
-      )}
-    </Panel>
-  );
-}
-
-function ScheduleCard({ appointments, role }: { appointments: TodayAppointment[]; role: "admin" | "manager" }) {
-  return (
-    <Panel
-      title="Today's appointments"
-      icon={<IconChip icon={CalendarDays} />}
-      badge={appointments.length > 0 ? <CountBadge n={appointments.length} /> : undefined}
-      link={{ label: "Calendar", to: `/${role}/calendar` }}
-      className="h-full"
-    >
-      {appointments.length === 0 ? (
-        <EmptyState icon={CalendarDays} title="Nothing booked for today">
-          <Link to={`/${role}/appointments`} className={inlineLink}>
-            Book an appointment
-          </Link>
-        </EmptyState>
-      ) : (
-        <ul className="divide-y">
-          {appointments.map((a) => (
-            <li key={a.id}>
-              <Link
-                to={`/appointments/${a.id}`}
-                className="flex min-h-[60px] items-center gap-3.5 px-5 py-2.5 transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                <span className="flex h-10 w-14 shrink-0 items-center justify-center rounded-lg border bg-muted/40 text-sm font-semibold tabular-nums">
-                  {(a.appointment_time || "").slice(0, 5)}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{a.title || "Appointment"}</span>
-                  {a.duration_minutes ? (
-                    <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
-                      <Clock className="h-3 w-3" aria-hidden />
-                      {a.duration_minutes} min
+                  <span className="block truncate text-xs text-muted-foreground">
+                    <span className="font-mono">{job.ref}</span>
+                    <span className="sm:hidden">
+                      {" · "}
+                      {job.assignee ?? "No lead"}
+                      {" · "}
+                      <span className={dueClass}>{due.text}</span>
                     </span>
-                  ) : null}
+                  </span>
+                </div>
+                <span className="hidden min-w-0 items-center gap-2 text-sm text-muted-foreground sm:flex">
+                  <PersonAvatar name={job.assignee} />
+                  <span className="truncate">{job.assignee ?? "No lead"}</span>
                 </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-              </Link>
-            </li>
-          ))}
+                <span>
+                  <JobStatusPill status={job.status} />
+                </span>
+                <span className={cn("hidden whitespace-nowrap text-right text-sm sm:block", dueClass)}>{due.text}</span>
+                <span aria-hidden className="hidden h-9 w-9 items-center justify-center justify-self-end rounded-full border text-foreground sm:flex">
+                  <ArrowUpRightIcon />
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </Panel>
   );
 }
 
-/** Team load in three lines (simplicity audit S4); the Workshop board has the detail. */
-function TeamCard({ team }: { team: TeamLoadEntry[] }) {
-  const tasks = team.reduce((s, t) => s + t.tasks, 0);
-  const left = team.reduce((s, t) => s + t.remaining_hours, 0);
-  const logged = team.reduce((s, t) => s + t.logged_hours, 0);
-  const busy = team.filter((t) => t.tasks > 0).length;
-  const over = team.filter((t) => t.remaining_hours > WEEK_HOURS).length;
+function ArrowUpRightIcon() {
   return (
-    <Panel title="Team load" icon={<IconChip icon={Users} />} link={{ label: "Open the board", to: "/board" }} className="h-full">
-      {team.length === 0 ? (
-        <EmptyState icon={Users} title="No load to show yet">
-          No hours logged this week and no open tasks assigned. Give people tasks on a project or on the Workshop board.
-        </EmptyState>
-      ) : (
-        <ul className="space-y-2 px-5 py-4 text-sm">
-          <li>
-            <span className="font-semibold tabular-nums">{tasks} {plural(tasks, "open task", "open tasks")}</span>
-            <span className="text-muted-foreground">
-              {" "}
-              across {busy} {plural(busy, "person", "people")}
-              {left > 0 ? `, ${hours(left)} h left` : ""}
-            </span>
-          </li>
-          <li className={cn(over > 0 && "font-medium text-warning")}>
-            {over > 0 ? `${over} ${plural(over, "person", "people")} with more than a week of work` : "Nobody has more than a week of work"}
-          </li>
-          <li className="text-muted-foreground">
-            <span className="font-semibold tabular-nums text-foreground">{hours(logged)} h</span> logged this week
-          </li>
-        </ul>
-      )}
-    </Panel>
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 17 17 7M8 7h9v9" />
+    </svg>
   );
 }
 
@@ -378,7 +374,7 @@ function HowItWorks({ title, how }: { title: string; how: string }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground" aria-label={`How ${title.toLowerCase()} is worked out`}>
+        <Button variant="ghost" size="icon" className="h-11 w-11 rounded-full text-muted-foreground" aria-label={`How ${title.toLowerCase()} is worked out`}>
           <Info />
         </Button>
       </PopoverTrigger>
@@ -390,193 +386,178 @@ function HowItWorks({ title, how }: { title: string; how: string }) {
   );
 }
 
-/**
- * A ratio with its working: the percentage, a meter, and the counts behind it. With nothing to divide,
- * the card stays short and says why.
- */
-function RatioCard({ title, icon, figure, pct, how }: { title: string; icon: LucideIcon; figure: RatioFigure; pct: number | null; how: string }) {
+const LABOUR_HOW =
+  "Hours technicians logged on projects this week, divided by the hours available: 7.5 hours a working day for each active technician. Shoplane doesn't record clock-in times, so this uses a standard day. Each bar is the estimated work left on that person's open tasks; a full bar is a week (37.5 hours).";
+
+/** Half-ring gauge: brand arc over a hatched track. */
+function Gauge({ pct }: { pct: number }) {
+  const id = `hatch-${useId().replace(/:/g, "")}`;
+  const arc = "M16 100 A84 84 0 0 1 184 100";
+  const value = Math.min(100, Math.max(0, pct));
   return (
-    <Panel title={title} icon={<IconChip icon={icon} />} actions={<HowItWorks title={title} how={how} />} divided={false} className="flex h-full flex-col">
-      <div className="mt-auto px-5 pb-5 pt-1">
-        {figure.value ? (
-          <>
-            <p className="text-[2rem] font-semibold leading-none tabular-nums tracking-tight">{figure.value}</p>
-            <span className="mt-4 block h-2 overflow-hidden rounded-full bg-secondary" aria-hidden>
-              <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, pct ?? 0))}%` }} />
-            </span>
-            <p className="mt-2 text-sm text-muted-foreground">{figure.detail}</p>
-          </>
+    <svg viewBox="0 0 200 112" className="w-full" aria-hidden>
+      <defs>
+        <pattern id={id} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="1.5" height="6" className="fill-muted-foreground" opacity="0.55" />
+        </pattern>
+      </defs>
+      <path d={arc} fill="none" stroke={`url(#${id})`} strokeWidth="20" strokeLinecap="round" />
+      {value > 0 && <path d={arc} fill="none" className="stroke-primary" strokeWidth="20" strokeLinecap="round" pathLength={100} strokeDasharray={`${value} 100`} />}
+    </svg>
+  );
+}
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
+
+/** "Labour this week": efficiency as a gauge, then the work left per person. Anyone over a week turns red. */
+function LabourCard({ data }: { data: TodayData }) {
+  const e = data.figures.efficiency;
+  const figure = efficiencyFigure(e);
+  const team = data.teamLoad;
+  const shown = team.slice(0, 5);
+  const over = team.filter((t) => t.remaining_hours > WEEK_HOURS);
+  return (
+    <Panel
+      title="Labour this week"
+      description="Hours logged ÷ hours available"
+      divided={false}
+      actions={
+        <>
+          <HowItWorks title="Labour this week" how={LABOUR_HOW} />
+          <GoLink to="/board" label="Open the board" />
+        </>
+      }
+      className="flex h-full flex-col"
+    >
+      <div className="flex flex-1 flex-col px-5 pb-5">
+        <div className="relative mx-auto w-full max-w-[280px]">
+          <Gauge pct={figure.value ? (e.pct ?? 0) : 0} />
+          <div className="absolute inset-x-0 bottom-1 text-center">
+            {figure.value ? (
+              <>
+                <p className="font-wide text-5xl leading-none">{figure.value}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {hours(e.logged_hours)} of {hours(e.available_hours)} h
+                </p>
+              </>
+            ) : (
+              <p className="mx-auto max-w-[180px] text-sm text-muted-foreground">{figure.detail}</p>
+            )}
+          </div>
+        </div>
+        {team.length === 0 ? (
+          <p className="mt-5 text-sm text-muted-foreground">No open tasks assigned and no hours logged this week. Give people tasks on a project or on the Workshop board.</p>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">No figure yet.</span> {figure.detail}.
-            </p>
-            {/* An empty track where the meter will be, so the pair of cards still lines up. */}
-            <span className="mt-4 block h-2 rounded-full border border-dashed" aria-hidden />
+            <p className="mt-5 text-xs text-muted-foreground">Work left on open tasks</p>
+            <ul className="mt-2 space-y-2.5">
+              {shown.map((t) => (
+                <PersonLoad key={t.id} person={t} />
+              ))}
+            </ul>
+            {team.length > shown.length && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                and {team.length - shown.length} more on the{" "}
+                <Link to="/board" className={inlineLink}>
+                  board
+                </Link>
+              </p>
+            )}
           </>
         )}
+        <p className="mt-4 flex items-start gap-2.5 rounded-2xl bg-surface p-3 text-sm text-muted-foreground lg:mt-auto">
+          <Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>
+            {over.length === 0 ? (
+              <span className="font-medium text-foreground">Nobody has more than a week of work.</span>
+            ) : (
+              <>
+                <span className="font-medium text-foreground">
+                  {over.length === 1 ? `${firstName(over[0].name)} has` : `${over.length} people have`} more than a week of work.
+                </span>{" "}
+                <Link to="/board" className={inlineLink}>
+                  Move a task on the board
+                </Link>
+                .
+              </>
+            )}
+          </span>
+        </p>
       </div>
     </Panel>
   );
 }
 
-const money = (format: (n: number) => string, n: number) => format(n).replace(/\.00$/, "");
-
-/** Short money for bar labels: "£1.2k", "£12k", "£840". */
-function compactMoney(format: (n: number) => string, n: number): string {
-  if (n < 1000) return money(format, n);
-  const k = n / 1000;
-  const symbol = format(0).replace(/[\d.,\s]/g, "");
-  return `${symbol}${k >= 10 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, "")}k`;
+function PersonLoad({ person }: { person: TeamLoadEntry }) {
+  const over = person.remaining_hours > WEEK_HOURS;
+  return (
+    <li className="grid grid-cols-[5.5rem_minmax(0,1fr)_3.25rem] items-center gap-2.5 text-[13px]">
+      <span className="truncate text-muted-foreground">{person.name}</span>
+      <span aria-hidden className="block h-2.5 overflow-hidden rounded-full bg-hatch">
+        <span
+          className={cn("block h-full rounded-full", over ? "bg-destructive" : "bg-foreground")}
+          style={{ width: `${Math.min(100, (person.remaining_hours / WEEK_HOURS) * 100)}%` }}
+        />
+      </span>
+      <span className={cn("text-right font-semibold tabular-nums", over && "text-destructive")}>
+        {hours(person.remaining_hours)} h<span className="sr-only"> of work left{over ? ", more than a week" : ""}</span>
+      </span>
+    </li>
+  );
 }
 
-const revenueConfig = {
-  value: { label: "Paid", color: "hsl(var(--primary))" },
-} satisfies ChartConfig;
-
-type Range = "3" | "6";
-
-function RevenueCard({ series, format }: { series: RevenuePoint[]; format: (n: number) => string }) {
-  const [range, setRange] = useState<Range>("6");
-  const shown = series.slice(-Number(range));
-  const last = series[series.length - 1];
-  const previous = series[series.length - 2];
-  const total = shown.reduce((sum, p) => sum + p.value, 0);
-  const best = shown.reduce((b, p) => (p.value > b.value ? p : b), shown[0] ?? { label: "", value: 0 });
-  const delta = previous && previous.value > 0 ? Math.round(((last.value - previous.value) / previous.value) * 100) : null;
-  const data = shown.map((p, i) => ({ ...p, current: i === shown.length - 1 }));
-
+function ScheduleCard({ appointments, role }: { appointments: TodayAppointment[]; role: Role }) {
   return (
     <Panel
-      title="Revenue"
-      icon={<IconChip icon={Banknote} />}
-      description="Paid invoices, by the month they were paid"
-      footer={
-        <>
-          <span aria-hidden />
-          <Link to="/reports" className={cn(inlineLink, "inline-flex min-h-[44px] items-center gap-1 sm:min-h-0")}>
-            View reports
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
-        </>
-      }
+      title="Today's appointments"
+      description={appointments.length > 0 ? `${appointments.length} booked` : undefined}
+      link={{ label: "Open the calendar", to: `/${role}/calendar` }}
+      linkStyle="icon"
       divided={false}
       className="h-full"
     >
-      {series.every((p) => p.value === 0) ? (
-        <EmptyState icon={Banknote} title="Nothing paid in the last six months">
-          Paid invoices show here by the month they were paid.
+      {appointments.length === 0 ? (
+        <EmptyState icon={CalendarDays} title="Nothing booked for today">
+          <Link to={`/${role}/appointments`} className={inlineLink}>
+            Book an appointment
+          </Link>
         </EmptyState>
       ) : (
-        <div className="grid gap-6 px-5 pb-5 lg:grid-cols-[minmax(0,1fr)_15rem]">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="text-[2rem] font-semibold leading-none tabular-nums tracking-tight">{money(format, last.value)}</span>
-                  {delta !== null && (
-                    <TrendBadge
-                      text={`${Math.abs(delta)}% vs ${previous.label}`}
-                      direction={delta >= 0 ? "up" : "down"}
-                      tone={delta >= 0 ? "good" : "bad"}
-                    />
-                  )}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">Paid so far in {last.label}</p>
-              </div>
-              <Tabs value={range} onValueChange={(v) => setRange(v as Range)}>
-                <TabsList className="h-9" aria-label="Revenue range">
-                  <TabsTrigger value="3" className="h-7 px-2.5 text-xs">
-                    3 months
-                  </TabsTrigger>
-                  <TabsTrigger value="6" className="h-7 px-2.5 text-xs">
-                    6 months
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-            <ChartFigure
-              label={`Paid revenue for the last ${range} months`}
-              rows={shown.map((p) => ({ label: p.label, value: p.value > 0 ? money(format, p.value) : "Nothing paid" }))}
-              valueHeader="Paid"
-            >
-              <ChartContainer config={revenueConfig} className="mt-4 aspect-auto h-52 w-full">
-                <BarChart data={data} margin={{ top: 22, right: 4, bottom: 0, left: 4 }} barCategoryGap="22%">
-                  <CartesianGrid vertical={false} strokeDasharray="4 4" />
-                  <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={10} />
-                  <ChartTooltip
-                    cursor={false}
-                    content={
-                      <ChartTooltipContent
-                        hideIndicator
-                        formatter={(v) => <span className="font-medium tabular-nums">{money(format, Number(v))}</span>}
-                      />
-                    }
-                  />
-                  <Bar dataKey="value" radius={[6, 6, 2, 2]} minPointSize={2} maxBarSize={72} isAnimationActive={false}>
-                    {data.map((d) => (
-                      <Cell key={d.label} fill={d.current ? "var(--color-value)" : "hsl(var(--primary) / 0.22)"} />
-                    ))}
-                    <LabelList
-                      dataKey="value"
-                      position="top"
-                      offset={8}
-                      className="fill-muted-foreground text-xs tabular-nums"
-                      formatter={(v: number) => (v > 0 ? compactMoney(format, v) : "")}
-                    />
-                  </Bar>
-                </BarChart>
-              </ChartContainer>
-            </ChartFigure>
-          </div>
-          <dl className="grid content-start gap-3 sm:grid-cols-3 lg:grid-cols-1 lg:border-l lg:pl-6">
-            <RevenueStat icon={Banknote} label={`Total, last ${range} months`} value={money(format, total)} />
-            <RevenueStat
-              icon={Trophy}
-              label="Best month"
-              value={best.value > 0 ? money(format, best.value) : "None yet"}
-              sub={best.value > 0 ? best.label : undefined}
-            />
-            <RevenueStat
-              icon={CalendarDays}
-              label={`Paid in ${previous?.label ?? "last month"}`}
-              value={previous && previous.value > 0 ? money(format, previous.value) : "Nothing"}
-            />
-          </dl>
-        </div>
+        <ul className="space-y-2 px-5 pb-5">
+          {appointments.map((a) => (
+            <li key={a.id}>
+              <Link
+                to={`/appointments/${a.id}`}
+                className="flex min-h-[56px] items-center gap-3.5 rounded-2xl bg-surface px-3 py-2 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="font-wide w-14 shrink-0 text-base">{(a.appointment_time || "").slice(0, 5)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{a.title || "Appointment"}</span>
+                  {a.duration_minutes ? (
+                    <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+                      <Clock className="h-3 w-3" aria-hidden />
+                      {a.duration_minutes} min
+                    </span>
+                  ) : null}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </Panel>
   );
 }
 
-function RevenueStat({ icon, label, value, sub }: { icon: LucideIcon; label: string; value: string; sub?: string }) {
-  return (
-    // dt and dd sit directly in the div under <dl>, as screen readers expect; the icon spans both rows.
-    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 rounded-lg border px-3 py-2.5">
-      <IconChip icon={icon} className="row-span-2 h-8 w-8 rounded-md" />
-      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-      <dd className="truncate text-base font-semibold tabular-nums">
-        {value}
-        {sub && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{sub}</span>}
-      </dd>
-    </div>
-  );
-}
+const pill = "h-11 rounded-full px-5 font-semibold";
 
-const EFFICIENCY_HOW =
-  "Hours technicians logged on projects this week, divided by the hours available: 7.5 hours a working day for each active technician. Shoplane doesn't record clock-in times, so this uses a standard day.";
-const CONVERSION_HOW = "Quotes approved, divided by quotes approved or declined in the last 90 days. Change requests aren't counted.";
-
-interface TodayDashboardProps {
-  role: "admin" | "manager";
-}
-
-/** The admin and manager home screen: headline figures, what's waiting, then the day's work. Cards are user-configurable. */
-export function TodayDashboard({ role }: TodayDashboardProps) {
+/** The admin and manager home screen: what's waiting, the money, where the work is, then the day's work. Cards are user-configurable. */
+export function TodayDashboard({ role }: { role: Role }) {
   const logLabel = `Log a ${useIndustry().asset.singular}`;
   const appointmentsEnabled = useFeature("appointments");
   const { format } = useCurrency();
   const { has } = usePermissions();
+  const workshop = useWorkshopSettings().data?.workshop_name;
   const canSeeMoney = has("billing");
   const attention = useAttentionItems();
   const today = useTodayData({ appointmentsEnabled });
@@ -591,165 +572,87 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
   const withData = (what: string, skeleton: string, render: (data: TodayData) => ReactNode): ReactNode => {
     if (today.isError) {
       return (
-        <div className="rounded-xl border bg-card shadow-sm">
+        <div className="rounded-3xl bg-card">
           <CardError what={what} onRetry={refresh} />
         </div>
       );
     }
-    if (!today.data) return <Skeleton className={cn("w-full rounded-xl", skeleton)} aria-label={`Loading ${what}`} />;
+    if (!today.data) return <Skeleton className={cn("h-full w-full rounded-3xl", skeleton)} aria-label={`Loading ${what}`} />;
     return render(today.data);
   };
 
-  const figureItems = ({ figures, revenueSeries }: TodayData): Figure[] => {
-    const previousMonth = revenueSeries[revenueSeries.length - 2]?.label ?? "last month";
-    return [
-      {
-        label: "Open projects",
-        icon: Wrench,
-        value: String(figures.openProjects),
-        detail: figures.dueToday > 0 ? `${figures.dueToday} due today or late` : "None due today",
-        detailTone: figures.dueToday > 0 ? "bad" : "default",
-        to: `/${role}/projects?status=open`,
-      },
-      {
-        label: "Intake",
-        icon: Inbox,
-        value: String(figures.intake),
-        detail: "Received, being checked or quoted",
-        to: `/${role}/projects?status=intake`,
-      },
-      ...(canSeeMoney
-        ? [
-            {
-              label: "Awaiting payment",
-              icon: Wallet,
-              value: format(figures.awaitingPayment),
-              detail: figures.overdueAmount > 0 ? `${format(figures.overdueAmount)} overdue` : "Nothing overdue",
-              detailTone: figures.overdueAmount > 0 ? ("bad" as const) : ("default" as const),
-              chart: figures.overdueAmount > 0 ? <MiniSplit part={figures.overdueAmount} whole={figures.awaitingPayment} /> : undefined,
-              to: figures.overdueAmount > 0 ? `/${role}/invoices?status=overdue` : `/${role}/invoices`,
-            },
-          ]
-        : []),
-      ...(role === "admin" && canSeeMoney
-        ? [
-            {
-              label: `Revenue, ${new Date().toLocaleDateString(undefined, { month: "long" })}`,
-              icon: Banknote,
-              value: format(figures.revenueMonth),
-              delta:
-                figures.revenueDelta === null
-                  ? undefined
-                  : {
-                      text: `${Math.abs(figures.revenueDelta)}% vs ${previousMonth}`,
-                      direction: figures.revenueDelta >= 0 ? ("up" as const) : ("down" as const),
-                      tone: figures.revenueDelta >= 0 ? ("good" as const) : ("bad" as const),
-                    },
-              detail: figures.revenueDelta === null ? `Nothing paid in ${previousMonth} to compare` : undefined,
-              chart: <Sparkline id="revenue" values={revenueSeries.map((p) => p.value)} />,
-              to: "/reports",
-            },
-          ]
-        : [
-            {
-              label: "In quality check",
-              icon: ClipboardCheck,
-              value: String(figures.inReview),
-              detail: figures.inReview > 0 ? "Waiting for sign-off" : "Nothing waiting",
-              to: `/${role}/projects?status=review`,
-            },
-          ]),
-      ...(appointmentsEnabled
-        ? [
-            {
-              label: "Appointments today",
-              icon: CalendarCheck,
-              value: String(figures.appointmentsToday),
-              detail: figures.appointmentsToday > 0 ? "See today's list below" : "Nothing booked",
-              to: `/${role}/calendar`,
-            },
-          ]
-        : []),
-    ];
+  // Money stays hidden from anyone without Billing.
+  const visible = prefs.layout.filter((e) => e.visible && (e.meta.id !== "revenue" || canSeeMoney));
+  const shown = new Set(visible.map((e) => e.meta.id));
+
+  // A 12-column grid on large screens: hero 7 + money 5, the strip full width, due soonest 8 +
+  // labour 4, the rest two-up. A card without its partner takes the full width.
+  const span = (id: CardId): string => {
+    switch (id) {
+      case "attention":
+        return shown.has("revenue") ? "lg:col-span-7" : "lg:col-span-12";
+      case "revenue":
+        return "lg:col-span-5";
+      case "jobs":
+        return shown.has("efficiency") ? "lg:col-span-8" : "lg:col-span-12";
+      case "efficiency":
+        return shown.has("jobs") ? "lg:col-span-4" : "lg:col-span-6";
+      case "figures":
+      case "onboarding":
+        return "lg:col-span-12";
+      default:
+        return "lg:col-span-6";
+    }
   };
 
   const renderCard = (id: CardId): ReactNode => {
     switch (id) {
       case "attention":
-        return <TodoSummary items={attention.items} isLoading={attention.isLoading} isError={attention.isError} onRetry={refresh} />;
+        return <HeroCard items={attention.items} isLoading={attention.isLoading} isError={attention.isError} onRetry={refresh} />;
+      case "revenue":
+        return withData("the money", "h-[420px]", (d) => <MoneyCard data={d} format={format} role={role} />);
       case "onboarding":
         return <AdminOnboardingChecklist />;
       case "figures":
-        return withData("the figures", "h-[148px]", (d) => <Figures items={figureItems(d)} />);
+        return withData("where the work is", "h-[220px]", (d) => <StageStrip data={d} role={role} />);
       case "jobs":
-        return withData("open projects", "h-64", (d) => <JobsCard jobs={d.openJobs} total={d.figures.openProjects} role={role} />);
+        return withData("due soonest", "h-[420px]", (d) => <JobsCard data={d} role={role} />);
       case "efficiency":
-        return withData("labour efficiency", "h-32", (d) => (
-          <RatioCard
-            title="Labour efficiency"
-            icon={Gauge}
-            figure={efficiencyFigure(d.figures.efficiency)}
-            pct={d.figures.efficiency.pct}
-            how={EFFICIENCY_HOW}
-          />
-        ));
-      case "conversion":
-        return withData("quote conversion", "h-32", (d) => (
-          <RatioCard
-            title="Quote conversion"
-            icon={Receipt}
-            figure={conversionFigure(d.figures.quoteConversion)}
-            pct={d.figures.quoteConversion.pct}
-            how={CONVERSION_HOW}
-          />
-        ));
+        return withData("labour this week", "h-[420px]", (d) => <LabourCard data={d} />);
       case "schedule":
         return withData("today's appointments", "h-48", (d) => <ScheduleCard appointments={d.appointments} role={role} />);
-      case "team":
-        return withData("team load", "h-48", (d) => <TeamCard team={d.teamLoad} />);
-      case "revenue":
-        // Money stays hidden from anyone without Billing.
-        return canSeeMoney ? withData("revenue", "h-64", (d) => <RevenueCard series={d.revenueSeries} format={format} />) : null;
       case "activity":
         return <ActivityFeed />;
     }
   };
 
-  const visible = prefs.layout.filter((e) => e.visible);
-
   return (
-    <div className="mx-auto min-w-0 max-w-6xl space-y-6 lg:space-y-8">
+    <div className="mx-auto min-w-0 max-w-screen-2xl space-y-4 lg:space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
         <div className="min-w-0">
-          <p className="mb-2 inline-flex items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs font-medium text-muted-foreground shadow-sm">
-            <CalendarDays className="h-3.5 w-3.5" aria-hidden />
-            {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Today</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">
-            <Summary items={attention.items} ready={!attention.isLoading && !attention.isError} />
+          <h1 className="font-wide text-[40px] leading-none sm:text-[44px]">Today</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+            {workshop ? ` · ${workshop}` : ""}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="hidden h-10 px-4 sm:inline-flex">
-            <Link to="/reception">
-              <PackagePlus />
-              {logLabel}
-            </Link>
-          </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
             onClick={refresh}
             disabled={today.isFetching}
             aria-label="Refresh dashboard"
-            className="h-10 w-10"
+            className="h-11 w-11 rounded-full bg-card hover:bg-card/70"
           >
-            <RefreshCw className={cn(today.isFetching && "animate-spin")} />
+            <RefreshCw className={cn(today.isFetching && "motion-safe:animate-spin")} />
+          </Button>
+          <Button asChild variant="ghost" className={cn(pill, "hidden bg-card hover:bg-card/70 sm:inline-flex")}>
+            <Link to="/reception">{logLabel}</Link>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" className="h-10 px-4">
+              <Button className={cn(pill, "bg-ink text-ink-foreground hover:bg-ink/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90")}>
                 <Plus />
                 New
                 <ChevronDown />
@@ -757,19 +660,31 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem asChild className="min-h-[44px]">
-                <Link to="/reception"><PackagePlus className="mr-2 h-4 w-4" />{logLabel}</Link>
+                <Link to="/reception">
+                  <PackagePlus className="mr-2 h-4 w-4" />
+                  {logLabel}
+                </Link>
               </DropdownMenuItem>
               {appointmentsEnabled && (
                 <DropdownMenuItem asChild className="min-h-[44px]">
-                  <Link to={`/${role}/appointments`}><CalendarPlus className="mr-2 h-4 w-4" />Appointment</Link>
+                  <Link to={`/${role}/appointments`}>
+                    <CalendarPlus className="mr-2 h-4 w-4" />
+                    Appointment
+                  </Link>
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem asChild className="min-h-[44px]">
-                <Link to="/invoices/new"><Receipt className="mr-2 h-4 w-4" />Invoice</Link>
+                <Link to="/invoices/new">
+                  <Receipt className="mr-2 h-4 w-4" />
+                  Invoice
+                </Link>
               </DropdownMenuItem>
               {role === "admin" && (
                 <DropdownMenuItem asChild className="min-h-[44px]">
-                  <Link to="/admin/clients"><UserPlus className="mr-2 h-4 w-4" />Client</Link>
+                  <Link to="/admin/clients">
+                    <UserPlus className="mr-2 h-4 w-4" />
+                    Client
+                  </Link>
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -777,21 +692,16 @@ export function TodayDashboard({ role }: TodayDashboardProps) {
         </div>
       </header>
 
-      <div className="grid grid-flow-row-dense grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+      <div className="grid grid-flow-row-dense grid-cols-1 gap-4 lg:grid-cols-12">
         {visible.map(({ meta }) => (
-          <div key={meta.id} className={cn("min-w-0 empty:hidden", WIDE.has(meta.id) && "lg:col-span-2")}>
+          <div key={meta.id} className={cn("min-w-0 empty:hidden", span(meta.id))}>
             {renderCard(meta.id)}
           </div>
         ))}
       </div>
 
       <div className="flex justify-center">
-        <CardCustomiser
-          layout={prefs.layout}
-          onVisibleChange={prefs.setVisible}
-          onMove={prefs.move}
-          onReset={prefs.reset}
-        />
+        <CardCustomiser layout={prefs.layout} onVisibleChange={prefs.setVisible} onMove={prefs.move} onReset={prefs.reset} />
       </div>
     </div>
   );
