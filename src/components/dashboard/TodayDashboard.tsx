@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AdminOnboardingChecklist } from "@/components/onboarding/AdminOnboardingChecklist";
 import { ActivityFeed } from "./ActivityFeed";
@@ -282,25 +282,26 @@ function JobsCard({ data, role }: { data: TodayData; role: Role }) {
   const logLabel = `Log a ${useIndustry().asset.singular}`;
   const jobs: OpenJob[] = view === "due" ? data.openJobs : view === "priority" ? data.priorityJobs : data.myJobs;
   const listPath = `/${role}/projects?status=${view === "mine" ? "mine" : "open"}`;
+  // The switch and the list share one Tabs, so each tab points at a real panel.
   return (
-    <Panel
+    <Tabs value={view} onValueChange={(v) => setView(v as JobView)} className="h-full">
+      <Panel
       title="Due soonest"
       description={VIEW_LINE[view]}
       divided={false}
       className="h-full"
       actions={
         <>
-          <Tabs value={view} onValueChange={(v) => setView(v as JobView)}>
-            <TabsList variant="pill" aria-label="Which projects">
-              <TabsTrigger value="due">Due</TabsTrigger>
-              <TabsTrigger value="priority">Priority</TabsTrigger>
-              <TabsTrigger value="mine">Mine</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <TabsList variant="pill" aria-label="Which projects">
+            <TabsTrigger value="due">Due</TabsTrigger>
+            <TabsTrigger value="priority">Priority</TabsTrigger>
+            <TabsTrigger value="mine">Mine</TabsTrigger>
+          </TabsList>
           <GoLink to={listPath} label={view === "mine" ? "View all your projects" : "View all open projects"} className="hidden sm:inline-flex" />
         </>
       }
     >
+      <TabsContent value={view} className="mt-0">
       {jobs.length === 0 ? (
         view === "mine" ? (
           <EmptyState icon={Wrench} title="You don't lead any open projects">
@@ -358,7 +359,9 @@ function JobsCard({ data, role }: { data: TodayData; role: Role }) {
           })}
         </ul>
       )}
-    </Panel>
+      </TabsContent>
+      </Panel>
+    </Tabs>
   );
 }
 
