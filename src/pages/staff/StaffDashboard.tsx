@@ -1,11 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, CheckCircle2, Clock, MoonStar, X, FolderOpen, Hand, Package, Pause, Play } from "lucide-react";
+import { Camera, CheckCircle2, Clock, MoonStar, X, FolderOpen, Package, Pause, Play, Plus } from "lucide-react";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/layout/DashboardLayout";
-import { PageBar } from "@/components/dashboard/PageBar";
-import { Panel } from "@/components/dashboard/Panel";
 import { StatusPill, JobStatusPill } from "@/components/dashboard/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +18,7 @@ import { useNow } from "@/hooks/useVisibleInterval";
 import { todayIso } from "@/lib/dashboardQueries";
 import { projectPath } from "@/lib/projects";
 import { plural } from "@/lib/format";
+import { initials } from "@/lib/profileNames";
 import { elapsedMs, formatElapsed, formatMinutes, isForgotten } from "@/lib/timer";
 import { isAssessmentStage, isWorkStage } from "@/lib/workStages";
 import { cn } from "@/lib/utils";
@@ -63,6 +62,14 @@ const byUrgency = (a: MyTask, b: MyTask) =>
   (PRIORITY[a.jobs?.priority ?? "medium"] ?? 2) - (PRIORITY[b.jobs?.priority ?? "medium"] ?? 2) ||
   (dueOf(a) ?? "9999").localeCompare(dueOf(b) ?? "9999");
 
+/** Monday 00:00 of this week, local time. */
+function startOfWeek(): Date {
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
 /**
  * A technician's home screen, built for a phone at the bench: the task in hand with its timer,
  * the rest of their tasks, work waiting in their teams, and today's bookings.
@@ -81,21 +88,19 @@ export default function StaffDashboard() {
     staleTime: 30_000,
     queryFn: async () => {
       if (!user) throw new Error("Signed out");
-      const weekStart = new Date();
-      weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-      weekStart.setHours(0, 0, 0, 0);
+      const weekStart = startOfWeek();
       const select = "*, jobs(id, ref, title, priority, due_date, status)";
 
       const { data: memberships } = await supabase.from("department_members").select("department_id, departments(name)").eq("user_id", user.id);
       const teamIds = (memberships ?? []).map((m) => m.department_id);
 
-      const [mineRes, queueRes, leadRes, doneRes, apptsRes, timerRes, closedRes] = await Promise.all([
+      const [mineRes, queueRes, leadRes, doneRes, apptsRes, timerRes, closedRes, weekRes] = await Promise.all([
         supabase.from("job_tasks").select(select).eq("assigned_to", user.id).neq("status", "completed"),
         teamIds.length
           ? supabase.from("job_tasks").select(select).is("assigned_to", null).in("department_id", teamIds).neq("status", "completed")
           : Promise.resolve({ data: [] as MyTask[], error: null }),
         supabase.from("jobs").select("id, ref, title, priority, due_date, status").eq("assigned_staff_id", user.id).in("status", ["pending", "in_progress", "review"]).order("due_date", { ascending: true, nullsFirst: false }),
-        supabase.from("task_handoffs").select("id", { count: "exact", head: true }).eq("from_user", user.id).gte("created_at", weekStart.toISOString()),
+        supabase.from("task_handoffs").select("created_at").eq("from_user", user.id).gte("created_at", weekStart.toISOString()),
         appointmentsEnabled
           ? supabase
               .from("appointments")
@@ -115,6 +120,8 @@ export default function StaffDashboard() {
           .gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
           .order("created_at", { ascending: false })
           .limit(3),
+        // Your own time this week, for the This week tiles.
+        supabase.from("time_entries").select("hours, work_date").eq("user_id", user.id).gte("work_date", todayIso(weekStart)),
       ]);
       if (mineRes.error) toast.error("Couldn't load your tasks. Reload the page to try again.");
       const timer = (timerRes.data ?? null) as Timer | null;
@@ -122,19 +129,31 @@ export default function StaffDashboard() {
       const live = (t: MyTask) => isWorkStage(t.jobs?.status);
       // The task being timed always comes first, so it's the task in hand.
       const timedFirst = (a: MyTask, b: MyTask) => Number(b.id === timer?.task_id) - Number(a.id === timer?.task_id) || byUrgency(a, b);
+      const mine = ((mineRes.data ?? []) as MyTask[]).filter(live).sort(timedFirst);
+      // Time already logged on the task in hand, for its meter. Only fetched when there's an estimate to measure against.
+      const inHand = mine[0];
+      const inHandTime = inHand?.estimated_hours ? await supabase.from("time_entries").select("hours").eq("task_id", inHand.id) : null;
+      const weekTime = (weekRes.data ?? []) as { hours: number; work_date: string }[];
+      const handoffs = (doneRes.data ?? []) as { created_at: string }[];
       return {
-        mine: ((mineRes.data ?? []) as MyTask[]).filter(live).sort(timedFirst),
+        mine,
         queue: ((queueRes.data ?? []) as MyTask[]).filter(live).sort(byUrgency),
         leading: (leadRes.data ?? []) as ProjectRef[],
         teamNames: Object.fromEntries((memberships ?? []).map((m) => [m.department_id, (m.departments as { name: string } | null)?.name ?? "Team"])) as Record<string, string>,
-        handedOff: doneRes.count ?? 0,
+        handedOff: handoffs.length,
         appointments: (apptsRes.data ?? []) as Appointment[],
         timer,
         autoPaused: (closedRes.data ?? []).map((e) => ({ id: e.id, hours: Number(e.hours), title: (e.job_tasks as { title: string } | null)?.title ?? "a task" })),
+        inHandLogged: inHandTime && !inHandTime.error ? (inHandTime.data ?? []).reduce((sum, e) => sum + Number(e.hours), 0) : undefined,
+        week: {
+          hours: weekRes.error ? null : weekTime.reduce((sum, e) => sum + Number(e.hours), 0),
+          workedDays: weekTime.filter((e) => Number(e.hours) > 0).map((e) => e.work_date),
+          doneDays: handoffs.map((h) => todayIso(new Date(h.created_at))),
+        },
       };
     },
   });
-  const { mine = [], queue = [], leading = [], teamNames = {}, handedOff = 0, appointments = [], timer = null, autoPaused = [] } = data ?? {};
+  const { mine = [], queue = [], leading = [], teamNames = {}, handedOff = 0, appointments = [], timer = null, autoPaused = [], inHandLogged, week } = data ?? {};
   const [dismissed, setDismissed] = useState<string[]>(readDismissed);
   const closedNotices = autoPaused.filter((e) => !dismissed.includes(e.id));
   const dismissClosed = () => {
@@ -191,21 +210,41 @@ export default function StaffDashboard() {
   };
 
   const [current, ...rest] = mine;
-  const firstName = (profile?.full_name || "").split(" ")[0];
-  const subtitle = [new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }), firstName].filter(Boolean).join(" · ");
+  const late = mine.filter((t) => dueLabel(dueOf(t)).late).length;
+  const subtitle = [
+    new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" }),
+    !isLoading && plural(mine.length, "task"),
+    late > 0 && `${late} late`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const leadingOnly = useMemo(() => leading.filter((p) => !mine.some((t) => t.job_id === p.id)), [leading, mine]);
   const timedTitle = timer ? (mine.find((t) => t.id === timer.task_id)?.title ?? timer.job_tasks?.title) : undefined;
-  // The task in hand has its own Pause. A timer on anything else (say, a project that was
-  // just closed) gets one in the header, so it can always be stopped.
-  const headerPause = timer && timer.task_id !== current?.id ? () => void pause(timedTitle ?? "the task", timer.task_id) : undefined;
+  // The task in hand shows its own timer and Pause. A timer on anything else (say, a project that
+  // was just closed) gets a pill in the header, so it can always be stopped.
+  const timerElsewhere = timer && timer.task_id !== current?.id;
+  const teamList = Object.values(teamNames);
 
   return (
     <DashboardLayout>
-      <div className="mx-auto min-w-0 max-w-2xl space-y-4">
-        <PageBar title="My day" subtitle={subtitle} actions={timer && <RunningTimer timer={timer} title={timedTitle} onPause={headerPause} busy={busy === timer.task_id} />} />
+      <div className="mx-auto min-w-0 max-w-2xl space-y-6">
+        <header className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-wide text-4xl leading-tight sm:text-5xl">My day</h1>
+            <p className="mt-1 text-sm text-muted-foreground sm:text-base">{subtitle}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {timerElsewhere && <RunningTimer timer={timer} title={timedTitle} onPause={() => void pause(timedTitle ?? "the task", timer.task_id)} busy={busy === timer.task_id} />}
+            {profile?.full_name && (
+              <span role="img" aria-label={profile.full_name} className="flex h-12 w-12 items-center justify-center rounded-full bg-glow text-base font-semibold text-glow-foreground">
+                {initials(profile.full_name)}
+              </span>
+            )}
+          </div>
+        </header>
 
         {closedNotices.length > 0 && (
-          <section role="status" className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft p-4">
+          <section role="status" className="flex items-start gap-3 rounded-3xl bg-warning-soft p-5">
             <MoonStar className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden />
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-semibold">Your timer was paused at closing time</p>
@@ -218,7 +257,7 @@ export default function StaffDashboard() {
               </ul>
               <p className="mt-1 text-muted-foreground">If you worked later, add the extra time on the project. Press Start to carry on.</p>
             </div>
-            <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0" onClick={dismissClosed} aria-label="Dismiss">
+            <Button size="icon" variant="ghost" className="h-11 w-11 shrink-0 rounded-full" onClick={dismissClosed} aria-label="Dismiss">
               <X className="h-4 w-4" aria-hidden />
             </Button>
           </section>
@@ -226,11 +265,11 @@ export default function StaffDashboard() {
 
         {isLoading ? (
           <>
-            <Skeleton className="h-52 w-full rounded-lg" />
-            <Skeleton className="h-40 w-full rounded-lg" />
+            <Skeleton className="h-72 w-full rounded-3xl" />
+            <Skeleton className="h-40 w-full rounded-3xl" />
           </>
         ) : !current ? (
-          <section className="rounded-lg border bg-card p-6 text-center">
+          <section className="rounded-3xl bg-card p-6 text-center">
             <CheckCircle2 className="mx-auto h-8 w-8 text-success" aria-hidden />
             <h2 className="mt-2 font-sans text-lg font-semibold">No tasks assigned to you</h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -244,6 +283,7 @@ export default function StaffDashboard() {
               task={current}
               team={current.department_id ? teamNames[current.department_id] : undefined}
               timer={timer?.task_id === current.id ? timer : null}
+              loggedHours={inHandLogged}
               busy={busy === current.id}
               onStart={() => void start(current)}
               onPause={() => void pause(current.title, current.id)}
@@ -251,71 +291,80 @@ export default function StaffDashboard() {
               onRequestPart={() => setRequesting(current)}
             />
             {rest.length > 0 && (
-              <Panel title="My other tasks" link={{ label: "My projects", to: "/staff/projects" }}>
+              <Section title="Up next" aside={<AsideLink to="/staff/projects">My projects</AsideLink>}>
                 <ul className="divide-y">
-                  {rest.map((t) => (
-                    <TaskRow key={t.id} task={t}>
-                      <Button size="sm" variant="outline" className="h-11" disabled={busy === t.id} onClick={() => void start(t)}>
-                        <Play className="mr-1 h-4 w-4" aria-hidden />
-                        {t.status === "pending" ? "Start" : "Resume"}
-                        <span className="sr-only"> {t.title}</span>
-                      </Button>
+                  {rest.map((t, i) => (
+                    <TaskRow key={t.id} task={t} tile={<span className="font-wide text-lg">{i + 2}</span>}>
                       {t.status !== "pending" && (
-                        <Button size="sm" className="h-11" onClick={() => setHandingOff(t)}>
-                          <CheckCircle2 className="mr-1 h-4 w-4" aria-hidden />
+                        <Button variant="outline" className="h-11 rounded-full px-4" onClick={() => setHandingOff(t)}>
                           Done<span className="sr-only"> {t.title}</span>
                         </Button>
                       )}
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-12 w-12 rounded-full [&_svg]:size-5"
+                        disabled={busy === t.id}
+                        onClick={() => void start(t)}
+                        aria-label={`${t.status === "pending" ? "Start" : "Resume"} ${t.title}`}
+                      >
+                        <Play className="fill-current" aria-hidden />
+                      </Button>
                     </TaskRow>
                   ))}
                 </ul>
-              </Panel>
+              </Section>
             )}
           </>
         )}
 
         {!isLoading && queue.length > 0 && (
-          <Panel title="Waiting in your teams">
+          <Section title="Team queue" aside={teamList.length === 1 ? <span className="text-sm text-muted-foreground">{teamList[0]}</span> : undefined}>
             <ul className="divide-y">
               {queue.map((t) => (
-                <TaskRow key={t.id} task={t} team={t.department_id ? teamNames[t.department_id] : undefined}>
-                  <Button size="sm" variant="outline" className="h-11" disabled={busy === t.id} onClick={() => void take(t)}>
-                    <Hand className="mr-1 h-4 w-4" aria-hidden />
-                    Take it<span className="sr-only">: {t.title}</span>
+                <TaskRow
+                  key={t.id}
+                  task={t}
+                  team={teamList.length > 1 && t.department_id ? teamNames[t.department_id] : undefined}
+                  tile={<Plus className="h-5 w-5" aria-hidden />}
+                  dashed
+                >
+                  <Button variant="outline" className="h-11 rounded-full px-5" disabled={busy === t.id} onClick={() => void take(t)}>
+                    Take<span className="sr-only"> {t.title}</span>
                   </Button>
                 </TaskRow>
               ))}
             </ul>
-          </Panel>
+          </Section>
         )}
 
         {!isLoading && leadingOnly.length > 0 && (
-          <Panel title="Projects you lead">
+          <Section title="Projects you lead">
             <ul className="divide-y">
               {leadingOnly.map((p) => (
                 <li key={p.id}>
-                  <Link to={projectPath(p.id)} className="flex min-h-[56px] items-center justify-between gap-3 px-4 py-3 hover:bg-secondary/60">
+                  <Link to={projectPath(p.id)} className="flex min-h-[64px] items-center justify-between gap-3 rounded-3xl px-5 py-3 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                     <span className="min-w-0">
+                      <span className="block truncate font-semibold">{p.title}</span>
                       <span className="block font-mono text-xs text-muted-foreground">{p.ref}</span>
-                      <span className="block truncate text-sm font-medium">{p.title}</span>
                     </span>
                     <JobStatusPill status={p.status} />
                   </Link>
                 </li>
               ))}
             </ul>
-          </Panel>
+          </Section>
         )}
 
         {appointmentsEnabled && !isLoading && (
-          <Panel title="Today's bookings" link={{ label: "Schedule", to: "/staff/schedule" }}>
+          <Section title="Today's bookings" aside={<AsideLink to="/staff/schedule">Schedule</AsideLink>}>
             {appointments.length === 0 ? (
-              <p className="px-4 py-5 text-sm text-muted-foreground">No bookings today.</p>
+              <p className="px-5 py-5 text-sm text-muted-foreground">No bookings today.</p>
             ) : (
               <ul className="divide-y">
                 {appointments.map((a) => (
                   <li key={a.id}>
-                    <Link to={`/appointments/${a.id}`} className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 hover:bg-secondary/60">
+                    <Link to={`/appointments/${a.id}`} className="flex min-h-[56px] items-center gap-3 rounded-3xl px-5 py-2.5 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                       <Clock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                       <span className="w-12 shrink-0 text-sm tabular-nums">{(a.appointment_time || "").slice(0, 5)}</span>
                       <span className="min-w-0 flex-1 truncate text-sm">{a.title || "Appointment"}</span>
@@ -324,14 +373,10 @@ export default function StaffDashboard() {
                 ))}
               </ul>
             )}
-          </Panel>
+          </Section>
         )}
 
-        {!isLoading && current && (
-          <p className="text-center text-sm text-muted-foreground">
-            {handedOff > 0 ? `${plural(handedOff, "task")} done this week.` : "Nothing done yet this week."}
-          </p>
-        )}
+        {!isLoading && week && <ThisWeek hours={week.hours} done={handedOff} workedDays={week.workedDays} doneDays={week.doneDays} />}
       </div>
 
       {handingOff?.jobs && (
@@ -353,26 +398,91 @@ export default function StaffDashboard() {
   );
 }
 
-function TaskRow({ task, team, children }: { task: MyTask; team?: string; children: React.ReactNode }) {
+/** A heading with an optional aside on the canvas, then a white rounded card. */
+function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <div className="flex min-h-[44px] items-center justify-between gap-3 px-1">
+        <h2 className="font-wide text-xl">{title}</h2>
+        {aside}
+      </div>
+      <div className="min-w-0 rounded-3xl bg-card text-card-foreground">{children}</div>
+    </section>
+  );
+}
+
+function AsideLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex min-h-[44px] items-center rounded-md text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {children}
+    </Link>
+  );
+}
+
+function TaskRow({ task, team, tile, dashed, children }: { task: MyTask; team?: string; tile: ReactNode; dashed?: boolean; children: ReactNode }) {
   const due = dueLabel(dueOf(task));
   return (
-    <li className="flex min-h-[64px] items-center justify-between gap-3 px-4 py-3">
-      <Link to={projectPath(task.job_id)} className="min-w-0 hover:underline">
-        <span className="block font-mono text-xs text-muted-foreground">
-          {task.jobs?.ref}
+    <li className="flex min-h-[76px] items-center gap-3 px-4 py-3">
+      <span aria-hidden className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl", dashed ? "border-2 border-dashed" : "bg-surface")}>
+        {tile}
+      </span>
+      <Link to={projectPath(task.job_id)} className="min-w-0 flex-1 rounded-md hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <span className="line-clamp-2 font-semibold">{task.title}</span>
+        <span className="block text-sm text-muted-foreground">
+          <span className={cn(due.late && "font-medium text-destructive")}>{due.text}</span> · {task.jobs?.ref}
           {team && ` · ${team}`}
         </span>
-        <span className="block truncate text-sm font-medium">{task.title}</span>
-        <span className={cn("text-xs", due.late ? "font-medium text-destructive" : "text-muted-foreground")}>
-          {task.jobs?.title} · {due.text}
-        </span>
+        {(task.jobs?.priority === "urgent" || task.jobs?.priority === "high" || isAssessmentStage(task.jobs?.status)) && (
+          <span className="mt-1 flex flex-wrap gap-1.5">
+            <PriorityPill priority={task.jobs?.priority} />
+            {isAssessmentStage(task.jobs?.status) && <StatusPill tone="info">Checking</StatusPill>}
+          </span>
+        )}
       </Link>
-      <span className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
-        <PriorityPill priority={task.jobs?.priority} />
-        {isAssessmentStage(task.jobs?.status) && <StatusPill tone="info">Checking</StatusPill>}
-        {children}
-      </span>
+      <span className="flex shrink-0 items-center gap-2">{children}</span>
     </li>
+  );
+}
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+
+/** Logged hours and tasks done this week, each with a Mon–Fri strip: filled = that day counts, hatched = not here yet. */
+function ThisWeek({ hours, done, workedDays, doneDays }: { hours: number | null; done: number; workedDays: string[]; doneDays: string[] }) {
+  const monday = startOfWeek();
+  const days = WEEKDAYS.map((_, i) => todayIso(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)));
+  const today = todayIso();
+  const strip = (hit: string[], what: string) => {
+    const on = days.filter((d) => hit.includes(d));
+    return (
+      <div role="img" aria-label={on.length ? `${what}: ${on.map((d) => WEEKDAYS[days.indexOf(d)]).join(", ")}` : `No ${what.toLowerCase()} yet`} className="mt-4 flex gap-1.5">
+        {days.map((d) => (
+          <span key={d} className={cn("h-2.5 flex-1 rounded-full", hit.includes(d) ? "bg-foreground" : d > today ? "bg-hatch" : "bg-muted")} />
+        ))}
+      </div>
+    );
+  };
+  return (
+    <section className="space-y-3">
+      <div className="flex min-h-[44px] items-center justify-between gap-3 px-1">
+        <h2 className="font-wide text-xl">This week</h2>
+        <span className="text-sm text-muted-foreground">Mon–Fri</span>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-3xl bg-card p-5">
+          <p className="text-sm text-muted-foreground">Logged</p>
+          <p className="font-wide mt-1 text-3xl sm:text-4xl">{hours == null ? "—" : `${Math.round(hours * 10) / 10} h`}</p>
+          {strip(workedDays, "Days with time logged")}
+        </div>
+        <div className="rounded-3xl bg-card p-5">
+          <p className="text-sm text-muted-foreground">Tasks done</p>
+          <p className="font-wide mt-1 text-3xl sm:text-4xl">{done}</p>
+          {strip(doneDays, "Days with tasks done")}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -382,13 +492,31 @@ function Elapsed({ startedAt, className }: { startedAt: string; className?: stri
   return <span className={cn("tabular-nums", className)}>{formatElapsed(elapsedMs(startedAt, now))}</span>;
 }
 
+/** Logged against estimated hours on the task in hand, counting the running timer. Refreshes once a minute. */
+function HoursMeter({ logged, estimated, startedAt }: { logged: number; estimated: number; startedAt?: string }) {
+  const now = useNow(60_000);
+  const minutes = Math.round(logged * 60 + elapsedMs(startedAt, now) / 60_000);
+  const pct = Math.min(100, (minutes / (estimated * 60)) * 100);
+  return (
+    <div>
+      <div aria-hidden className="bg-hatch h-3 overflow-hidden rounded-full">
+        <div className="h-full rounded-full bg-glow" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-2 flex justify-between gap-3 text-sm text-muted-foreground">
+        <span>{formatMinutes(minutes)} logged</span>
+        <span>{estimated} h estimated</span>
+      </p>
+    </div>
+  );
+}
+
 /** A nudge when the timer has run past a working day, probably left on by mistake. */
 function ForgottenTimer({ startedAt }: { startedAt: string }) {
   const now = useNow(60_000);
   if (!isForgotten(startedAt, now)) return null;
   const since = new Date(startedAt).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
   return (
-    <p role="status" className="rounded-md bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
+    <p role="status" className="rounded-2xl bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
       Your timer has been running since {since}. Pause it, then correct the hours under Time on the task if needed.
     </p>
   );
@@ -422,10 +550,15 @@ export function RunningTimer({ timer, title, onPause, busy }: { timer: Timer; ti
   );
 }
 
+/** Buttons on the ink card: a quiet translucent fill, so the glow Done stays the one bright action. */
+const INK_BUTTON = "bg-ink-foreground/10 text-ink-foreground hover:bg-ink-foreground/20 hover:text-ink-foreground";
+
+/** The ink "Working on now" card: the task in hand, its big running timer and its actions. */
 export function TaskInHand({
   task,
   team,
   timer,
+  loggedHours,
   busy,
   onStart,
   onPause,
@@ -436,6 +569,8 @@ export function TaskInHand({
   task: MyTask;
   team?: string;
   timer: Timer | null;
+  /** Hours already logged on the task; with an estimate, shows the hours meter. */
+  loggedHours?: number;
   busy: boolean;
   onStart: () => void;
   onPause: () => void;
@@ -448,6 +583,7 @@ export function TaskInHand({
   const working = task.status === "in_progress";
   const photoInput = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState(false);
+  const meter = loggedHours != null && !!task.estimated_hours;
 
   const addPhotos = async (files: FileList | null) => {
     if (!files?.length || !user) return;
@@ -464,54 +600,69 @@ export function TaskInHand({
   };
 
   return (
-    <section aria-label="Task in hand" className="space-y-4 rounded-lg border bg-card p-4">
+    <section
+      aria-label="Task in hand"
+      // Inside the ink card, muted text and the hatch re-point to light-on-dark values.
+      className="space-y-5 rounded-3xl bg-ink p-5 text-ink-foreground [--hatch:var(--ink-foreground)_/_0.28] [--muted-foreground:var(--ink-muted)] sm:p-7"
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted-foreground">{timer ? "Working on" : working ? "Paused" : "Up first"}</span>
+        <span aria-live="polite" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+          <span aria-hidden className={cn("flex h-5 w-5 items-center justify-center rounded-full", timer ? "bg-glow/25" : "bg-ink-foreground/10")}>
+            <span className={cn("h-2.5 w-2.5 rounded-full", timer ? "bg-glow" : "bg-ink-muted")} />
+          </span>
+          {timer ? "Working on now" : working ? "Paused" : "Up first"}
+        </span>
         <PriorityPill priority={task.jobs?.priority} />
         {due.late && <StatusPill tone="danger">Late</StatusPill>}
         {task.rework_of && <StatusPill tone="warning">Rework</StatusPill>}
         {isAssessmentStage(task.jobs?.status) && <StatusPill tone="info">Checking</StatusPill>}
       </div>
       <div>
-        <p className="font-mono text-xs text-muted-foreground">
+        <h2 className="font-wide text-2xl leading-tight sm:text-3xl">{task.title}</h2>
+        <p className="mt-1.5 font-mono text-sm text-muted-foreground">
           {task.jobs?.ref} · {task.jobs?.title}
         </p>
-        <h2 className="font-sans text-xl font-semibold leading-snug">{task.title}</h2>
-        {task.description && <p className="mt-0.5 text-sm text-muted-foreground">{task.description}</p>}
-        <p className={cn("mt-0.5 text-sm", due.late ? "font-medium text-destructive" : "text-muted-foreground")}>
+        {task.description && <p className="mt-2 text-sm text-muted-foreground">{task.description}</p>}
+        <p className={cn("mt-1 text-sm", due.late ? "font-medium text-ink-foreground" : "text-muted-foreground")}>
           {due.text}
-          {task.estimated_hours ? ` · estimated ${task.estimated_hours} h` : ""}
+          {task.estimated_hours && !meter ? ` · estimated ${task.estimated_hours} h` : ""}
           {team ? ` · ${team}` : ""}
         </p>
       </div>
 
       {timer && (
-        <div className="rounded-md bg-success-soft px-4 py-3 text-success">
-          <p className="text-sm font-medium">Time on this task</p>
-          <Elapsed startedAt={timer.started_at} className="block text-5xl font-semibold leading-tight tracking-tight" />
-        </div>
+        <p>
+          <span className="sr-only">Time on this task: </span>
+          <Elapsed startedAt={timer.started_at} className="font-wide block text-6xl leading-none sm:text-7xl" />
+        </p>
       )}
+      {meter && <HoursMeter logged={loggedHours} estimated={Number(task.estimated_hours)} startedAt={timer?.started_at} />}
       {timer && <ForgottenTimer startedAt={timer.started_at} />}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-[2fr_3fr] gap-3">
         {timer ? (
-          <Button variant="outline" className="h-14 text-base [&_svg]:size-5" onClick={onPause} disabled={busy}>
+          <Button variant="ghost" className={cn("h-16 rounded-full text-base [&_svg]:size-5", INK_BUTTON)} onClick={onPause} disabled={busy}>
             <Pause aria-hidden />
             {busy ? "Pausing…" : "Pause"}
           </Button>
         ) : (
-          <Button variant={working ? "outline" : "default"} className="h-14 text-base [&_svg]:size-5" onClick={onStart} disabled={busy}>
+          <Button
+            variant="ghost"
+            className={cn("h-16 rounded-full text-base [&_svg]:size-5", working ? INK_BUTTON : "bg-glow text-glow-foreground hover:bg-glow/90 hover:text-glow-foreground")}
+            onClick={onStart}
+            disabled={busy}
+          >
             <Play aria-hidden />
             {busy ? "Starting…" : working ? "Resume" : "Start"}
           </Button>
         )}
         {working ? (
-          <Button className="h-14 text-base [&_svg]:size-5" onClick={onHandOff}>
-            <CheckCircle2 aria-hidden />
+          <Button className="h-16 rounded-full bg-glow text-base font-semibold text-glow-foreground hover:bg-glow/90 [&_svg]:size-5" onClick={onHandOff}>
             Done
+            <CheckCircle2 aria-hidden />
           </Button>
         ) : (
-          <Button asChild variant="outline" className="h-14 text-base [&_svg]:size-5">
+          <Button asChild variant="ghost" className={cn("h-16 rounded-full text-base [&_svg]:size-5", INK_BUTTON)}>
             <Link to={projectPath(task.job_id)}>
               <FolderOpen aria-hidden />
               Open project
@@ -532,16 +683,16 @@ export function TaskInHand({
           aria-hidden
           onChange={(e) => void addPhotos(e.target.files)}
         />
-        <Button variant="outline" className="h-16 flex-col gap-1 px-1 text-sm [&_svg]:size-5" onClick={() => photoInput.current?.click()} disabled={adding}>
+        <Button variant="ghost" className={cn("h-16 flex-col gap-1 rounded-2xl px-1 text-sm [&_svg]:size-5", INK_BUTTON)} onClick={() => photoInput.current?.click()} disabled={adding}>
           <Camera aria-hidden />
           {adding ? "Adding…" : "Add photo"}
         </Button>
-        <Button variant="outline" className="h-16 flex-col gap-1 px-1 text-sm [&_svg]:size-5" onClick={onRequestPart}>
+        <Button variant="ghost" className={cn("h-16 flex-col gap-1 rounded-2xl px-1 text-sm [&_svg]:size-5", INK_BUTTON)} onClick={onRequestPart}>
           <Package aria-hidden />
           {partLabel}
         </Button>
         {working && (
-          <Button asChild variant="outline" className="h-16 flex-col gap-1 px-1 text-sm [&_svg]:size-5">
+          <Button asChild variant="ghost" className={cn("h-16 flex-col gap-1 rounded-2xl px-1 text-sm [&_svg]:size-5", INK_BUTTON)}>
             <Link to={projectPath(task.job_id)}>
               <FolderOpen aria-hidden />
               Open project
