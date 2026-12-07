@@ -22,9 +22,11 @@ export default function ClientAssets() {
           subtitle={`Service history and what's coming due. Open one to see every job on it, or to book a service.`}
         />
         {isLoading ? (
-          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-48 w-full rounded-3xl" />
         ) : rows.length === 0 ? (
-          <EmptyState title={`No ${profile.asset.plural} yet`} description={`When the workshop works on one of your ${profile.asset.plural}, it's added here with its service history.`} />
+          <div data-card="" className="px-4 py-10 text-center">
+            <EmptyState title={`No ${profile.asset.plural} yet`} description={`When the workshop works on one of your ${profile.asset.plural}, it's added here with its service history.`} />
+          </div>
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">
             {rows.map((a) => {
@@ -33,9 +35,9 @@ export default function ClientAssets() {
                 .sort((x, y) => (x.r.due_date ?? "9999").localeCompare(y.r.due_date ?? "9999"))[0];
               return (
                 <li key={a.id}>
-                  <Link to={`/assets/${a.id}`} className="flex items-center gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-secondary/60">
+                  <Link to={`/assets/${a.id}`} className="flex min-h-[72px] items-center gap-3 rounded-3xl bg-card p-5 transition-colors hover:bg-card/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium">{assetSummary(a)}</p>
+                      <p className="font-semibold">{assetSummary(a)}</p>
                       <p className="mt-0.5 text-sm text-muted-foreground">
                         {next ? `${next.r.title}: ${describeDue(next.r, a.meter_unit).replace(/^Due /, "due ")}` : "No services scheduled"}
                       </p>

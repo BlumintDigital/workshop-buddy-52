@@ -12,6 +12,7 @@ import { CalloutStatusPill } from "@/components/callouts/CalloutStatusPill";
 import { ListControls } from "@/components/list/ListControls";
 import { DataList, type Column } from "@/components/list/DataList";
 import { EmptyState } from "@/components/list/EmptyState";
+import { FigureTiles } from "@/components/list/FigureTiles";
 import NewRequestDialog from "@/components/client/NewRequestDialog";
 import ProjectName from "@/components/project/ProjectName";
 import { formatDate } from "@/lib/format";
@@ -140,24 +141,36 @@ export default function ClientJobs() {
           title="All orders"
           subtitle={isLoading ? "Loading…" : `${count("open")} in the workshop · ${count("ready")} ready · ${projects.length} in total`}
           actions={
-            <Button onClick={() => setDialogOpen(true)}>
+            <Button size="lg" onClick={() => setDialogOpen(true)}>
               <Plus aria-hidden />
               New request
             </Button>
           }
         />
 
+        {!isLoading && projects.length > 0 && (
+          <FigureTiles
+            label="Your orders"
+            figures={[
+              { label: "In the workshop", value: count("open") },
+              { label: "Ready", value: count("ready") },
+              { label: "Finished", value: count("done") },
+            ]}
+          />
+        )}
+
         {quotes.length > 0 && (
-          <section aria-label="Quotes waiting for you" className="space-y-2 rounded-lg border border-warning/30 bg-warning-soft p-4">
-            <h2 className="text-base font-semibold">{quotes.length === 1 ? "A quote is waiting for you" : `${quotes.length} quotes are waiting for you`}</h2>
+          // The one thing the client has to do, so it gets the page's one dark card.
+          <section aria-label="Quotes waiting for you" className="space-y-3 rounded-3xl bg-ink p-5 text-ink-foreground [--muted-foreground:var(--ink-muted)]">
+            <h2 className="font-wide text-xl">{quotes.length === 1 ? "A quote is waiting for you" : `${quotes.length} quotes are waiting for you`}</h2>
             <ul className="space-y-2">
               {quotes.map((w) => (
-                <li key={w.id} className="flex flex-wrap items-center justify-between gap-2">
+                <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/5 py-2 pl-4 pr-2">
                   <span className="text-sm">
                     <span className="font-mono text-xs text-muted-foreground">{refOf[w.job_id]}</span> {w.kind === "change" ? "Change to the work" : "Quote"}
                     {w.title ? `: ${w.title}` : ""}
                   </span>
-                  <Button asChild size="sm">
+                  <Button asChild size="sm" className="bg-ink-foreground text-ink hover:bg-ink-foreground/90">
                     <Link to={projectPath(w.job_id)}>
                       <FileText className="mr-1.5 h-4 w-4" aria-hidden />
                       Review and decide
@@ -170,9 +183,9 @@ export default function ClientJobs() {
         )}
 
         {requests.length > 0 && (
-          <section aria-label="Requests" className="rounded-lg border bg-card">
-            <h2 className="border-b px-4 py-3 text-base font-semibold">Requests</h2>
-            <ul className="divide-y">
+          <section aria-label="Requests" className="rounded-3xl bg-card">
+            <h2 className="border-b px-5 pb-3 pt-5 text-base font-semibold">Requests</h2>
+            <ul className="divide-y divide-border/60 px-1">
               {requests.map((r) => {
                 const state = REQUEST_STATE[r.status] ?? { label: r.status, tone: "neutral" as StatusTone };
                 return (
@@ -187,7 +200,7 @@ export default function ClientJobs() {
                       </div>
                       <StatusPill tone={state.tone}>{state.label}</StatusPill>
                     </div>
-                    {r.status === "declined" && r.decline_reason && <p className="rounded-md bg-secondary px-3 py-2 text-sm">Workshop's reason: {r.decline_reason}</p>}
+                    {r.status === "declined" && r.decline_reason && <p className="rounded-2xl bg-surface px-3 py-2 text-sm">Workshop's reason: {r.decline_reason}</p>}
                     {r.status === "approved" && (
                       <p className="text-sm">
                         Please bring it in at the time we booked.{" "}

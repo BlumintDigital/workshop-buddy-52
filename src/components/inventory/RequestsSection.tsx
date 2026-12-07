@@ -106,16 +106,16 @@ export default function RequestsSection({ canManage, suppliers }: { canManage: b
         onFilterChange={setFilter}
       />
       {loading ? (
-        <Skeleton className="h-48 w-full" />
+        <Skeleton className="h-48 w-full rounded-3xl" />
       ) : requests.length === 0 ? (
-        <div className="rounded-lg border bg-card px-4 py-10 text-center">
+        <div data-card="" className="px-4 py-10 text-center">
           <EmptyState title={filter === "open" ? "No parts waiting" : "Nothing here yet"} description={filter === "open" ? "Parts requested from project pages appear here." : undefined} />
         </div>
       ) : (
         <ul className="space-y-3">
           {requests.map((req) => (
-            <li key={req.id} className="rounded-lg border bg-card">
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3">
+            <li key={req.id} data-card="" className="overflow-hidden">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border/60 px-5 pb-3 pt-4">
                 <div className="min-w-0">
                   <Link to={projectPath(req.job_id)} className="font-mono text-xs text-muted-foreground hover:underline">
                     {req.jobs?.ref}
@@ -128,7 +128,7 @@ export default function RequestsSection({ canManage, suppliers }: { canManage: b
                   {req.notes && <p className="mt-1 text-sm text-muted-foreground">{req.notes}</p>}
                 </div>
               </div>
-              <ul className="divide-y">
+              <ul className="divide-y divide-border/60">
                 {req.stock_request_items.map((line) => {
                   const item = line.item_id ? stockById[line.item_id] : undefined;
                   const po = poByLine[line.id];
@@ -136,7 +136,7 @@ export default function RequestsSection({ canManage, suppliers }: { canManage: b
                   const remaining = line.quantity - line.quantity_issued;
                   const active = line.status === "open" || line.status === "ordering";
                   return (
-                    <li key={line.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                    <li key={line.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
                       <div className="min-w-0">
                         <p className="text-sm font-medium">
                           {line.description} <span className="font-normal text-muted-foreground">× {formatQty(line.quantity)}</span>

@@ -59,7 +59,7 @@ export default function InventoryPortal() {
     <DashboardLayout>
       <div className="mx-auto min-w-0 max-w-6xl space-y-4">
         <PageBar title="Inventory" subtitle={subtitle} />
-        <nav aria-label="Inventory sections" className="-mx-3 flex gap-1 overflow-x-auto border-b px-3 [scrollbar-width:none] sm:mx-0 sm:px-0">
+        <nav aria-label="Inventory sections" className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-card p-1 [scrollbar-width:none] sm:w-fit">
           {sections.map((s) => (
             <NavLink
               key={s.to}
@@ -67,8 +67,8 @@ export default function InventoryPortal() {
               end={s.end}
               className={({ isActive }) =>
                 cn(
-                  "-mb-px inline-flex min-h-[44px] shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-medium transition-colors",
-                  isActive ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                  "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isActive ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
                 )
               }
             >
@@ -79,7 +79,7 @@ export default function InventoryPortal() {
         </nav>
 
         {loading ? (
-          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-64 w-full rounded-3xl" />
         ) : (
           <Routes>
             <Route index element={stores ? <RequestsSection canManage suppliers={suppliers} /> : <Navigate to={approver ? "purchases" : "stock"} replace />} />

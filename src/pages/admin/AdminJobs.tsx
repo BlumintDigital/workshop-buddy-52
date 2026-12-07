@@ -18,6 +18,7 @@ import { ListControls, type FilterOption } from "@/components/list/ListControls"
 import { DataList, type Column } from "@/components/list/DataList";
 import { ListPagination } from "@/components/list/ListPagination";
 import { EmptyState } from "@/components/list/EmptyState";
+import { FigureTiles } from "@/components/list/FigureTiles";
 
 // Single-stage filters, from the stage tiles on Today and older links (?status=quote). Each is exactly
 // one status, so the list matches the tile's count. Shown as a chip only while active.
@@ -144,7 +145,7 @@ export default function AdminJobs() {
           subtitle={isLoading ? "Loading…" : `${totalCount} ${totalCount === 1 ? "project" : "projects"}${filter !== "all" ? ` · ${filters.find((f) => f.value === filter)?.label}` : ""}`}
           actions={
             has("reception") ? (
-              <Button asChild>
+              <Button asChild size="lg">
                 <Link to="/reception">
                   <PackagePlus aria-hidden />
                   {logLabel}
@@ -153,6 +154,25 @@ export default function AdminJobs() {
             ) : undefined
           }
         />
+
+        {/* The chip counts, already loaded, as figures; the late tile turns amber when anything is late. */}
+        {Object.keys(counts).length > 0 && (
+          <FigureTiles
+            label="Projects by stage"
+            figures={(["needs_quote", "workshop", "ready", "late"] as const).map((k) => {
+              const n = counts[k] ?? 0;
+              const max = Math.max(counts.needs_quote ?? 0, counts.workshop ?? 0, counts.ready ?? 0, counts.late ?? 0, 1);
+              const late = k === "late" && n > 0;
+              return {
+                label: PROJECT_CHIPS.find((c) => c.value === k)!.label,
+                value: n,
+                tone: late ? "warning" : "plain",
+                note: late ? "Past their due date" : undefined,
+                meter: n / max,
+              };
+            })}
+          />
+        )}
 
         <ListControls
           filters={filters}

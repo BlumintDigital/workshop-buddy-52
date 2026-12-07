@@ -127,16 +127,16 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <ListControls filters={FILTERS.map((f) => ({ value: f.value, label: f.label, count: counts[f.value] }))} filter={filter} onFilterChange={setFilter} />
         {canManage && (
-          <Button onClick={() => setEditing("new")}>
+          <Button size="lg" onClick={() => setEditing("new")}>
             <Plus aria-hidden />
             New purchase order
           </Button>
         )}
       </div>
       {loading ? (
-        <Skeleton className="h-48 w-full" />
+        <Skeleton className="h-48 w-full rounded-3xl" />
       ) : shown.length === 0 ? (
-        <div className="rounded-lg border bg-card px-4 py-10 text-center">
+        <div data-card="" className="px-4 py-10 text-center">
           <EmptyState title={filter === "approval" ? "Nothing to approve" : "No purchase orders here"} description={canManage && filter === "active" ? "Start one here, or order a part straight from Parts requests." : undefined} />
         </div>
       ) : (
@@ -145,7 +145,7 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
             const state = PO_STATE[po.status];
             const cur = po.currency ?? undefined;
             return (
-              <li key={po.id} className="rounded-lg border bg-card p-4">
+              <li key={po.id} data-card="" className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-mono text-xs text-muted-foreground">
@@ -175,8 +175,8 @@ export default function PurchasesSection({ canManage, canApprove, suppliers }: {
                   ))}
                 </ul>
                 {po.notes && <p className="mt-2 text-sm text-muted-foreground">{po.notes}</p>}
-                {po.decision_note && <p className="mt-2 rounded-md bg-secondary px-3 py-2 text-sm">Approver's note: {po.decision_note}</p>}
-                {po.cancel_note && <p className="mt-2 rounded-md bg-secondary px-3 py-2 text-sm">Why it was cancelled: {po.cancel_note}</p>}
+                {po.decision_note && <p className="mt-2 rounded-2xl bg-surface px-3 py-2 text-sm">Approver's note: {po.decision_note}</p>}
+                {po.cancel_note && <p className="mt-2 rounded-2xl bg-surface px-3 py-2 text-sm">Why it was cancelled: {po.cancel_note}</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   {po.quote_file_path && (
                     <Button size="sm" variant="ghost" onClick={() => void openQuote(po)}>

@@ -154,11 +154,11 @@ export default function MyCallouts() {
 
         {isLoading ? (
           <>
-            <Skeleton className="h-52 w-full rounded-lg" />
-            <Skeleton className="h-40 w-full rounded-lg" />
+            <Skeleton className="h-52 w-full rounded-3xl" />
+            <Skeleton className="h-40 w-full rounded-3xl" />
           </>
         ) : open.length === 0 && done.length === 0 ? (
-          <section className="rounded-lg border bg-card p-6 text-center">
+          <section className="rounded-3xl bg-card p-6 text-center">
             <CheckCircle2 className="mx-auto h-8 w-8 text-success" aria-hidden />
             <h2 className="mt-2 font-sans text-lg font-semibold">No callouts booked for you</h2>
             <p className="mt-1 text-sm text-muted-foreground">When the office books you on a visit, it appears here.</p>
@@ -219,8 +219,8 @@ export default function MyCallouts() {
 function Group({ title, items, render, empty }: { title: string; items: Callout[]; render: (c: Callout) => React.ReactNode; empty?: string }) {
   if (items.length === 0 && !empty) return null;
   return (
-    <section aria-label={title} className="space-y-2">
-      <h2 className="font-sans text-sm font-semibold text-muted-foreground">{title}</h2>
+    <section aria-label={title} className="space-y-2.5">
+      <h2 className="px-1 pt-2 font-sans text-sm font-semibold text-muted-foreground">{title}</h2>
       {items.length ? items.map(render) : <p className="text-sm text-muted-foreground">{empty}</p>}
     </section>
   );
@@ -246,11 +246,11 @@ function CalloutCard({
   const tel = telHref(c.contact_phone);
   const finished = c.status === "shipped";
   return (
-    <article aria-label={`Callout ${c.ref}`} className="space-y-3 rounded-lg border bg-card p-4">
+    <article aria-label={`Callout ${c.ref}`} className="space-y-3 rounded-3xl bg-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-mono text-xs text-muted-foreground">{c.ref}</p>
-          <h3 className="font-sans text-base font-semibold leading-snug">{c.title}</h3>
+          <h3 className="font-sans text-[17px] font-semibold leading-snug [font-stretch:108%]">{c.title}</h3>
           <p className="text-sm text-muted-foreground">{visitLabel(c.visit_date, c.visit_from, c.visit_to)}</p>
         </div>
         <CalloutStatusPill status={c.status} />

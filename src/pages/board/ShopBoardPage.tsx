@@ -99,7 +99,7 @@ function LoadBar({ hrs, noEstimate = 0, extra = 0 }: { hrs: number; noEstimate?:
   const solid = barWidth(hrs - noEstimate);
   const striped = barWidth(hrs) - solid;
   return (
-    <span aria-hidden className="flex h-1.5 min-w-10 flex-1 overflow-hidden rounded-full bg-secondary">
+    <span aria-hidden className="flex h-2 min-w-10 flex-1 overflow-hidden rounded-full bg-hatch">
       <span className={cn("h-full", TONE_BAR[tone])} style={{ width: `${solid}%` }} />
       {striped > 0 && <span className={cn("h-full opacity-60", TONE_BAR[tone])} style={{ width: `${striped}%`, maskImage: STRIPES }} />}
       {extra > 0 && <span className="h-full bg-primary opacity-70" style={{ width: `${barWidth(hrs + extra) - barWidth(hrs)}%`, maskImage: STRIPES }} />}
@@ -116,7 +116,7 @@ function taskState(t: BoardTask, now: number): string {
 }
 
 const tileBase =
-  "grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 rounded-xl border px-3 py-2.5 text-left transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 rounded-2xl border border-transparent bg-card px-3 py-3 text-left transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const badge = "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-xs font-semibold";
 
 /** Props that make an element accept a dragged task, and whether one is hovering over it. */
@@ -171,13 +171,13 @@ function CountsStrip({ counts, show, onShow }: { counts: Record<CountKey, number
             aria-pressed={pressed}
             onClick={() => onShow(pressed ? null : c.key)}
             className={cn(
-              "flex min-w-[7.5rem] shrink-0 flex-col items-start gap-0.5 rounded-xl border bg-card px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-w-0",
+              "flex min-w-[7.5rem] shrink-0 flex-col items-start gap-0.5 rounded-2xl border border-transparent bg-card px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-w-0",
               tone.hover,
               pressed && tone.on,
             )}
           >
-            <span className={cn("text-2xl font-bold leading-tight tabular-nums md:text-3xl", n > 0 ? tone.n : "text-muted-foreground")}>{n}</span>
-            <span className={cn("text-sm font-medium", n > 0 ? "text-foreground" : "text-muted-foreground")}>{c.label}</span>
+            <span className={cn("text-[13px]", n > 0 ? "text-foreground" : "text-muted-foreground")}>{c.label}</span>
+            <span className={cn("font-wide text-[28px] leading-[1.05] md:text-[32px]", n > 0 ? tone.n : "text-muted-foreground")}>{n}</span>
           </button>
         );
       })}
@@ -274,18 +274,18 @@ function TeamSection({ group, open, onToggle, drag, teamIds, crews, selected, no
   const queueTile = useDropTarget(backToQueue, toQueue);
   const queueOpen = selected?.kind === "queue" && selected.teamId === group.teamId;
   return (
-    <section className="mt-5" aria-label={group.name}>
+    <section className="mt-4 rounded-3xl bg-surface p-3 sm:p-4" aria-label={group.name}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         {...head.props}
         className={cn(
-          "flex w-full items-center gap-3 border-b py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          head.over && "rounded-lg bg-primary-soft px-2",
+          "flex min-h-[44px] w-full items-center gap-3 rounded-2xl px-2 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          head.over && "bg-primary-soft",
         )}
       >
-        <span className="font-semibold">{group.name}</span>
+        <span className="font-semibold [font-stretch:108%]">{group.name}</span>
         <span className="text-sm tabular-nums text-muted-foreground">
           {plural(group.peopleCount, "person", "people")} · {Math.round(group.openHours)} h open
           {group.lateCount > 0 && <span className="font-semibold text-destructive"> · {group.lateCount} late</span>}
@@ -300,7 +300,7 @@ function TeamSection({ group, open, onToggle, drag, teamIds, crews, selected, no
               onClick={() => onOpenQueue(group.teamId)}
               aria-current={queueOpen || undefined}
               {...queueTile.props}
-              className={cn(tileBase, "border-dashed", queueOpen && "border-primary ring-1 ring-primary", queueTile.over && "border-primary bg-primary-soft")}
+              className={cn(tileBase, "border-dashed border-muted-foreground/40 bg-transparent", queueOpen && "border-primary ring-1 ring-primary", queueTile.over && "border-primary bg-primary-soft")}
             >
               <span className="row-span-2">
                 <Avatar name={null} />
@@ -351,7 +351,7 @@ function TaskLine({ task, data, now, showAssignee, draggable, onDragStart, onDra
     onMove(task, to);
   };
   const pickClass =
-    "w-full items-center gap-2 rounded-md bg-card px-2 py-1.5 text-left text-sm hover:ring-1 hover:ring-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "w-full items-center gap-2 rounded-xl bg-card px-2 py-1.5 text-left text-sm hover:ring-1 hover:ring-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <li
@@ -392,7 +392,7 @@ function TaskLine({ task, data, now, showAssignee, draggable, onDragStart, onDra
         Reassign…
       </Button>
       {picking && (
-        <div className="col-span-full rounded-lg bg-secondary p-2" role="group" aria-label={`Give ${task.title} to`}>
+        <div className="col-span-full rounded-2xl bg-surface p-2" role="group" aria-label={`Give ${task.title} to`}>
           <p className="px-1 pb-1.5 text-xs text-muted-foreground">{teamName ? `${teamName}, least busy first` : "Least busy first"}</p>
           <ul className="max-h-72 space-y-1 overflow-y-auto">
             {task.assigned_to && (
@@ -464,7 +464,7 @@ function WorkPanel({ selection, data, now, onClose, onDragStart, onDragEnd, onMo
           }}
           className={cn(
             "fixed z-50 flex flex-col bg-card shadow-xl focus:outline-none",
-            mobile ? "inset-x-0 bottom-0 h-[82%] rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)]" : "inset-y-0 right-0 w-[26rem] border-l",
+            mobile ? "inset-x-0 bottom-0 h-[82%] rounded-t-3xl pb-[env(safe-area-inset-bottom)]" : "inset-y-0 right-0 w-[26rem] border-l border-border/60",
           )}
         >
           <div className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-b px-5 pb-3 pt-4">
@@ -489,7 +489,7 @@ function WorkPanel({ selection, data, now, onClose, onDragStart, onDragEnd, onMo
           </div>
           <div className="flex-1 overflow-y-auto px-5 pb-5">
             {staleTimer && (
-              <p className="mt-3 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
+              <p className="mt-3 rounded-2xl bg-destructive-soft px-3 py-2 text-sm text-destructive">
                 Timer still running on {staleTimer.task_title} ({staleTimer.job_ref}), {timerSince(staleTimer.started_at, new Date(now))}. That work is closed, so
                 ask them to stop it on My day.
               </p>
@@ -540,13 +540,13 @@ function ProjectLine({ row, data, now, open, onToggle, canCheck, onMove }: {
   const name = (id: string | null) => (id ? (data.people.find((x) => x.id === id)?.name ?? "Someone") : null);
   const pct = p.tasks_total > 0 ? (p.tasks_done / p.tasks_total) * 100 : 0;
   return (
-    <li className="min-w-0 rounded-xl border bg-card">
+    <li className="min-w-0 rounded-2xl bg-card">
       <div className="flex items-center gap-2 pr-3">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 rounded-xl px-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_10rem_6rem_7.5rem]"
+          className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 rounded-2xl px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_10rem_6rem_7.5rem]"
         >
           <span className="min-w-0">
             <span className="block font-mono text-xs text-muted-foreground">{p.ref}</span>
@@ -559,7 +559,7 @@ function ProjectLine({ row, data, now, open, onToggle, canCheck, onMove }: {
               {row.stuck && <StatusPill tone="warning">Stuck</StatusPill>}
             </span>
             <span className="flex items-center gap-2">
-              <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
+              <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-hatch">
                 <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
               </span>
               <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
@@ -590,7 +590,7 @@ function ProjectLine({ row, data, now, open, onToggle, canCheck, onMove }: {
         <ChevronDown aria-hidden className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
       </div>
       {open && (
-        <div className="border-t px-3.5 pb-2">
+        <div className="border-t border-border/60 px-4 pb-2">
           {row.tasks.length === 0 ? (
             <p className="py-3 text-sm text-muted-foreground">No open tasks.</p>
           ) : (
@@ -611,7 +611,7 @@ function ProjectLine({ row, data, now, open, onToggle, canCheck, onMove }: {
 
 function NothingMatches({ onClear }: { onClear?: () => void }) {
   return (
-    <div className="mt-6 rounded-xl border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+    <div data-card="" className="mt-6 px-4 py-10 text-center text-sm text-muted-foreground">
       Nothing matches.
       {onClear && (
         <Button variant="outline" size="sm" className="ml-2" onClick={onClear}>
@@ -734,8 +734,8 @@ export default function ShopBoardPage() {
     return (
       <DashboardLayout>
         <div className="mx-auto max-w-xl space-y-4">
-          <h1 className="text-3xl font-semibold tracking-tight">Workshop board</h1>
-          <div className="rounded-xl border bg-card px-4 py-10 text-center">
+          <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Workshop board</h1>
+          <div data-card="" className="px-4 py-10 text-center">
             <EmptyState title="You don't have planning access" description="Ask an admin to tick Can plan work for you on the People page." />
           </div>
         </div>
@@ -760,24 +760,24 @@ export default function ShopBoardPage() {
   return (
     <DashboardLayout>
       <div className={cn("mx-auto min-w-0 max-w-6xl pb-16", panelBeside && "md:pr-[27rem]")}>
-        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pt-1">
+        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
           <div className="min-w-0">
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Workshop board</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{updated ? `Updated ${updated} · refreshes every minute` : "Who has what across every project"}</p>
+            <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Workshop board</h1>
+            <p className="mt-2 text-sm text-muted-foreground">{updated ? `Updated ${updated} · refreshes every minute` : "Who has what across every project"}</p>
           </div>
-          <Button variant="outline" size="icon" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="Refresh the board" className="h-10 w-10">
+          <Button variant="ghost" size="icon" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="Refresh the board" className="h-11 w-11 rounded-full bg-card hover:bg-card/70">
             <RefreshCw className={cn(query.isFetching && "animate-spin")} />
           </Button>
         </header>
 
         {query.isError && !data ? (
-          <div className="mt-6 rounded-xl border bg-card shadow-sm">
+          <div data-card="" className="mt-6">
             <CardError what="the workshop board" onRetry={() => void query.refetch()} />
           </div>
         ) : !data || !counts ? (
           <div className="mt-6 space-y-3">
-            <Skeleton className="h-20 w-full rounded-xl" aria-label="Loading the workshop board" />
-            <Skeleton className="h-96 w-full rounded-xl" />
+            <Skeleton className="h-20 w-full rounded-2xl" aria-label="Loading the workshop board" />
+            <Skeleton className="h-96 w-full rounded-3xl" />
           </div>
         ) : (
           <>
@@ -786,17 +786,17 @@ export default function ShopBoardPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <label className="relative min-w-0 flex-[1_1_15rem]">
                   <span className="sr-only">Search the board</span>
-                  <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     type="search"
                     value={q}
                     onChange={(e) => setParam({ q: e.target.value || null })}
                     placeholder="Person, project, client or task"
                     autoComplete="off"
-                    className="pl-9"
+                    className="h-11 rounded-full border-transparent bg-card pl-10"
                   />
                 </label>
-                <div role="group" aria-label="View" className="inline-flex rounded-lg bg-secondary p-0.5">
+                <div role="group" aria-label="View" className="inline-flex h-11 rounded-full bg-card p-1">
                   {(["people", "projects"] as const).map((v) => (
                     <button
                       key={v}
@@ -807,8 +807,8 @@ export default function ShopBoardPage() {
                         setParam({ view: v === "people" ? null : v, sort: null });
                       }}
                       className={cn(
-                        "rounded-md px-3.5 py-1.5 text-sm font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        view === v && "bg-card text-foreground shadow-sm",
+                        "rounded-full px-4 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        view === v && "bg-foreground text-background hover:text-background",
                       )}
                     >
                       {v === "people" ? "People" : "Projects"}
@@ -816,7 +816,7 @@ export default function ShopBoardPage() {
                   ))}
                 </div>
                 <Select value={view === "people" ? peopleSort : projectSort} onValueChange={(v) => setParam({ sort: v })}>
-                  <SelectTrigger className="w-auto min-w-[9.5rem]" aria-label="Sort">
+                  <SelectTrigger className="h-11 w-auto min-w-[9.5rem] rounded-full border-transparent bg-card" aria-label="Sort">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -841,8 +841,8 @@ export default function ShopBoardPage() {
                       aria-pressed={team === c.key}
                       onClick={() => setParam({ team: c.key === ALL_TEAMS ? null : c.key })}
                       className={cn(
-                        "shrink-0 rounded-full border bg-card px-3 py-1 text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        team === c.key && "border-primary bg-primary text-primary-foreground",
+                        "h-9 shrink-0 rounded-full bg-card px-3.5 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        team === c.key && "bg-foreground text-background hover:text-background",
                       )}
                     >
                       {c.label}
@@ -878,7 +878,7 @@ export default function ShopBoardPage() {
 
             {view === "people" ? (
               people.length === 0 && data.tasks.length === 0 ? (
-                <div className="mt-6 rounded-xl border bg-card px-4 py-10">
+                <div data-card="" className="mt-6 px-4 py-10">
                   <EmptyState title="No staff yet" description="Add people on the People page." />
                 </div>
               ) : groups.length === 0 ? (
@@ -907,7 +907,7 @@ export default function ShopBoardPage() {
             ) : rows.length === 0 ? (
               <NothingMatches onClear={filtered ? clear : undefined} />
             ) : (
-              <ul className="mt-3 flex flex-col gap-1.5">
+              <ul className="mt-3 flex flex-col gap-2">
                 {rows.map((r) => (
                   <ProjectLine
                     key={r.project.id}

@@ -44,7 +44,7 @@ export default function AssetDetail() {
   const back = isClient ? "/client/assets" : "/assets";
 
   if (isLoading) {
-    return <DashboardLayout><div className="space-y-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-64 w-full" /></div></DashboardLayout>;
+    return <DashboardLayout><div className="space-y-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-64 w-full rounded-3xl" /></div></DashboardLayout>;
   }
   if (!data) {
     return (
@@ -102,27 +102,27 @@ export default function AssetDetail() {
           <ArrowLeft className="h-4 w-4" aria-hidden /> {isClient ? `Your ${profile.asset.plural}` : profile.asset.navLabel}
         </Link>
 
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
           <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{ASSET_KIND_LABEL[asset.kind]}{!isClient ? ` · ${owner}` : ""}</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{asset.name}</h1>
-            {ids.length > 0 && <p className="mt-1 font-mono text-sm text-muted-foreground">{ids.map(([, v]) => v).join(" · ")}</p>}
+            <p className="text-sm text-muted-foreground">{ASSET_KIND_LABEL[asset.kind]}{!isClient ? ` · ${owner}` : ""}</p>
+            <h1 className="font-wide mt-2 break-words text-[32px] leading-none sm:text-[40px] lg:text-[44px]">{asset.name}</h1>
+            {ids.length > 0 && <p className="mt-2 font-mono text-sm text-muted-foreground">{ids.map(([, v]) => v).join(" · ")}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             {isClient ? (
-              <Button onClick={() => setRequestOpen(true)}><Wrench className="mr-1.5 h-4 w-4" aria-hidden />Request a service</Button>
+              <Button size="lg" onClick={() => setRequestOpen(true)}><Wrench className="mr-1.5 h-4 w-4" aria-hidden />Request a service</Button>
             ) : (
               <>
                 {has("reception") && (
-                  <Button onClick={() => navigate(`/reception?asset=${asset.id}`)}><Plus className="mr-1.5 h-4 w-4" aria-hidden />New project</Button>
+                  <Button size="lg" onClick={() => navigate(`/reception?asset=${asset.id}`)}><Plus className="mr-1.5 h-4 w-4" aria-hidden />New project</Button>
                 )}
-                <Button variant="outline" asChild>
+                <Button size="lg" variant="outline" asChild>
                   <a href={`/print/asset-label/${asset.id}`} target="_blank" rel="noopener"><Printer className="mr-1.5 h-4 w-4" aria-hidden />Print label</a>
                 </Button>
                 {canManage && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="icon" aria-label="More actions"><MoreHorizontal /></Button>
+                      <Button variant="outline" size="icon" className="h-11 w-11" aria-label="More actions"><MoreHorizontal /></Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-52">
                       <DropdownMenuItem className="min-h-[40px]" onClick={() => setEditing(true)}><Pencil className="mr-2 h-4 w-4" />Edit details</DropdownMenuItem>
@@ -143,7 +143,7 @@ export default function AssetDetail() {
 
         <div className="grid gap-4 lg:grid-cols-3">
           <Panel title="Details" className="lg:col-span-1">
-            <dl className="divide-y text-sm">
+            <dl className="divide-y divide-border/60 text-sm">
               {asset.make_model && <Row label="Make and model" value={asset.make_model} />}
               {asset.year_of_manufacture != null && <Row label="Year" value={String(asset.year_of_manufacture)} />}
               {asset.colour && <Row label="Colour" value={asset.colour} />}
@@ -164,16 +164,16 @@ export default function AssetDetail() {
             actions={canManage ? <Button size="sm" variant="outline" onClick={() => { setEditReminder(null); setReminderOpen(true); }}><Plus className="mr-1 h-4 w-4" />Add reminder</Button> : undefined}
           >
             {reminders.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-muted-foreground">
+              <p className="px-5 py-6 text-sm text-muted-foreground">
                 {canManage ? `No reminders yet. Add the services or inspections this ${profile.asset.singular} needs, and the owner is told when each comes due.` : "No services scheduled."}
               </p>
             ) : (
-              <ul className="divide-y">
+              <ul className="divide-y divide-border/60">
                 {reminders.map((r) => {
                   const state = reminderState(r, asset.meter_reading);
                   const interval = describeInterval(r.interval_months, r.interval_meter, unit);
                   return (
-                    <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{r.title}</p>
                         <p className="text-sm text-muted-foreground">
@@ -205,12 +205,12 @@ export default function AssetDetail() {
 
         <Panel title={`Service history · ${jobs.length} ${jobs.length === 1 ? "project" : "projects"}`}>
           {jobs.length === 0 ? (
-            <p className="px-4 py-6 text-sm text-muted-foreground">Nothing yet. Projects logged for this {profile.asset.singular} at reception appear here.</p>
+            <p className="px-5 py-6 text-sm text-muted-foreground">Nothing yet. Projects logged for this {profile.asset.singular} at reception appear here.</p>
           ) : (
-            <ul className="divide-y">
+            <ul className="divide-y divide-border/60">
               {jobs.map((j) => (
                 <li key={j.id}>
-                  <Link to={projectPath(j.id)} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-secondary/60">
+                  <Link to={projectPath(j.id)} className="flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 hover:bg-surface">
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{j.ref ? `${j.ref} · ` : ""}{j.title}</span>
                       <span className="block text-sm text-muted-foreground">
@@ -261,7 +261,7 @@ export default function AssetDetail() {
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex gap-3 px-4 py-2.5">
+    <div className="flex gap-3 px-5 py-2.5">
       <dt className="w-32 shrink-0 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 flex-1 break-words">{value}</dd>
     </div>

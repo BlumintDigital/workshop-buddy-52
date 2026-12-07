@@ -239,13 +239,13 @@ export default function AdminAppointments({ viewSwitch }: { viewSwitch?: ReactNo
             <>
               {viewSwitch}
               {appointments.length > 0 && (
-                <Button variant="outline" onClick={handleExportCalendar}>
+                <Button size="lg" variant="outline" onClick={handleExportCalendar}>
                   <Download />
                   <span className="hidden sm:inline">Export to calendar</span>
                   <span className="sr-only sm:hidden">Export to calendar</span>
                 </Button>
               )}
-              <Button onClick={() => { setEditItem(null); setForm({ ...emptyForm }); setOpen(true); }}>
+              <Button size="lg" onClick={() => { setEditItem(null); setForm({ ...emptyForm }); setOpen(true); }}>
                 <Plus />
                 New appointment
               </Button>

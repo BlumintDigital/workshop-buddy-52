@@ -7,6 +7,7 @@ import { StockPill } from "@/components/dashboard/StatusPill";
 import { ListControls } from "@/components/list/ListControls";
 import { DataList, type Column } from "@/components/list/DataList";
 import { EmptyState } from "@/components/list/EmptyState";
+import { FigureTiles } from "@/components/list/FigureTiles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -85,28 +86,38 @@ export default function StockSection({ canManage, suppliers }: { canManage: bool
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {plural(items.length, "item")} · {low.length} low · stock value {fmt(value)}
-        </p>
+      {!loading && (
+        <FigureTiles
+          label="Stock at a glance"
+          figures={[
+            // The hatched part is the share of items at or below their reorder level.
+            { label: "Items", value: items.length, meter: items.length ? (items.length - low.length) / items.length : 0 },
+            { label: "Below reorder level", value: low.length, tone: low.length > 0 ? "warning" : "plain", note: low.length > 0 ? plural(low.length, "item") + " to top up" : undefined },
+            { label: "Stock value", value: fmt(value) },
+          ]}
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <ListControls
+            filters={[
+              { value: "all", label: "All items" },
+              { value: "low", label: "Low stock", count: low.length },
+            ]}
+            filter={filter}
+            onFilterChange={setFilter}
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search by name, SKU or location"
+          />
+        </div>
         {canManage && (
-          <Button onClick={() => setEditing("new")}>
+          <Button size="lg" onClick={() => setEditing("new")}>
             <Plus aria-hidden />
             Add item
           </Button>
         )}
       </div>
-      <ListControls
-        filters={[
-          { value: "all", label: "All items" },
-          { value: "low", label: "Low stock", count: low.length },
-        ]}
-        filter={filter}
-        onFilterChange={setFilter}
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search by name, SKU or location"
-      />
       <DataList
         rows={rows}
         columns={columns}

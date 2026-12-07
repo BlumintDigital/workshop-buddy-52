@@ -176,7 +176,7 @@ export default function Reception() {
       <DashboardLayout>
         <div className="mx-auto max-w-xl space-y-4">
           <PageBar title="Reception" />
-          <div className="rounded-lg border bg-card px-4 py-10 text-center">
+          <div data-card="" className="px-4 py-10 text-center">
             <EmptyState title="You don't have reception access" description="Ask an admin to tick Can do reception for you in People." />
           </div>
         </div>
@@ -202,7 +202,7 @@ export default function Reception() {
             <TabsTrigger value="requests" className="gap-1.5">
               <Inbox className="h-4 w-4" aria-hidden />
               Client requests
-              {requests.length > 0 && <span className="tabular-nums text-muted-foreground">{requests.length}</span>}
+              {requests.length > 0 && <span className="tabular-nums opacity-70">{requests.length}</span>}
             </TabsTrigger>
           </TabsList>
 
@@ -210,7 +210,7 @@ export default function Reception() {
             <div className="grid items-start gap-6 lg:grid-cols-3">
               <Card className="lg:col-span-2">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-lg">{prefill?.requestId ? `Receive "${prefill.title}"` : logLabel}</CardTitle>
+                  <CardTitle>{prefill?.requestId ? `Receive "${prefill.title}"` : logLabel}</CardTitle>
                   {prefill?.requestId && (
                     <p className="text-sm text-muted-foreground">
                       Filled in from the client's request. Check the details, add photos and log it.{" "}
@@ -227,13 +227,13 @@ export default function Reception() {
               <div className="space-y-6">
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Due in today</CardTitle>
+                  <CardTitle>Due in today</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {dueToday.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No bookings left for today.</p>
                   ) : (
-                    <ul className="divide-y">
+                    <ul className="divide-y divide-border/60">
                       {dueToday.map((b) => (
                         <li key={b.id} className="flex items-start justify-between gap-2 py-2.5">
                           <span className="min-w-0">
@@ -252,13 +252,13 @@ export default function Reception() {
               </Card>
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Received this week</CardTitle>
+                  <CardTitle>Received this week</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {recent.length === 0 ? (
                     <p className="text-sm text-muted-foreground">Nothing logged in the last 7 days.</p>
                   ) : (
-                    <ul className="divide-y">
+                    <ul className="divide-y divide-border/60">
                       {recent.map((p) => (
                         <li key={p.id}>
                           <Link to={projectPath(p.id)} className="flex items-start justify-between gap-2 py-2.5 hover:underline">
@@ -285,7 +285,7 @@ export default function Reception() {
             {loading ? (
               <Skeleton className="h-48 w-full" />
             ) : requests.length === 0 ? (
-              <div className="rounded-lg border bg-card px-4 py-10 text-center">
+              <div data-card="" className="px-4 py-10 text-center">
                 <EmptyState title="No requests waiting" description="Requests clients send from the portal appear here until you receive them." />
               </div>
             ) : (
@@ -293,7 +293,7 @@ export default function Reception() {
                 {requests.map((r) => {
                   const dropOff = r.status === "approved" ? dropOffFor(r.id) : undefined;
                   return (
-                  <li key={r.id} className="rounded-lg border bg-card p-4">
+                  <li key={r.id} data-card="" className="p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
