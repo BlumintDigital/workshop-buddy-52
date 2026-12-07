@@ -83,13 +83,13 @@ export default function NotificationsPanel() {
         <button
           type="button"
           onClick={openNotifications}
-          className="inline-flex min-h-[44px] items-center rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-[44px] items-center rounded-full px-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           See all
         </button>
       }
     >
-      <ul className="divide-y">
+      <ul className="space-y-1 p-2">
         {items.map((n) => {
           const inner = (
             <span className="flex items-start gap-3">
@@ -104,7 +104,7 @@ export default function NotificationsPanel() {
               </span>
             </span>
           );
-          const cls = "block min-h-[56px] w-full px-4 py-3 text-left transition-colors hover:bg-secondary/60";
+          const cls = "block min-h-[56px] w-full rounded-2xl px-3 py-3 text-left transition-colors hover:bg-surface";
           return (
             <li key={n.id}>
               {n.link ? (

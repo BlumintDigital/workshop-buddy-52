@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { Eye, EyeOff, Check, X, CheckCircle2, ArrowRight } from "lucide-react";
@@ -164,21 +164,21 @@ export default function ResetPassword() {
   const dashboardPath = getRoleDashboardPath(resolvedRole);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex flex-col items-center gap-2">
-          <img src={resolveLogoUrl(logoUrl)} alt={workshopName} className="h-40 w-40 rounded-2xl object-contain drop-shadow-md" onError={useDefaultLogoOnError} />
-          <h1 className="text-2xl font-bold tracking-tight">{workshopName}</h1>
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
+      <div className="w-full max-w-[440px] space-y-6">
+        <div className="flex items-center justify-center gap-2.5">
+          <img src={resolveLogoUrl(logoUrl)} alt="" className="h-9 w-9 rounded-xl object-contain" onError={useDefaultLogoOnError} />
+          <span className="text-base font-semibold tracking-tight">{workshopName}</span>
         </div>
 
-        <Card>
+        <Card className="p-2 sm:p-4">
           {success ? (
             <>
               <CardHeader className="text-center">
                 <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-success-soft">
                   <CheckCircle2 className="h-7 w-7 text-success" />
                 </div>
-                <CardTitle>You're all set!</CardTitle>
+                <h1 className="font-wide text-[28px] leading-tight sm:text-[32px]">You're all set!</h1>
                 <CardDescription>
                   {resolvedRole
                     ? "Redirecting you to your dashboard..."
@@ -187,13 +187,13 @@ export default function ResetPassword() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {resolvedRole ? (
-                  <Button asChild className="w-full">
+                  <Button asChild size="lg" className="w-full">
                     <Link to={dashboardPath}>
                       Go to {resolvedRole} dashboard <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                   </Button>
                 ) : (
-                  <Button asChild className="w-full">
+                  <Button asChild size="lg" className="w-full">
                     <Link to="/auth">Continue to sign in</Link>
                   </Button>
                 )}
@@ -201,8 +201,8 @@ export default function ResetPassword() {
             </>
           ) : (
             <>
-              <CardHeader>
-                <CardTitle>{isInvite ? "Set Your Password" : "Reset Password"}</CardTitle>
+              <CardHeader className="space-y-2">
+                <h1 className="font-wide text-[28px] leading-tight sm:text-[32px]">{isInvite ? "Set Your Password" : "Reset Password"}</h1>
                 <CardDescription>
                   {isInvite
                     ? "Welcome! Create a password to activate your account."
@@ -213,7 +213,7 @@ export default function ResetPassword() {
                 {linkError && !ready ? (
                   <div className="space-y-4 py-2 text-center" role="alert">
                     <p className="text-sm text-muted-foreground">{linkError}</p>
-                    <Button asChild className="w-full">
+                    <Button asChild size="lg" className="w-full">
                       <Link to="/forgot-password">Email me a new link</Link>
                     </Button>
                     <p className="text-xs text-muted-foreground">Use the new link soon after it arrives.</p>
@@ -259,7 +259,7 @@ export default function ResetPassword() {
                       {confirmError && <p className="text-xs text-destructive">Passwords do not match</p>}
                       {checks.match && <p className="text-xs text-success inline-flex items-center gap-1"><Check className="h-3 w-3" /> Passwords match</p>}
                     </div>
-                    <Button type="submit" className="w-full" disabled={!canSubmit}>
+                    <Button type="submit" size="lg" className="w-full" disabled={!canSubmit}>
                       {submitting ? "Updating..." : isInvite ? "Activate Account" : "Update Password"}
                     </Button>
                   </form>

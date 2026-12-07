@@ -29,11 +29,11 @@ export function ErrorScreen({ error, variant, onRetry }: ErrorScreenProps) {
   };
 
   const card = (
-    <div role="alert" className="w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm sm:p-8">
+    <div role="alert" className="w-full max-w-md rounded-3xl bg-card p-6 text-center sm:p-8">
       <div className={cn("mx-auto grid h-12 w-12 place-items-center rounded-full", stale ? "bg-info-soft text-info" : "bg-destructive-soft text-destructive")}>
         {stale ? <RefreshCw className="h-6 w-6" aria-hidden /> : <AlertTriangle className="h-6 w-6" aria-hidden />}
       </div>
-      <h1 className="mt-4 text-lg font-semibold tracking-tight text-foreground">
+      <h1 className="mt-4 font-wide text-[26px] leading-tight text-balance text-foreground">
         {stale ? "A new version is ready" : variant === "page" ? "This page ran into a problem" : "Something went wrong"}
       </h1>
       <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
@@ -46,20 +46,20 @@ export function ErrorScreen({ error, variant, onRetry }: ErrorScreenProps) {
 
       <div className="mt-6 flex flex-col-reverse justify-center gap-2 sm:flex-row">
         {!stale && variant === "page" && onRetry && (
-          <Button variant="outline" onClick={onRetry}>
+          <Button variant="outline" size="lg" onClick={onRetry}>
             <RotateCcw className="mr-1.5 h-4 w-4" aria-hidden />
             Try again
           </Button>
         )}
         {!stale && variant === "full" && (
-          <Button variant="outline" asChild>
+          <Button variant="outline" size="lg" asChild>
             <a href="/">
               <Home className="mr-1.5 h-4 w-4" aria-hidden />
               Go to home
             </a>
           </Button>
         )}
-        <Button onClick={() => window.location.reload()}>
+        <Button size="lg" onClick={() => window.location.reload()}>
           <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden />
           Reload page
         </Button>
@@ -68,7 +68,7 @@ export function ErrorScreen({ error, variant, onRetry }: ErrorScreenProps) {
       {!stale && (
         <details className="mt-6 text-left">
           <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">Technical details</summary>
-          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 font-mono text-xs text-foreground">
+          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-2xl bg-surface p-3 font-mono text-xs text-foreground">
             {import.meta.env.DEV ? errorReport(error) : error.message}
           </pre>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">

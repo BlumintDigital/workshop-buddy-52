@@ -100,12 +100,12 @@ export default function ReportIssue() {
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <div>
-              <h2 className="text-2xl font-bold tracking-tight">Report Submitted</h2>
+              <h2 className="font-wide text-[28px] leading-tight">Report Submitted</h2>
               <p className="text-muted-foreground mt-1">
                 Thank you for letting us know. Our team has been notified and will look into this.
               </p>
             </div>
-            <Button variant="outline" onClick={() => navigate(-1)}>
+            <Button variant="outline" size="lg" onClick={() => navigate(-1)}>
               <ArrowLeft className="mr-2 h-4 w-4" />Go Back
             </Button>
           </div>
@@ -118,8 +118,8 @@ export default function ReportIssue() {
     <DashboardLayout>
       <div className="max-w-6xl space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Report an Issue</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Report an Issue</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
             Encountered a bug or something not working? Let us know and we'll fix it.
           </p>
         </div>
@@ -128,7 +128,7 @@ export default function ReportIssue() {
           <div className="lg:col-span-2 min-w-0">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
+                <CardTitle className="flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 text-warning" />
                   Issue Details
                 </CardTitle>
@@ -186,7 +186,7 @@ export default function ReportIssue() {
                     />
                   </div>
 
-                  <Button type="submit" className="w-full" disabled={submitting}>
+                  <Button type="submit" size="lg" className="w-full" disabled={submitting}>
                     {submitting ? "Submitting…" : "Submit Report"}
                   </Button>
                 </form>
@@ -199,7 +199,7 @@ export default function ReportIssue() {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <Lightbulb className="h-5 w-5 text-primary" />
-                  <CardTitle className="text-lg">Write a great report</CardTitle>
+                  <CardTitle>Write a great report</CardTitle>
                 </div>
               </CardHeader>
               <CardContent className="space-y-2 text-sm text-muted-foreground">
@@ -214,7 +214,7 @@ export default function ReportIssue() {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <LifeBuoy className="h-5 w-5 text-primary" />
-                  <CardTitle className="text-lg">What happens next</CardTitle>
+                  <CardTitle>What happens next</CardTitle>
                 </div>
               </CardHeader>
               <CardContent className="space-y-2 text-sm text-muted-foreground">
@@ -227,7 +227,7 @@ export default function ReportIssue() {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <Clock className="h-5 w-5 text-primary" />
-                  <CardTitle className="text-lg">Response times</CardTitle>
+                  <CardTitle>Response times</CardTitle>
                 </div>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">

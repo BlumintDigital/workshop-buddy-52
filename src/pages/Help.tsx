@@ -1,10 +1,11 @@
-import { useEffect, useMemo } from "react";
-import { ArrowLeft, ArrowRight, ExternalLink, FileText } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, ExternalLink, FileText, Search } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { guideSlug } from "@/lib/guideAnchors";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { useAuth, type AppRole } from "@/hooks/useAuth";
 import { useIndustry } from "@/lib/industry";
 import guideMarkdown from "../../docs/user-guide.md?raw";
@@ -198,7 +199,7 @@ function toSections(blocks: Block[]): Section[] {
 function renderBlock(b: Block, idx: number) {
   if (b.type === "h1" || b.type === "h2" || b.type === "h3")
     return (
-      <h3 key={idx} id={b.id} className="mb-2 mt-6 text-lg font-semibold">
+      <h3 key={idx} id={b.id} className="mb-2 mt-7 text-[17px] font-semibold leading-6 [font-stretch:108%] first:mt-0">
         {b.text}
       </h3>
     );
@@ -215,7 +216,7 @@ function renderBlock(b: Block, idx: number) {
   }
   if (b.type === "code")
     return (
-      <pre key={idx} className="mb-4 overflow-x-auto rounded-md border border-border bg-muted/50 p-4 font-mono text-xs leading-relaxed">
+      <pre key={idx} className="mb-4 overflow-x-auto rounded-2xl bg-surface p-4 font-mono text-xs leading-relaxed">
         {b.text}
       </pre>
     );
@@ -234,6 +235,11 @@ export default function Help() {
   const blocks = useMemo(() => filterBlocksByRole(allBlocks, role), [allBlocks, role]);
   const sections = useMemo(() => toSections(blocks), [blocks]);
   const topics = useMemo(() => sections.flatMap((s) => s.topics), [sections]);
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? sections.map((s) => ({ ...s, topics: s.topics.filter((t) => `${s.title} ${t.title}`.toLowerCase().includes(q)) })).filter((s) => s.topics.length)
+    : sections;
 
   const { hash } = useLocation();
   const wanted = decodeURIComponent(hash.slice(1));
@@ -263,16 +269,16 @@ export default function Help() {
             </nav>
             <article>
               <p className="text-sm text-muted-foreground">{topic.section}</p>
-              <h1 id={topic.id} className="mt-1 text-2xl font-semibold tracking-tight">
+              <h1 id={topic.id} className="mt-1 font-wide text-[32px] leading-none text-balance sm:text-[40px]">
                 {topic.title}
               </h1>
-              <Card className="mt-4">
-                <CardContent className="px-6 py-6">{topic.blocks.length ? topic.blocks.map(renderBlock) : <p className="text-muted-foreground">Nothing here yet.</p>}</CardContent>
+              <Card className="mt-5">
+                <CardContent className="max-w-[65ch] px-5 py-6 text-[15px] sm:px-8 sm:py-8">{topic.blocks.length ? topic.blocks.map(renderBlock) : <p className="text-muted-foreground">Nothing here yet.</p>}</CardContent>
               </Card>
             </article>
             <nav aria-label="More topics" className="grid gap-3 sm:grid-cols-2">
               {prev ? (
-                <Link to={`#${prev.id}`} className="rounded-lg border bg-card px-4 py-3 text-sm transition-colors hover:bg-secondary/60">
+                <Link to={`#${prev.id}`} className="rounded-2xl bg-card px-5 py-4 text-sm transition-colors hover:bg-surface">
                   <span className="block text-xs text-muted-foreground">Previous</span>
                   <span className="font-medium">{prev.title}</span>
                 </Link>
@@ -280,7 +286,7 @@ export default function Help() {
                 <span />
               )}
               {next && (
-                <Link to={`#${next.id}`} className="rounded-lg border bg-card px-4 py-3 text-right text-sm transition-colors hover:bg-secondary/60">
+                <Link to={`#${next.id}`} className="rounded-2xl bg-card px-5 py-4 text-right text-sm transition-colors hover:bg-surface">
                   <span className="block text-xs text-muted-foreground">Next</span>
                   <span className="inline-flex items-center gap-1 font-medium">
                     {next.title}
@@ -294,8 +300,8 @@ export default function Help() {
           <>
             <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h1 className="text-2xl font-semibold tracking-tight">Help</h1>
-                <p className="text-sm text-muted-foreground">Pick a topic. The ? on each page opens the topic for that page.</p>
+                <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Help</h1>
+                <p className="mt-2 text-sm text-muted-foreground">Pick a topic. The ? on each page opens the topic for that page.</p>
               </div>
               <div className="flex gap-2">
                 <Button asChild variant="outline">
@@ -312,16 +318,28 @@ export default function Help() {
                 </Button>
               </div>
             </header>
-            <nav aria-label="Help topics" className="space-y-6">
-              {sections.map((sec) => (
-                <section key={sec.id} aria-labelledby={`topics-${sec.id}`}>
-                  <h2 id={`topics-${sec.id}`} className="mb-2 text-sm font-semibold text-muted-foreground">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search help topics"
+                aria-label="Search help topics"
+                className="h-11 rounded-full border-transparent bg-card pl-11"
+              />
+            </div>
+            <nav aria-label="Help topics" className="space-y-4">
+              {shown.length === 0 && <p className="px-1 text-sm text-muted-foreground">No topics match "{query.trim()}".</p>}
+              {shown.map((sec) => (
+                <section key={sec.id} aria-labelledby={`topics-${sec.id}`} className="rounded-3xl bg-card p-2">
+                  <h2 id={`topics-${sec.id}`} className="px-3 pb-1 pt-3 text-[17px] font-semibold leading-6 [font-stretch:108%]">
                     {sec.title}
                   </h2>
-                  <ul className="divide-y rounded-lg border bg-card">
+                  <ul className="divide-y divide-border/60">
                     {sec.topics.map((t) => (
                       <li key={t.id}>
-                        <Link to={`#${t.id}`} className="flex min-h-[48px] items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-secondary/60">
+                        <Link to={`#${t.id}`} className="flex min-h-[48px] items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-sm transition-colors hover:bg-surface">
                           {t.title}
                           <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                         </Link>

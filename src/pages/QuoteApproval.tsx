@@ -89,11 +89,11 @@ export default function QuoteApproval() {
   const contact = [ws?.phone, ws?.email].filter(Boolean).join(" · ");
 
   return (
-    <div className="min-h-screen bg-secondary/40 px-4 py-8 sm:py-12">
-      <main className="mx-auto max-w-2xl space-y-5">
-        <header className="flex items-center gap-3">
-          {ws?.logo_url ? <img src={ws.logo_url} alt={ws.name ?? "Workshop"} className="h-10 w-10 rounded-md object-contain" /> : null}
-          <span className="text-lg font-semibold">{ws?.name ?? "Your quote"}</span>
+    <div className="min-h-screen bg-background px-4 py-6 sm:py-10">
+      <main className="mx-auto max-w-2xl space-y-4">
+        <header className="flex items-center gap-3 px-1">
+          {ws?.logo_url ? <img src={ws.logo_url} alt={ws.name ?? "Workshop"} className="h-10 w-10 rounded-xl object-contain" /> : null}
+          <span className="text-base font-semibold tracking-tight">{ws?.name ?? "Your quote"}</span>
         </header>
 
         {(state === "invalid" || state === "revoked") && (
@@ -107,10 +107,10 @@ export default function QuoteApproval() {
         {state === "declined" && <Notice icon={<XCircle className="h-5 w-5 text-muted-foreground" />} title="Quote declined">{ws?.name ?? "The workshop"} has been told{q?.decided_at ? ` (${day(q.decided_at)})` : ""}. They may get in touch with another option.</Notice>}
 
         {q && view?.project && (
-          <article className="overflow-hidden rounded-xl border bg-card shadow-sm">
-            <div className="space-y-1 border-b px-5 py-5 sm:px-7">
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{q.kind === "quote" ? "Quote" : "Change request"} {q.label}</p>
-              <h1 className="text-2xl font-semibold tracking-tight">{q.title || view.project.title}</h1>
+          <article className="space-y-5 rounded-3xl bg-card p-5 sm:p-8">
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">{q.kind === "quote" ? "Quote" : "Change request"} {q.label}</p>
+              <h1 className="font-wide text-[28px] leading-[1.05] text-balance sm:text-[36px]">{q.title || view.project.title}</h1>
               <p className="text-sm text-muted-foreground">
                 {[view.project.ref, view.project.title, view.project.registration, view.project.make_model, view.project.serial_number].filter(Boolean).join(" · ")}
               </p>
@@ -118,52 +118,57 @@ export default function QuoteApproval() {
             </div>
 
             {q.reason && (
-              <div className="border-b bg-warning-soft/50 px-5 py-4 text-sm sm:px-7">
+              <div className="rounded-2xl bg-warning-soft px-4 py-3.5 text-sm">
                 <p className="font-medium">Why this change is needed</p>
                 <p className="mt-1 whitespace-pre-line text-muted-foreground">{q.reason}</p>
                 {q.schedule_impact_days ? <p className="mt-1 text-muted-foreground">Adds about {q.schedule_impact_days} day{q.schedule_impact_days === 1 ? "" : "s"} to the job.</p> : null}
               </div>
             )}
 
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] text-sm">
+            <div>
+              <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
-                    <th className="px-5 py-2.5 font-medium sm:px-7">Work or part</th>
-                    <th className="px-3 py-2.5 text-right font-medium">Qty</th>
-                    <th className="px-3 py-2.5 text-right font-medium">Price</th>
-                    <th className="px-5 py-2.5 text-right font-medium sm:px-7">Total</th>
+                  <tr className="border-b text-left text-xs text-muted-foreground">
+                    <th className="py-2.5 pr-3 font-medium">Work or part</th>
+                    <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">Qty</th>
+                    <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">Price</th>
+                    <th className="py-2.5 pl-3 text-right font-medium">Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {q.items.map((i, k) => (
                     <tr key={k} className="border-b last:border-0">
-                      <td className="px-5 py-2.5 sm:px-7">{i.description}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">{i.quantity}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">{money(i.unit_price)}</td>
-                      <td className="px-5 py-2.5 text-right tabular-nums sm:px-7">{money(i.quantity * i.unit_price)}</td>
+                      <td className="py-3 pr-3">
+                        <span className="font-medium">{i.description}</span>
+                        {/* Qty and price fold under the line on phones. */}
+                        <span className="mt-0.5 block tabular-nums text-xs text-muted-foreground sm:hidden">{i.quantity} × {money(i.unit_price)}</span>
+                      </td>
+                      <td className="hidden px-3 py-3 text-right tabular-nums text-muted-foreground sm:table-cell">{i.quantity}</td>
+                      <td className="hidden px-3 py-3 text-right tabular-nums text-muted-foreground sm:table-cell">{money(i.unit_price)}</td>
+                      <td className="py-3 pl-3 text-right align-top tabular-nums sm:align-middle">{money(i.quantity * i.unit_price)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            {totals && totals.taxAmount > 0 && (
-              <div className="space-y-1 border-t px-5 py-3 text-sm text-muted-foreground sm:px-7">
-                <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{money(totals.subtotal)}</span></p>
-                <p className="flex justify-between"><span>Tax ({q.tax_rate}%)</span><span className="tabular-nums">{money(totals.taxAmount)}</span></p>
-              </div>
-            )}
-            <div className="flex items-baseline justify-between border-t bg-secondary/40 px-5 py-4 sm:px-7">
-              <span className="text-sm text-muted-foreground">Total{totals && totals.taxAmount > 0 ? " including tax" : ""}{q.valid_until ? ` · valid until ${day(q.valid_until)}` : ""}</span>
-              <span className="text-xl font-semibold tabular-nums">{money(totals?.total ?? q.subtotal)}</span>
+
+            <div className="rounded-2xl bg-glow-panel p-5 text-glow-panel-foreground sm:p-6">
+              {totals && totals.taxAmount > 0 && (
+                <div className="mb-4 space-y-1 text-sm">
+                  <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{money(totals.subtotal)}</span></p>
+                  <p className="flex justify-between"><span>Tax ({q.tax_rate}%)</span><span className="tabular-nums">{money(totals.taxAmount)}</span></p>
+                </div>
+              )}
+              <p className="text-sm">Total{totals && totals.taxAmount > 0 ? " including tax" : ""}{q.valid_until ? ` · valid until ${day(q.valid_until)}` : ""}</p>
+              <p className="mt-1 font-wide text-[40px] leading-none sm:text-[48px]">{money(totals?.total ?? q.subtotal)}</p>
             </div>
-            {q.notes && <p className="whitespace-pre-line border-t px-5 py-4 text-sm text-muted-foreground sm:px-7">{q.notes}</p>}
+            {q.notes && <p className="whitespace-pre-line text-sm text-muted-foreground">{q.notes}</p>}
 
             {state === "open" && (
-              <div className="space-y-4 border-t px-5 py-5 sm:px-7">
+              <div className="space-y-4 border-t pt-5">
                 <div className="space-y-1.5">
                   <Label htmlFor="qa-name">Your name</Label>
-                  <Input id="qa-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="As you'd sign it" />
+                  <Input id="qa-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="As you'd sign it" className="h-11" />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="qa-note">Message to the workshop (optional)</Label>
@@ -171,10 +176,10 @@ export default function QuoteApproval() {
                 </div>
                 {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
                 <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button className="sm:flex-1" size="lg" onClick={() => void decide(true)} disabled={!!busy}>
+                  <Button className="h-14 text-base sm:flex-[2]" size="lg" onClick={() => void decide(true)} disabled={!!busy}>
                     {busy === "accept" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}Approve {money(totals?.total ?? q.subtotal)}
                   </Button>
-                  <Button className="sm:flex-1" size="lg" variant="outline" onClick={() => void decide(false)} disabled={!!busy}>
+                  <Button className="h-14 text-base sm:flex-1" size="lg" variant="outline" onClick={() => void decide(false)} disabled={!!busy}>
                     {busy === "decline" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Decline
                   </Button>
                 </div>
@@ -187,7 +192,7 @@ export default function QuoteApproval() {
         )}
 
         {ws && (contact || ws.address) && (
-          <p className="text-center text-sm text-muted-foreground">
+          <p className="px-1 text-center text-sm text-muted-foreground">
             Questions? Contact {ws.name ?? "the workshop"}{contact ? `: ${contact}` : ""}{ws.address ? ` · ${ws.address}` : ""}
           </p>
         )}
@@ -198,10 +203,10 @@ export default function QuoteApproval() {
 
 function Notice({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <div className="flex gap-3 rounded-xl border bg-card p-4 shadow-sm" role="status">
+    <div className="flex gap-3 rounded-3xl bg-card p-5" role="status">
       <span className="mt-0.5 shrink-0">{icon}</span>
       <div>
-        <p className="font-medium">{title}</p>
+        <p className="text-[17px] font-semibold leading-6 [font-stretch:108%]">{title}</p>
         <p className="mt-0.5 text-sm text-muted-foreground">{children}</p>
       </div>
     </div>
