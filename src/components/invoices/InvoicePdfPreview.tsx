@@ -80,7 +80,7 @@ export default function InvoicePdfPreview({
           </Button>
         </div>
       )}
-      <div className="w-full overflow-hidden rounded-md border bg-muted/30">
+      <div className="w-full overflow-hidden rounded-2xl border bg-muted/30">
         <PDFViewer
           // PDFViewer forwards `title` to its iframe at runtime, but its types omit it.
           {...({ title: "Invoice preview" } as Record<string, string>)}

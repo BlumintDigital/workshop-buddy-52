@@ -86,7 +86,7 @@ export default function AutomaticReminders({ emailOn = true }: { emailOn?: boole
       </CardHeader>
       <CardContent className="space-y-6">
         {!emailOn && (
-          <p role="alert" className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm font-medium text-foreground">
+          <p role="alert" className="rounded-2xl bg-warning-soft p-3 text-sm font-medium text-foreground">
             Email is off, so no reminders are sent, even when a switch here is on. Turn email on in the Email section.
           </p>
         )}

@@ -37,7 +37,7 @@ export default function PushNotificationsCard() {
       <CardHeader>
         <div className="flex items-center gap-2">
           <Bell className="h-5 w-5 text-primary" />
-          <CardTitle className="text-lg">Push Notifications</CardTitle>
+          <CardTitle>Push Notifications</CardTitle>
         </div>
         <CardDescription>
           Receive alerts on this device, even when the app isn't open.

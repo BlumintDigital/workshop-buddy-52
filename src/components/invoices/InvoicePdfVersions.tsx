@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileDown, FilePlus2, History } from "lucide-react";
 import { toast } from "sonner";
@@ -29,13 +29,7 @@ interface Props {
   canGenerate: boolean;
 }
 
-const statusVariant: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  draft: "outline",
-  sent: "secondary",
-  paid: "default",
-  overdue: "destructive",
-  cancelled: "destructive",
-};
+const statusTone: Record<string, StatusTone> = { draft: "neutral", sent: "info", paid: "success", overdue: "danger", cancelled: "neutral" };
 
 function formatBytes(n: number | null) {
   if (!n) return "—";
@@ -140,7 +134,7 @@ export default function InvoicePdfVersions({
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-2">
           <History className="h-4 w-4" /> PDF Versions
         </CardTitle>
         {canGenerate && (
@@ -168,9 +162,9 @@ export default function InvoicePdfVersions({
                   <div className="flex items-center gap-2 text-sm font-medium">
                     <span>v{v.version}</span>
                     {v.status_at_generation && (
-                      <Badge variant={statusVariant[v.status_at_generation] ?? "outline"}>
-                        {v.status_at_generation}
-                      </Badge>
+                      <StatusPill tone={statusTone[v.status_at_generation] ?? "neutral"}>
+                        <span className="capitalize">{v.status_at_generation}</span>
+                      </StatusPill>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">

@@ -225,7 +225,7 @@ export default function AdminActivityLogs() {
               <li
                 key={alert.id}
                 className={cn(
-                  "flex items-start gap-3 rounded-lg border px-4 py-3",
+                  "flex items-start gap-3 rounded-2xl border px-4 py-3",
                   alert.severity === "high" ? "border-destructive/40 bg-destructive-soft" : "border-warning/40 bg-warning-soft",
                 )}
               >

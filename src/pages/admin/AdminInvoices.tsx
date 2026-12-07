@@ -35,6 +35,11 @@ import { usePagination, PAGE_SIZE } from "@/hooks/usePagination";
 import { useCurrency } from "@/hooks/useCurrency";
 import { overdueInvoiceFilter, todayIso } from "@/lib/dashboardQueries";
 import { isUnpaying, nextInvoiceStatuses } from "@/lib/invoiceStatus";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useFeature } from "@/hooks/useFeatureFlags";
+import { useTodayData } from "@/hooks/useTodayData";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 type Invoice = {
   id: string;
@@ -68,6 +73,47 @@ function displayStatus(inv: Invoice): { label: string; tone: StatusTone } {
 }
 
 
+/**
+ * Awaiting, overdue and paid this month, from the Today figures (shared cache, so coming from Today costs
+ * nothing). Each figure filters the list. Only for people with Billing.
+ */
+function MoneySummary({ onFilter }: { onFilter: (status: string) => void }) {
+  const { format } = useCurrency();
+  const today = useTodayData({ appointmentsEnabled: useFeature("appointments") });
+  if (today.isError) return null;
+  if (!today.data) return <Skeleton className="h-[148px] rounded-3xl" aria-label="Loading money summary" />;
+  const f = today.data.figures;
+  const month = new Date().toLocaleDateString(undefined, { month: "long" });
+  const tiles = [
+    { status: "sent", label: "Awaiting payment", value: f.awaitingPayment, danger: false },
+    { status: "overdue", label: "Overdue", value: f.overdueAmount, danger: f.overdueAmount > 0 },
+    { status: "paid", label: `Paid in ${month}`, value: f.revenueMonth, danger: false },
+  ];
+  return (
+    <section aria-label="Money summary" className="rounded-3xl bg-glow-panel p-2 text-glow-panel-foreground">
+      <ul className="grid grid-cols-3 gap-1 sm:gap-2">
+        {tiles.map((t, i) => (
+          <li key={t.status} className="min-w-0">
+            <button
+              type="button"
+              onClick={() => onFilter(t.status)}
+              className={cn(
+                "flex h-full w-full flex-col items-start gap-1 rounded-2xl px-2.5 py-3 text-left sm:px-4 sm:py-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                i === 0 ? "bg-white/45 hover:bg-white/70 dark:bg-white/5 dark:hover:bg-white/10" : "hover:bg-white/45 dark:hover:bg-white/5",
+              )}
+            >
+              <span className="text-xs sm:text-sm">{t.label}</span>
+              <span className={cn("font-wide mt-auto text-lg [overflow-wrap:anywhere] leading-tight sm:text-[34px]", t.danger && "text-destructive")}>
+                {t.value > 0 || t.status !== "overdue" ? format(t.value) : "None"}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function AdminInvoices() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -82,6 +128,7 @@ export default function AdminInvoices() {
   const { page, setPage, reset } = usePagination();
   const { role } = useAuth();
   const { format: fmt } = useCurrency();
+  const { has } = usePermissions();
 
   const fetchInvoices = async (currentPage: number, currentFilter: string, currentSearch: string) => {
     setIsLoading(true);
@@ -177,7 +224,7 @@ export default function AdminInvoices() {
           title="Invoices"
           subtitle={isLoading ? "Loading…" : `${totalCount} ${totalCount === 1 ? "invoice" : "invoices"}`}
           actions={
-            <Button asChild>
+            <Button asChild size="lg" className="px-5">
               <Link to="/invoices/new">
                 <Plus />
                 New invoice
@@ -185,6 +232,15 @@ export default function AdminInvoices() {
             </Button>
           }
         />
+
+        {has("billing") && (
+          <MoneySummary
+            onFilter={(v) => {
+              setFilter(v);
+              reset();
+            }}
+          />
+        )}
 
         <ListControls
           filters={filters}

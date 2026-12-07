@@ -158,10 +158,10 @@ function ImportCard({ template: t }: { template: Template }) {
   };
 
   return (
-    <section className="rounded-lg border bg-card">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b px-4 py-3">
+    <section className="rounded-3xl bg-card">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b px-5 pb-4 pt-5">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold">{t.title}</h2>
+          <h2 className="text-[17px] font-semibold">{t.title}</h2>
           <p className="max-w-2xl text-sm text-muted-foreground">{t.description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -178,7 +178,7 @@ function ImportCard({ template: t }: { template: Template }) {
         </div>
       </header>
 
-      <div className="space-y-3 px-4 py-3 text-sm">
+      <div className="space-y-3 px-5 py-4 text-sm">
         <details>
           <summary className="cursor-pointer text-muted-foreground">Columns</summary>
           <ul className="mt-2 grid gap-1 sm:grid-cols-2">
@@ -208,11 +208,11 @@ function ImportCard({ template: t }: { template: Template }) {
               {bad.length > 0 && <span className="text-warning"> · {bad.length} with problems (they'll be left out)</span>}
             </p>
             {bad.length > 0 && (
-              <ul className="max-h-40 space-y-1 overflow-y-auto rounded-md border bg-warning-soft/40 p-2 text-xs">
+              <ul className="max-h-40 space-y-1 overflow-y-auto rounded-xl bg-warning-soft/40 p-2 text-xs">
                 {bad.slice(0, 50).map((r) => <li key={r.line}>Line {r.line}: {r.errors.join("; ")}</li>)}
               </ul>
             )}
-            <div className="overflow-x-auto rounded-md border">
+            <div className="overflow-x-auto rounded-2xl border">
               <table className="w-full min-w-[520px] text-xs">
                 <thead>
                   <tr className="border-b bg-secondary/50 text-left">

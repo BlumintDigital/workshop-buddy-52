@@ -277,13 +277,13 @@ export default function InvoiceCreate() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Create Invoice</h1>
-          <p className="text-sm text-muted-foreground">New draft invoice{jobId ? " linked to a project" : ""}</p>
+        <div className="pt-1">
+          <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Create Invoice</h1>
+          <p className="mt-2 text-sm text-muted-foreground">New draft invoice{jobId ? " linked to a project" : ""}</p>
         </div>
 
         {jobId && existing.length > 0 && (
-          <div role="alert" className="rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-foreground">
+          <div role="alert" className="rounded-2xl bg-warning-soft px-4 py-3 text-sm text-foreground">
             This project already has {existing.length === 1 ? "an invoice" : `${existing.length} invoices`}:{" "}
             {existing.map((inv, i) => (
               <span key={inv.id}>
@@ -295,19 +295,19 @@ export default function InvoiceCreate() {
           </div>
         )}
         {jobId && agreed && (
-          <p className="rounded-lg border border-info/25 bg-info-soft px-4 py-3 text-sm text-foreground">
+          <p className="rounded-2xl bg-info-soft px-4 py-3 text-sm text-foreground">
             Filled from the accepted quote{agreed.changeCount ? ` and ${agreed.changeCount} approved change${agreed.changeCount > 1 ? "s" : ""}` : ""}: {fmt(agreed.agreed, currency)} agreed before any discount and tax.
           </p>
         )}
         {jobId && !agreed && (
-          <p className="rounded-lg border px-4 py-3 text-sm text-muted-foreground">This project has no accepted quote yet, so add the lines yourself.</p>
+          <p className="rounded-2xl bg-card px-4 py-3 text-sm text-muted-foreground">This project has no accepted quote yet, so add the lines yourself.</p>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Form column */}
           <div className="lg:col-span-7 space-y-6">
             <Card>
-              <CardHeader><CardTitle>Invoice Details</CardTitle></CardHeader>
+              <CardHeader><CardTitle>Invoice details</CardTitle></CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {walkIn ? (
@@ -399,7 +399,7 @@ export default function InvoiceCreate() {
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Line Items</CardTitle>
+                <CardTitle>Line items</CardTitle>
                 <Button variant="outline" size="sm" onClick={addItem}><Plus className="mr-2 h-4 w-4" />Add Item</Button>
               </CardHeader>
               <CardContent className="p-0">
@@ -441,16 +441,15 @@ export default function InvoiceCreate() {
               </CardContent>
             </Card>
 
-            <Card>
-              <CardContent className="pt-6 space-y-2">
+            <section aria-label="Invoice totals" className="space-y-2 rounded-3xl bg-glow-panel p-6 text-glow-panel-foreground [--muted-foreground:var(--glow-panel-foreground)] [--border:var(--glow-panel-foreground)_/_0.15]">
                 <div className="flex justify-between text-sm"><span>Subtotal</span><span>{fmt(subtotal, currency)}</span></div>
                 {discountAmount > 0 && (
-                  <div className="flex justify-between text-sm text-success"><span>{discountLabel(discount)}</span><span>−{fmt(discountAmount, currency)}</span></div>
+                  <div className="flex justify-between text-sm"><span>{discountLabel(discount)}</span><span>−{fmt(discountAmount, currency)}</span></div>
                 )}
                 <div className="flex justify-between text-sm"><span>Tax ({taxRate}%)</span><span>{fmt(taxAmount, currency)}</span></div>
-                <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total</span><span>{fmt(total, currency)}</span></div>
+                <div className="flex items-baseline justify-between gap-3 border-t pt-3 font-semibold"><span>Total</span><span className="font-wide break-all text-right text-4xl leading-none">{fmt(total, currency)}</span></div>
                 {agreed && (
-                  <p className={variance === 0 ? "text-xs text-success" : "text-xs font-medium text-warning"}>
+                  <p className={variance === 0 ? "text-xs font-medium" : "rounded-xl bg-warning-soft px-3 py-2 text-xs font-medium text-warning"}>
                     {variance === 0
                       ? "Lines match the agreed price."
                       : `Lines are ${fmt(Math.abs(variance), currency)} ${variance > 0 ? "more" : "less"} than the agreed ${fmt(agreed.agreed, currency)}. Check before sending.`}
@@ -462,15 +461,14 @@ export default function InvoiceCreate() {
                     <span>{fmt(total * (fxRate > 0 ? fxRate : 1), baseCurrency)}</span>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+            </section>
 
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button variant={walkIn ? "default" : "outline"} onClick={() => void handleSave()} disabled={!!saving} className="sm:flex-1">
+              <Button size="lg" variant={walkIn ? "default" : "outline"} onClick={() => void handleSave()} disabled={!!saving} className="sm:flex-1">
                 {saving === "draft" ? "Saving…" : "Save as draft"}
               </Button>
               {!walkIn && (
-                <Button onClick={() => void handleSave(true)} disabled={!!saving} className="sm:flex-1">
+                <Button size="lg" onClick={() => void handleSave(true)} disabled={!!saving} className="sm:flex-1">
                   {saving === "send" ? "Sending…" : "Save and send"}
                 </Button>
               )}
@@ -482,7 +480,7 @@ export default function InvoiceCreate() {
             <div className="lg:sticky lg:top-20">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle>Live Preview</CardTitle>
+                  <CardTitle>Live preview</CardTitle>
                   <span className="text-xs text-muted-foreground">Updates as you type</span>
                 </CardHeader>
                 <CardContent>

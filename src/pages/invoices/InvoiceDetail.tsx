@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -7,7 +7,7 @@ import { AccountingSyncStatus } from "@/components/invoices/AccountingSyncStatus
 import { kickAccountingSync, loadInvoiceAccounting, PROVIDER_LABEL, type InvoiceAccounting } from "@/lib/accounting";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, Plus, Trash2, FileDown, ExternalLink, Link2, Bell, Send } from "lucide-react";
 import { Link } from "react-router-dom";
-import { clientFriendlyInvoiceStatus, clientStatusTone, isUnpaying, nextInvoiceStatuses } from "@/lib/invoiceStatus";
+import { clientFriendlyInvoiceStatus, isUnpaying, nextInvoiceStatuses } from "@/lib/invoiceStatus";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
@@ -32,10 +32,9 @@ import { useBreadcrumbLabel } from "@/lib/breadcrumbs";
 import { useWorkshopDetails } from "@/hooks/useWorkshopDetails";
 import { InvoicePayments, RecordPaymentDialog, type PaymentResult } from "@/components/invoices/RecordPayment";
 import { amountLeft } from "@/lib/payments";
+import { formatDate } from "@/lib/format";
 
-const statusColors: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  draft: "outline", sent: "secondary", paid: "default", overdue: "destructive", cancelled: "destructive",
-};
+const STATUS_TONE: Record<string, StatusTone> = { draft: "neutral", sent: "info", paid: "success", overdue: "danger", cancelled: "neutral" };
 
 interface LineItem {
   id?: string;
@@ -365,9 +364,9 @@ export default function InvoiceDetail() {
             <Skeleton className="h-8 w-20" />
           </div>
         </div>
-        <Skeleton className="h-40 rounded-xl" />
-        <Skeleton className="h-56 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-40 rounded-3xl" />
+        <Skeleton className="h-56 rounded-3xl" />
+        <Skeleton className="h-24 rounded-3xl" />
       </div>
     </DashboardLayout>
   );
@@ -377,32 +376,25 @@ export default function InvoiceDetail() {
   return (
     <DashboardLayout>
       <div className="space-y-6 max-w-3xl">
-        <Button variant="ghost" size="sm" onClick={() => navigate(backPath)}>
+        <Button variant="ghost" size="sm" className="-ml-2" onClick={() => navigate(backPath)}>
           <ArrowLeft className="mr-2 h-4 w-4" />Back to Invoices
         </Button>
 
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 sm:max-w-[50%] sm:shrink-0">
-            <h1 className="text-2xl font-semibold tracking-tight break-words">{invoice.invoice_number}</h1>
-            <p className="text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
+          <div className="min-w-0">
+            <h1 className="font-wide break-words text-[32px] leading-none sm:text-[40px] lg:text-[44px]">{invoice.invoice_number}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
               Client: <span className="font-medium text-foreground">{clientName}</span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:min-w-0 sm:flex-1 sm:justify-end">
-            {isClient ? (
-              <Badge variant={clientStatusTone[invoice.status] || "outline"}>
-                {clientFriendlyInvoiceStatus(invoice.status, invoice.client_marked_paid_at)}
-              </Badge>
-            ) : (
-              <Badge variant={statusColors[invoice.status]}>{invoice.status}</Badge>
-            )}
+          <div className="flex flex-wrap items-center gap-2">
 
-            <Button variant="outline" size="sm" onClick={handleDownloadPDF} disabled={downloading}>
+            <Button variant="outline" size="lg" className="px-5" onClick={handleDownloadPDF} disabled={downloading}>
               <FileDown className="mr-2 h-4 w-4" />{downloading ? "Generating..." : "PDF"}
             </Button>
             {canManage && invoice.client_id && ["draft", "sent", "overdue"].includes(invoice.status) && (
               <Button
-                size="sm"
+                size="lg" className="px-5"
                 disabled={sending || notifying}
                 onClick={() => void sendInvoiceToClient()}
               >
@@ -415,7 +407,7 @@ export default function InvoiceDetail() {
             {canManage && invoice.client_id && ["sent", "overdue"].includes(invoice.status) && (
               <Button
                 variant="outline"
-                size="sm"
+                size="lg" className="px-5"
                 disabled={notifying || sending}
                 onClick={() =>
                   void notifyClient(
@@ -432,14 +424,14 @@ export default function InvoiceDetail() {
 
             {/* A walk-in's invoice can't be sent in the portal, so it can be paid as a draft. */}
             {canManage && invoice.status !== "paid" && (invoice.status !== "draft" || !invoice.client_id) && invoice.status !== "cancelled" && (
-              <Button variant="default" size="sm" onClick={() => setPaying(true)}>
+              <Button variant="default" size="lg" className="px-5" onClick={() => setPaying(true)}>
                 {invoice.client_marked_paid_at ? "Confirm payment received" : "Record payment"}
               </Button>
             )}
 
             {isClient && (invoice.status === "sent" || invoice.status === "overdue") && !invoice.client_marked_paid_at && (
               <Button
-                size="sm"
+                size="lg" className="px-5"
                 disabled={markingPaid}
                 onClick={() => void clientMarkPaid()}
               >
@@ -451,7 +443,7 @@ export default function InvoiceDetail() {
             {role === "admin" && invoice.status === "draft" && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="destructive" size="sm" disabled={deleting}>
+                  <Button variant="destructive" size="lg" className="px-5" disabled={deleting}>
                     <Trash2 className="mr-2 h-4 w-4" />{deleting ? "Deleting..." : "Delete"}
                   </Button>
                 </AlertDialogTrigger>
@@ -475,8 +467,26 @@ export default function InvoiceDetail() {
         </div>
 
 
+        <InvoiceSummary
+          total={Number(invoice.total) || 0}
+          paid={invoice.status === "paid" ? Number(invoice.total) || 0 : Number(invoice.amount_paid) || 0}
+          dueDate={invoice.due_date}
+          currency={invoice.currency}
+          status={
+            isClient ? (
+              <StatusPill tone={invoice.client_marked_paid_at && invoice.status !== "paid" ? "warning" : STATUS_TONE[invoice.status] ?? "neutral"}>
+                {clientFriendlyInvoiceStatus(invoice.status, invoice.client_marked_paid_at)}
+              </StatusPill>
+            ) : (
+              <StatusPill tone={STATUS_TONE[invoice.status] ?? "neutral"}>
+                <span className="capitalize">{invoice.status}</span>
+              </StatusPill>
+            )
+          }
+        />
+
         {canManage && sourceRequestId && invoice.job_id && (
-          <div className="rounded-lg border border-border bg-primary-soft px-4 py-3 text-sm">
+          <div className="rounded-2xl bg-primary-soft px-4 py-3 text-sm">
             Billed for a project that started as a client request.{" "}
             <Link to={`/projects/${invoice.job_id}`} className="font-medium text-primary hover:underline">
               View project →
@@ -489,7 +499,7 @@ export default function InvoiceDetail() {
         )}
 
         {canManage && invoice.client_marked_paid_at && invoice.status !== "paid" && (
-          <div className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm flex items-center justify-between gap-3 flex-wrap">
+          <div className="rounded-2xl bg-warning-soft px-4 py-3 text-sm flex items-center justify-between gap-3 flex-wrap">
             <span>The client marked this invoice as paid on {new Date(invoice.client_marked_paid_at).toLocaleString()}.</span>
             <Button size="sm" onClick={() => setPaying(true)}>
               Confirm payment received
@@ -601,14 +611,14 @@ export default function InvoiceDetail() {
             )}
 
             {isClient && !invoice.stripe_payment_url && invoice.payment_instructions && invoice.status !== "paid" && (
-              <div className="rounded-lg border border-border bg-primary-soft px-4 py-3">
+              <div className="rounded-2xl bg-primary-soft px-4 py-3">
                 <p className="text-xs font-medium text-foreground mb-1">Payment instructions</p>
                 <p className="text-sm whitespace-pre-wrap text-foreground/80">{invoice.payment_instructions}</p>
               </div>
             )}
 
             {isClient && invoice.client_marked_paid_at && invoice.status !== "paid" && (
-              <div className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm">
+              <div className="rounded-2xl bg-warning-soft px-4 py-3 text-sm">
                 You've let us know you paid on {new Date(invoice.client_marked_paid_at).toLocaleString()}. We'll confirm shortly.
               </div>
             )}
@@ -628,7 +638,7 @@ export default function InvoiceDetail() {
         {/* Line items */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Line Items</CardTitle>
+            <CardTitle>Line items</CardTitle>
             {canEdit && (
               <Button variant="outline" size="sm" onClick={addItem}>
                 <Plus className="mr-2 h-4 w-4" />Add Item
@@ -637,12 +647,13 @@ export default function InvoiceDetail() {
           </CardHeader>
           <CardContent className="p-0">
             {/* min-w keeps columns readable on phones — the wrapper scrolls horizontally */}
-            <Table className="min-w-[560px]">
+            <Table className={canEdit ? "min-w-[560px]" : undefined}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Description</TableHead>
-                  <TableHead className="w-20 text-right">Qty</TableHead>
-                  <TableHead className="w-28 text-right">Unit Price</TableHead>
+                  <TableHead className="w-14 text-right">Qty</TableHead>
+                  {/* Read-only on a phone: qty and line total are enough, so the table needs no sideways scroll. */}
+                  <TableHead className={canEdit ? "w-28 text-right" : "hidden w-28 text-right sm:table-cell"}>Unit Price</TableHead>
                   <TableHead className="w-28 text-right">Total</TableHead>
                   {canEdit && <TableHead className="w-10"><span className="sr-only">Remove</span></TableHead>}
                 </TableRow>
@@ -662,12 +673,12 @@ export default function InvoiceDetail() {
                         <Input type="number" min={1} value={item.quantity} onChange={(e) => updateItem(idx, "quantity", Number(e.target.value))} className="w-16 text-right ml-auto" />
                       ) : item.quantity}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className={canEdit ? "text-right" : "hidden text-right sm:table-cell"}>
                       {canEdit ? (
                         <Input type="number" min={0} step={0.01} value={item.unit_price} onChange={(e) => updateItem(idx, "unit_price", Number(e.target.value))} className="w-24 text-right ml-auto" />
                       ) : fmt(Number(item.unit_price), invoice.currency)}
                     </TableCell>
-                    <TableCell className="text-right font-medium">{fmt(item.quantity * item.unit_price, invoice.currency)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right font-medium">{fmt(item.quantity * item.unit_price, invoice.currency)}</TableCell>
                     {canEdit && (
                       <TableCell>
                         {items.length > 1 && (
@@ -699,7 +710,7 @@ export default function InvoiceDetail() {
               </div>
             )}
             <div className="flex justify-between text-sm"><span>Tax ({invoice.tax_rate ?? 0}%)</span><span>{fmt(taxAmount, invoice.currency)}</span></div>
-            <div className="flex justify-between font-bold text-lg border-t pt-2"><span>Total</span><span>{fmt(total, invoice.currency)}</span></div>
+            <div className="flex items-baseline justify-between border-t pt-3 font-semibold"><span>Total</span><span className="font-wide text-2xl">{fmt(total, invoice.currency)}</span></div>
             {Number(invoice.amount_paid) > 0 && invoice.status !== "paid" && (
               <>
                 <div className="flex justify-between text-sm"><span>Paid so far</span><span>{fmt(Number(invoice.amount_paid), invoice.currency)}</span></div>
@@ -812,5 +823,41 @@ export default function InvoiceDetail() {
         />
       </div>
     </DashboardLayout>
+  );
+}
+
+/** The money headline: the total in wide figures, its status, and how much of it is paid as a meter (paid solid, the rest hatched). */
+function InvoiceSummary({ total, paid, dueDate, currency, status }: { total: number; paid: number; dueDate: string | null; currency: string | null; status: ReactNode }) {
+  const { format: fmt } = useCurrency();
+  const paidPart = Math.min(Math.max(paid, 0), total);
+  const left = Math.max(total - paidPart, 0);
+  const pct = total > 0 ? Math.round((paidPart / total) * 100) : 0;
+  return (
+    <section aria-label="Invoice total" className="rounded-3xl bg-glow-panel px-5 py-5 text-glow-panel-foreground sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-sm">Total{dueDate && <> · due {formatDate(dueDate)}</>}</p>
+        {status}
+      </div>
+      <p className="font-wide mt-2 break-words text-5xl leading-none sm:text-6xl">{fmt(total, currency ?? undefined)}</p>
+      <div
+        role="meter"
+        aria-label="Paid so far"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-valuetext={`${fmt(paidPart, currency ?? undefined)} paid of ${fmt(total, currency ?? undefined)}`}
+        className="mt-6 h-3 overflow-hidden rounded-full bg-hatch"
+      >
+        <div className="h-full rounded-full bg-glow-panel-foreground" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
+        <span>
+          <span className="font-semibold tabular-nums">{fmt(paidPart, currency ?? undefined)}</span> paid
+        </span>
+        <span>
+          <span className="font-semibold tabular-nums">{fmt(left, currency ?? undefined)}</span> to pay
+        </span>
+      </div>
+    </section>
   );
 }

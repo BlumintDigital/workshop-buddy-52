@@ -76,8 +76,8 @@ export function AccountingSyncStatus({
     <div
       role="status"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-sm",
-        tone === "bad" ? "border-destructive/30 bg-destructive-soft" : tone === "wait" ? "border-warning/30 bg-warning-soft" : "bg-card",
+        "flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-sm",
+        tone === "bad" ? "border-destructive/30 bg-destructive-soft" : tone === "wait" ? "border-warning/30 bg-warning-soft" : "border-transparent bg-card",
       )}
     >
       <span className="min-w-0">{text}</span>

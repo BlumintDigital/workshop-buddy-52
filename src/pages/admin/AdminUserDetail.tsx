@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatCard } from "@/components/dashboard/StatsCards";
+import { JobStatusPill, StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
 import { toast } from "sonner";
 import { useBreadcrumbLabel } from "@/lib/breadcrumbs";
 import { roleLabel } from "@/lib/fieldWorkers";
@@ -57,20 +58,7 @@ type Appointment = {
   type: string;
 };
 
-const jobStatusColor: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  pending: "outline",
-  in_progress: "secondary",
-  review: "secondary",
-  completed: "default",
-  cancelled: "destructive",
-};
-
-const invoiceStatusColor: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-  paid: "default",
-  unpaid: "outline",
-  draft: "secondary",
-  overdue: "destructive",
-};
+const invoiceStatusTone: Record<string, StatusTone> = { draft: "neutral", sent: "info", paid: "success", overdue: "danger", cancelled: "neutral" };
 
 export default function AdminUserDetail() {
   const { userId } = useParams<{ userId: string }>();
@@ -202,12 +190,12 @@ export default function AdminUserDetail() {
             </div>
             <Skeleton className="h-9 w-28 shrink-0" />
           </div>
-          <Skeleton className="h-36 rounded-xl" />
+          <Skeleton className="h-36 rounded-3xl" />
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
+            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-3xl" />)}
           </div>
-          <Skeleton className="h-64 rounded-xl" />
-          <Skeleton className="h-48 rounded-xl" />
+          <Skeleton className="h-64 rounded-3xl" />
+          <Skeleton className="h-48 rounded-3xl" />
         </div>
       </DashboardLayout>
     );
@@ -221,21 +209,21 @@ export default function AdminUserDetail() {
         </Button>
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{profile?.full_name || "User"}</h1>
-            <div className="flex items-center gap-2 mt-1">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
+          <div className="min-w-0">
+            <h1 className="font-wide break-words text-[32px] leading-none sm:text-[40px] lg:text-[44px]">{profile?.full_name || "User"}</h1>
+            <div className="mt-2 flex items-center gap-2">
               <Badge variant="secondary">{roleLabel(role || null, fieldWorker)}</Badge>
-              {profile?.is_active === false && <Badge variant="destructive">Inactive</Badge>}
+              {profile?.is_active === false && <StatusPill tone="danger">Inactive</StatusPill>}
             </div>
           </div>
           {callerRole === "admin" && profile && !profile.is_super_admin && callerUser?.id !== userId && (
             <Button
               variant={profile.is_active !== false ? "outline" : "default"}
-              size="sm"
+              size="lg"
               onClick={handleToggleActive}
               disabled={toggling}
-              className="shrink-0 gap-2"
+              className="shrink-0 gap-2 px-5"
             >
               {profile.is_active !== false
                 ? <><UserX className="h-4 w-4" />{toggling ? "Deactivating..." : "Deactivate"}</>
@@ -251,7 +239,7 @@ export default function AdminUserDetail() {
         {/* Profile info */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-lg flex items-center gap-2"><User className="h-5 w-5" />Profile</CardTitle>
+            <CardTitle className="flex items-center gap-2"><User className="h-5 w-5" />Profile</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -339,7 +327,7 @@ export default function AdminUserDetail() {
         {(isClient || isStaffOrManager) && (
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2">
                 <Briefcase className="h-5 w-5" />
                 {isClient ? "Projects" : "Projects worked on"}
               </CardTitle>
@@ -359,12 +347,10 @@ export default function AdminUserDetail() {
                     {jobs.length === 0 ? (
                       <TableRow><TableCell colSpan={4} className="text-center py-6 text-muted-foreground">No projects found</TableCell></TableRow>
                     ) : jobs.map((j) => (
-                      <TableRow key={j.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/projects/${j.id}`)}>
+                      <TableRow key={j.id} className="cursor-pointer" onClick={() => navigate(`/projects/${j.id}`)}>
                         <TableCell className="font-medium">{j.title}</TableCell>
                         <TableCell>
-                          <Badge variant={jobStatusColor[j.status] || "outline"} className="capitalize">
-                            {j.status.replace("_", " ")}
-                          </Badge>
+                          <JobStatusPill status={j.status} />
                         </TableCell>
                         <TableCell className="capitalize">{j.priority}</TableCell>
                         <TableCell>{j.due_date ? new Date(j.due_date).toLocaleDateString() : "—"}</TableCell>
@@ -381,7 +367,7 @@ export default function AdminUserDetail() {
         {isClient && (
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2"><Receipt className="h-5 w-5" />Invoices</CardTitle>
+              <CardTitle className="flex items-center gap-2"><Receipt className="h-5 w-5" />Invoices</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto -mx-1">
@@ -401,9 +387,9 @@ export default function AdminUserDetail() {
                       <TableRow key={inv.id}>
                         <TableCell className="font-medium">{inv.invoice_number}</TableCell>
                         <TableCell>
-                          <Badge variant={invoiceStatusColor[inv.status] || "outline"} className="capitalize">
-                            {inv.status}
-                          </Badge>
+                          <StatusPill tone={invoiceStatusTone[inv.status] ?? "neutral"}>
+                            <span className="capitalize">{inv.status}</span>
+                          </StatusPill>
                         </TableCell>
                         <TableCell>{fmt(inv.total)}</TableCell>
                         <TableCell>{inv.due_date ? new Date(inv.due_date).toLocaleDateString() : "—"}</TableCell>
@@ -419,7 +405,7 @@ export default function AdminUserDetail() {
         {/* Appointments */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-lg flex items-center gap-2"><Calendar className="h-5 w-5" />Appointments</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Calendar className="h-5 w-5" />Appointments</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto -mx-1">
@@ -442,7 +428,7 @@ export default function AdminUserDetail() {
                       <TableCell>{a.appointment_date}</TableCell>
                       <TableCell>{a.appointment_time}</TableCell>
                       <TableCell className="capitalize">{a.type}</TableCell>
-                      <TableCell><Badge variant="outline">{a.status}</Badge></TableCell>
+                      <TableCell><StatusPill tone="neutral"><span className="capitalize">{a.status}</span></StatusPill></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

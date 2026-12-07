@@ -248,7 +248,7 @@ export default function IntegrationsPanel() {
 
   if (!status && loadError) {
     return (
-      <div role="alert" className="space-y-3 rounded-lg border border-destructive/30 bg-destructive-soft p-4 text-sm">
+      <div role="alert" className="space-y-3 rounded-2xl bg-destructive-soft p-4 text-sm">
         <p>Couldn't load the accounting connection: {loadError}</p>
         <Button variant="outline" size="sm" onClick={() => void load()}>
           <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden />
@@ -267,7 +267,7 @@ export default function IntegrationsPanel() {
       </p>
 
       {active ? (
-        <section aria-label="Connected system" className="space-y-4 rounded-lg border bg-card p-5">
+        <section aria-label="Connected system" className="space-y-4 rounded-3xl bg-card p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
@@ -334,14 +334,14 @@ export default function IntegrationsPanel() {
           <ConnectedSettings key={active.id} provider={active} onSaved={() => void load()} />
         </section>
       ) : (
-        <p className="rounded-lg border bg-card px-4 py-6 text-center text-sm text-muted-foreground">No accounting system is connected, so invoices stay in Shoplane only.</p>
+        <p className="rounded-3xl bg-card px-4 py-6 text-center text-sm text-muted-foreground">No accounting system is connected, so invoices stay in Shoplane only.</p>
       )}
 
       <section aria-label="Accounting systems" className="space-y-3">
         <h3 className="text-base font-semibold">{active ? "Switch to another system" : "Connect a system"}</h3>
         <div className="grid gap-3 md:grid-cols-2">
           {others.map((p) => (
-            <article key={p.id} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+            <article key={p.id} className="flex flex-col gap-3 rounded-3xl bg-card p-5">
               <div className="space-y-1">
                 <h4 className="flex items-center gap-2 text-sm font-semibold">
                   <Plug className="h-4 w-4 text-muted-foreground" aria-hidden />
@@ -377,7 +377,7 @@ export default function IntegrationsPanel() {
         </div>
       </section>
 
-      <section aria-label="Sync log" className="rounded-lg border bg-card">
+      <section aria-label="Sync log" className="rounded-3xl bg-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
           <h3 className="text-base font-semibold">Sync log</h3>
           <span className="text-xs text-muted-foreground">

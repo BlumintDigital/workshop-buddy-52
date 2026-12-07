@@ -15,6 +15,7 @@ import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { Copy, Plus, Trash2, RefreshCw, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { copyText } from "@/lib/clipboard";
+import { StatusPill } from "@/components/dashboard/StatusPill";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -147,29 +148,29 @@ export default function AdminSignupCodes() {
   const statusBadge = (row: SignupCode) => {
     const expired = row.expires_at && new Date(row.expires_at) < new Date();
     const exhausted = row.max_uses !== null && row.uses_count >= row.max_uses;
-    if (!row.active) return <Badge variant="secondary">Disabled</Badge>;
-    if (expired) return <Badge variant="destructive">Expired</Badge>;
-    if (exhausted) return <Badge variant="destructive">Used up</Badge>;
-    return <Badge>Active</Badge>;
+    if (!row.active) return <StatusPill tone="neutral">Disabled</StatusPill>;
+    if (expired) return <StatusPill tone="danger">Expired</StatusPill>;
+    if (exhausted) return <StatusPill tone="danger">Used up</StatusPill>;
+    return <StatusPill tone="success">Active</StatusPill>;
   };
 
   return (
     <DashboardLayout>
       <div className="min-w-0 max-w-full space-y-6">
-        <header className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Signup Invite Codes</h1>
-          <p className="text-muted-foreground">
+        <header className="flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
+        <div className="min-w-0">
+          <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Signup Invite Codes</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
             Issue codes that visitors must enter to create an account. Disable or delete any code to revoke access.
           </p>
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
-          <Button variant="outline" size="icon" onClick={() => void load()} aria-label="Refresh">
+          <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => void load()} aria-label="Refresh">
             <RefreshCw className="h-4 w-4" />
           </Button>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button onClick={openCreate} className="flex-1 sm:flex-none">
+              <Button size="lg" onClick={openCreate} className="flex-1 px-5 sm:flex-none">
                 <Plus className="mr-2 h-4 w-4" /> New code
               </Button>
             </DialogTrigger>
