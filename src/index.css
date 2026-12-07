@@ -92,9 +92,9 @@
     --card: 144 10% 10%;               /* #171C19 */
     --card-foreground: 105 9% 91%;
     --surface: 135 10% 8%;             /* #121613 */
-    --ink: 146 11% 13%;                /* #1D2420 */
+    --ink: 150 14% 17%;                /* #252F2A  lifts the hero off the dark canvas */
     --ink-foreground: 120 13% 94%;
-    --ink-muted: 136 7% 68%;           /* 7.4:1 on ink */
+    --ink-muted: 136 7% 68%;           /* 6.6:1 on ink */
     --glow: var(--brand-glow-dark, 142 48% 70%);              /* #8FD8AA */
     --glow-foreground: var(--brand-on-glow-dark, 147 48% 8%); /* #0B1F14 */
     --glow-panel: var(--primary-soft); /* a pale card would glare on the dark canvas */
