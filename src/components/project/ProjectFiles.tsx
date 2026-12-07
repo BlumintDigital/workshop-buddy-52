@@ -128,7 +128,7 @@ export default function ProjectFiles({ jobId, title, description, kinds, uploadK
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-3">
         <div className="min-w-[12rem] flex-1">
-          <CardTitle className="text-base">{title}</CardTitle>
+          <CardTitle>{title}</CardTitle>
           {description && files.length === 0 && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </div>
         {uploadKind && (
@@ -160,7 +160,7 @@ export default function ProjectFiles({ jobId, title, description, kinds, uploadK
               // Task files stay with the team: the client's view lists project files only.
               const shareable = canShare && !a.job_tasks && (a.kind === "work" || a.kind === "shared");
               return (
-                <li key={a.id} className="overflow-hidden rounded-lg border bg-card">
+                <li key={a.id} className="overflow-hidden rounded-2xl bg-surface">
                   <a href={url} target="_blank" rel="noreferrer" className="block" aria-label={`Open ${a.file_name}`}>
                     {isImage(a) && url ? (
                       <img src={url} alt={a.file_name} loading="lazy" className="h-28 w-full object-cover" />

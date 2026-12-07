@@ -11,13 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Progress } from "@/components/ui/progress";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DatePickerInput } from "@/components/ui/date-picker-input";
 import { StatusPill, type StatusTone } from "@/components/dashboard/StatusPill";
-import { fetchProfileNames, relativeTime } from "@/lib/profileNames";
+import { fetchProfileNames, initials, relativeTime } from "@/lib/profileNames";
 import { formatDate } from "@/lib/format";
 import { formatMinutes, hoursByTask, loggedLabel, minutesToLog, timeSource } from "@/lib/timer";
 import { uploadProjectFile } from "@/lib/attachments";
@@ -197,8 +197,8 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
   const splitMine = !canPlan && mineTasks.length > 0;
   const renderGroup = (g: { id: string | null; name: string; tasks: Task[] }) => (
               <section key={g.id ?? "none"} aria-label={g.name}>
-                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.name}</h3>
-                <ul className="divide-y rounded-md border">
+                <h3 className="mb-1 px-2 text-[13px] font-medium text-muted-foreground">{g.name}</h3>
+                <ul>
                   {g.tasks.map((task) => {
                     const mine = task.assigned_to === user?.id;
                     const claimable = !task.assigned_to && !!task.department_id && myTeams.has(task.department_id) && task.status !== "completed";
@@ -207,10 +207,22 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
                     const canAssign = open && (canPlan || iLead(task.department_id));
                     const handoff = [...handoffs].reverse().find((h) => h.task_id === task.id);
                     const next = handoff?.next_task_id ? tasks.find((t) => t.id === handoff.next_task_id) : null;
+                    const person = task.assigned_to ? (mine ? "You" : names[task.assigned_to] ?? "Team member") : null;
+                    const est = Number(task.estimated_hours);
+                    const used = est > 0 ? Math.min(100, ((logged[task.id] ?? 0) / est) * 100) : null;
                     return (
-                      <li key={task.id} className="space-y-2 p-3">
+                      <li key={task.id} className="space-y-2 rounded-2xl border-t px-2 py-3 transition-colors first:border-t-0 hover:bg-surface">
                         <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 space-y-1">
+                          <span aria-hidden className="mt-0.5 hidden sm:block">
+                            {person ? (
+                              <Avatar className="h-7 w-7">
+                                <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary">{initials(person)}</AvatarFallback>
+                              </Avatar>
+                            ) : (
+                              <span className="block h-7 w-7 rounded-full border-[1.5px] border-dashed border-muted-foreground/50" />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
@@ -229,7 +241,7 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
                             </div>
                             {task.description && <p className="text-sm text-muted-foreground">{task.description}</p>}
                             <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                              <span>{task.assigned_to ? (mine ? "You" : names[task.assigned_to] ?? "Team member") : task.department_id ? `Anyone in ${teamName[task.department_id] ?? "the team"}` : "Unassigned"}</span>
+                              <span>{person ?? (task.department_id ? `Anyone in ${teamName[task.department_id] ?? "the team"}` : "Unassigned")}</span>
                               {task.due_date && (
                                 <span className="inline-flex items-center gap-1">
                                   <CalendarDays className="h-3 w-3" aria-hidden />
@@ -244,6 +256,11 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
                               )}
                               {canPlan && Number(task.value) > 0 && <span>{fmt(Number(task.value))}</span>}
                             </p>
+                            {used !== null && open && (
+                              <span aria-hidden className="block h-1.5 max-w-[12rem] overflow-hidden rounded-full bg-hatch">
+                                <span className={cn("block h-full rounded-full", used >= 100 ? "bg-warning" : "bg-primary")} style={{ width: `${used}%` }} />
+                              </span>
+                            )}
                           </div>
                           <div className="flex shrink-0 items-center gap-1">
                             {mine && open && myTimerTask === task.id && (
@@ -302,7 +319,7 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
                           </div>
                         </div>
                         {handoff && (
-                          <div className="rounded-md bg-secondary px-3 py-2 text-sm">
+                          <div className="rounded-2xl bg-surface px-3 py-2 text-sm sm:ml-10">
                             <p className="text-xs text-muted-foreground">
                               Done by {handoff.from_user === user?.id ? "you" : names[handoff.from_user] ?? "a team member"} · {relativeTime(handoff.created_at)}
                               {handoff.hours ? ` · ${handoff.hours} h` : ""}
@@ -322,7 +339,7 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-3">
         <div>
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-2">
             <CheckSquare className="h-5 w-5" aria-hidden />
             Tasks
           </CardTitle>
@@ -333,7 +350,7 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
           )}
         </div>
         {canPlan && (
-          <Button size="sm" variant="outline" onClick={() => setEditing("new")}>
+          <Button variant="outline" onClick={() => setEditing("new")}>
             <Plus className="mr-1.5 h-4 w-4" aria-hidden />
             Add task
           </Button>
@@ -349,7 +366,11 @@ export default function ProjectTasks({ project, canPlan, onChanged, onOpenTask }
           </p>
         ) : (
           <>
-            {tasks.length > 1 && <Progress value={progress} aria-label="Tasks done" className="h-1.5" />}
+            {tasks.length > 1 && (
+              <span role="progressbar" aria-label="Tasks done" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} className="block h-2 overflow-hidden rounded-full bg-hatch">
+                <span className="block h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
+              </span>
+            )}
             {splitMine ? (
               <>
                 <section aria-label={mineTasks.length === 1 ? "Your task" : "Your tasks"} className="space-y-3">

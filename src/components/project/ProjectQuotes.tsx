@@ -152,7 +152,7 @@ export default function ProjectQuotes({ project, canQuote, customerName, onChang
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-3">
         <div>
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-2">
             <Receipt className="h-5 w-5" aria-hidden />
             Quotes and changes
           </CardTitle>
@@ -188,7 +188,7 @@ export default function ProjectQuotes({ project, canQuote, customerName, onChang
               const s = QUOTE_STATUS[q.status];
               const cur = q.currency ?? baseCurrency;
               return (
-                <li key={q.id} className="rounded-md border p-3">
+                <li key={q.id} className="rounded-2xl bg-surface p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-mono text-xs text-muted-foreground">{quoteLabel(project.ref, q)}</p>

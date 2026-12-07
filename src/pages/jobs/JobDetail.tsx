@@ -9,7 +9,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -32,8 +31,10 @@ import ProjectActivity from "@/components/project/ProjectActivity";
 import ProjectFiles from "@/components/project/ProjectFiles";
 import { PrintMenu } from "@/components/print/PrintMenu";
 import ClientProjectView from "@/components/project/ClientProjectView";
-import { JobStatusPill } from "@/components/dashboard/StatusPill";
-import { projectPath, projectsListPath } from "@/lib/projects";
+import { JobStatusPill, PriorityLabel } from "@/components/dashboard/StatusPill";
+import { projectPath, projectsListPath, projectStatusLabel } from "@/lib/projects";
+import StageTracker, { type Stage } from "@/components/project/StageTracker";
+import ProjectMoney from "@/components/project/ProjectMoney";
 import { formatDate } from "@/lib/format";
 import type { NextStepKey } from "@/lib/projectNextStep";
 import ProjectQuotes from "@/components/project/ProjectQuotes";
@@ -43,6 +44,12 @@ import IntakeDetails from "@/components/project/IntakeDetails";
 import { useBreadcrumbLabel } from "@/lib/breadcrumbs";
 
 interface UserOption { id: string; full_name: string; }
+
+// The team's stage strip: every stored stage, in order. A callout ends at "Signed off".
+const STAGE_KEYS = ["received", "evaluation", "quote", "pending", "in_progress", "review", "completed", "shipped"];
+const TEAM_STAGES: Stage[] = STAGE_KEYS.map((s) => ({ key: s, label: projectStatusLabel(s), statuses: [s] }));
+const CALLOUT_STAGES: Stage[] = [...TEAM_STAGES.slice(0, 6), { key: "shipped", label: "Signed off", statuses: ["completed", "shipped"] }];
+
 export default function JobDetail() {
   const { id } = useParams<{ id: string }>();
   const { role, user } = useAuth();
@@ -298,17 +305,17 @@ export default function JobDetail() {
     <DashboardLayout>
       <div className="space-y-6 max-w-6xl" aria-busy="true">
         <h1 className="sr-only">Loading project…</h1>
-        <Skeleton className="h-8 w-28" />
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-2">
-            <Skeleton className="h-9 w-64" />
+        <Skeleton className="h-9 w-40 rounded-full" />
+        <div className="flex items-end justify-between gap-4">
+          <div className="space-y-3">
+            <Skeleton className="h-11 w-72" />
             <Skeleton className="h-4 w-80" />
           </div>
-          <Skeleton className="h-8 w-32 shrink-0" />
+          <Skeleton className="h-11 w-32 shrink-0 rounded-full" />
         </div>
-        <Skeleton className="h-28 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="h-48 rounded-xl" />
+        <Skeleton className="h-24 rounded-3xl" />
+        <Skeleton className="h-40 rounded-3xl" />
+        <Skeleton className="h-48 rounded-3xl" />
       </div>
     </DashboardLayout>
   );
@@ -333,6 +340,7 @@ export default function JobDetail() {
   const isTech = !canPlan && !canQuote;
   const showQuotes = canQuote || canPlan || has("billing");
   const canInvoice = canEdit || (has("billing") && !!job.client_id);
+  const canSeeMoney = canEdit || has("billing");
   const invoiceInHeader = canInvoice && status === "completed";
   const canSign = role === "admin" || role === "manager" || (job.callout_crew ?? []).includes(user?.id);
   const showTasks = !early || tasks.length > 0 || !!revealed.tasks;
@@ -393,24 +401,29 @@ export default function JobDetail() {
   return (
     <DashboardLayout>
       <div className="space-y-6 max-w-6xl">
-        <Button variant="ghost" size="sm" onClick={() => navigate(backPath)}>
+        <Button variant="ghost" size="sm" className="-ml-2" onClick={() => navigate(backPath)}>
           <ArrowLeft className="mr-2 h-4 w-4" />Back to projects
         </Button>
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded bg-primary-soft px-2 py-0.5 font-mono text-sm font-medium text-primary">{job.ref}</span>
+        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
+          <div className="min-w-0 max-w-3xl">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
               {job.is_callout ? <CalloutStatusPill status={job.status} /> : <JobStatusPill status={job.status} />}
+              {(job.priority === "urgent" || job.priority === "high") && <PriorityLabel priority={job.priority} />}
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight">{job.title}</h1>
-            {job.description && <p className="max-w-prose whitespace-pre-line text-sm text-muted-foreground">{job.description}</p>}
+            <h1 className="font-wide break-words text-[32px] leading-none sm:text-[40px] lg:text-[44px]">{job.title}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              <span className="font-mono text-foreground">{job.ref}</span>
+              {clientLabel && <> · {clientLabel}</>}
+              {job.due_date && <> · Due {formatDate(job.due_date)}</>}
+            </p>
+            {job.description && <p className="mt-3 max-w-prose whitespace-pre-line text-sm text-muted-foreground">{job.description}</p>}
           </div>
-          <div className="flex shrink-0 flex-wrap items-start gap-2">
+          <div className="flex flex-wrap items-center gap-2">
           {canAddUpdate && <PrintMenu projectId={job.id} />}
           {canEdit && (
             <>
-              <Button variant="outline" size="sm" disabled={generatingReport} onClick={async () => {
+              <Button variant="outline" size="lg" disabled={generatingReport} onClick={async () => {
                 setGeneratingReport(true);
                 try {
                   // The PDF library is large; load it only when a report is requested.
@@ -420,21 +433,25 @@ export default function JobDetail() {
                   setGeneratingReport(false);
                 }
               }}>
-                <Download className="mr-2 h-3 w-3" />{generatingReport ? "Generating…" : "Project report"}
+                <Download className="h-4 w-4" />{generatingReport ? "Generating…" : "Project report"}
               </Button>
-              <Button variant="outline" size="sm" onClick={handleOpenEdit}>
-                <Pencil className="mr-2 h-3 w-3" />Edit
+              <Button variant="outline" size="lg" onClick={handleOpenEdit}>
+                <Pencil className="h-4 w-4" />Edit
               </Button>
             </>
           )}
           {/* Before Ready to ship, Create invoice (for a deposit, say) is in the stage banner's "…" menu. */}
           {invoiceInHeader && (
-            <Button variant="outline" size="sm" asChild>
+            <Button size="lg" asChild>
               <Link to={`/invoices/new?jobId=${job.id}`}>Create invoice</Link>
             </Button>
           )}
           </div>
-        </div>
+        </header>
+
+        <section aria-label="Where the project is" data-card="" className="p-4 sm:p-5">
+          <StageTracker status={job.status} stages={job.is_callout ? CALLOUT_STAGES : TEAM_STAGES} />
+        </section>
 
         {/* Left: stage banner, this stage's work, conversation. Right: who, what and when, and "More". */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -486,10 +503,11 @@ export default function JobDetail() {
 
         </div>{/* end left column */}
 
-        <aside className="space-y-4" aria-label="Project details">
+        <aside className="space-y-6" aria-label="Project details">
+          {canSeeMoney && <ProjectMoney projectId={job.id} refreshKey={`${job.status}|${job.updated_at}`} />}
           <Card>
             <CardContent className="pt-6">
-              <dl className="space-y-3 text-sm">
+              <dl className="space-y-4 text-sm">
                 <div>
                   <dt className="text-xs text-muted-foreground">Client</dt>
                   <dd data-testid="project-client">{clientName}</dd>
@@ -534,8 +552,10 @@ export default function JobDetail() {
                       {job.estimated_hours ? ` of ${job.estimated_hours} h estimated` : ""}
                     </dd>
                     {hoursProgress !== null && (
-                      <dd className="mt-1.5">
-                        <Progress value={hoursProgress} aria-label="Hours used against estimate" className="h-1.5 w-24" />
+                      <dd className="mt-2">
+                        <span role="progressbar" aria-label="Hours used against estimate" aria-valuenow={Math.round(hoursProgress)} aria-valuemin={0} aria-valuemax={100} className="block h-2 overflow-hidden rounded-full bg-hatch">
+                          <span className="block h-full rounded-full bg-primary" style={{ width: `${hoursProgress}%` }} />
+                        </span>
                       </dd>
                     )}
                   </div>
@@ -546,7 +566,7 @@ export default function JobDetail() {
 
           <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
             <CollapsibleTrigger asChild>
-              <Button variant="outline" className="w-full justify-between">
+              <Button variant="outline" size="lg" className="w-full justify-between">
                 <span>More <span className="font-normal text-muted-foreground">· intake, {isTech ? "" : "photos, "}files, activity</span></span>
                 <ChevronDown className={`h-4 w-4 transition-transform ${moreOpen ? "rotate-180" : ""}`} aria-hidden />
               </Button>

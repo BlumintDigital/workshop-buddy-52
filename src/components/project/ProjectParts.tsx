@@ -99,7 +99,7 @@ export default function ProjectParts({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-3">
         <div>
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-2">
             <Package className="h-5 w-5" aria-hidden />
             Parts
           </CardTitle>
@@ -126,10 +126,10 @@ export default function ProjectParts({
 
         {used.length > 0 && (
           <div>
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Used</h3>
-            <ul className="divide-y rounded-md border">
+            <h3 className="mb-1 text-[13px] font-medium text-muted-foreground">Used</h3>
+            <ul className="divide-y rounded-2xl bg-surface">
               {used.map((u) => (
-                <li key={u.itemId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <li key={u.itemId} className="flex items-center justify-between gap-3 px-3.5 py-2 text-sm">
                   <span className="min-w-0">
                     {u.name} <span className="text-muted-foreground">× {u.qty} {u.unit}</span>
                   </span>
@@ -149,10 +149,10 @@ export default function ProjectParts({
 
         {requests.length > 0 && (
           <div>
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Requested</h3>
+            <h3 className="mb-1 text-[13px] font-medium text-muted-foreground">Requested</h3>
             <ul className="space-y-2">
               {requests.slice(0, 6).map((r) => (
-                <li key={r.id} className="rounded-md border px-3 py-2">
+                <li key={r.id} className="rounded-2xl bg-surface px-3.5 py-2.5">
                   <p className="text-xs text-muted-foreground">
                     Asked {formatDate(r.created_at)}
                     {r.needed_by && ` · needed by ${formatDate(r.needed_by)}`}

@@ -68,14 +68,14 @@ export default function ClientQuotes({ project, onDecided }: { project: { id: st
         <Card key={q.id} className="border-warning/40">
           <CardHeader className="pb-2">
             <p className="font-mono text-xs text-muted-foreground">{quoteLabel(project.ref, q)}</p>
-            <CardTitle className="text-lg">{q.kind === "quote" ? "Your quote is ready" : "A change needs your approval"}</CardTitle>
+            <CardTitle>{q.kind === "quote" ? "Your quote is ready" : "A change needs your approval"}</CardTitle>
             {q.title && <p className="text-sm font-medium">{q.title}</p>}
             {q.reason && <p className="text-sm text-muted-foreground">{q.reason}</p>}
           </CardHeader>
           <CardContent className="space-y-3">
-            <ul className="divide-y rounded-md border text-sm">
+            <ul className="divide-y rounded-2xl bg-surface text-sm">
               {q.items.map((i, idx) => (
-                <li key={i.id ?? idx} className="flex justify-between gap-3 px-3 py-2">
+                <li key={i.id ?? idx} className="flex justify-between gap-3 px-3.5 py-2.5">
                   <span>
                     {i.description}
                     {i.quantity !== 1 && <span className="text-muted-foreground"> × {i.quantity}</span>}
@@ -116,7 +116,7 @@ export default function ClientQuotes({ project, onDecided }: { project: { id: st
       {past.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Quotes and changes</CardTitle>
+            <CardTitle>Quotes and changes</CardTitle>
             {agreed > 0 && <p className="text-sm text-muted-foreground">Agreed so far: <span className="font-medium tabular-nums text-foreground">{fmt(agreed)}</span> before tax</p>}
           </CardHeader>
           <CardContent>
@@ -210,9 +210,9 @@ export function AcceptQuoteDialog({
             {quote.kind === "quote" ? "The workshop will plan the work." : "The workshop will carry on with the change."} You'll be invoiced {format(total)}.
           </DialogDescription>
         </DialogHeader>
-        <ul className="divide-y rounded-md border text-sm">
+        <ul className="divide-y rounded-2xl bg-surface text-sm">
           {quote.items.map((i, idx) => (
-            <li key={idx} className="flex justify-between gap-3 px-3 py-2">
+            <li key={idx} className="flex justify-between gap-3 px-3.5 py-2.5">
               <span>
                 {i.description}
                 {i.quantity !== 1 && <span className="text-muted-foreground"> × {i.quantity}</span>}

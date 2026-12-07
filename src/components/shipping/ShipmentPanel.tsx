@@ -103,7 +103,7 @@ export default function ShipmentPanel({ project, forClient, canShip, onChanged, 
     return (
       <Card className={s.status === "awaiting_client" ? "border-warning/40" : undefined}>
         <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle className="flex items-center gap-2">
             <Truck className="h-5 w-5" aria-hidden />
             {s.status === "shipped" ? (s.method === "pickup" ? "Collected" : "On its way") : s.status === "awaiting_client" ? "Your item is ready" : s.status === "scheduled" ? "Collection or delivery arranged" : "Getting ready for you"}
           </CardTitle>
@@ -126,7 +126,7 @@ export default function ShipmentPanel({ project, forClient, canShip, onChanged, 
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0 pb-2">
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-2">
           <Truck className="h-4 w-4" aria-hidden />
           Shipping
         </CardTitle>

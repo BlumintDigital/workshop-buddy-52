@@ -88,7 +88,7 @@ export default function IntakeDetails({
     <Card>
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">Intake</CardTitle>
+          <CardTitle>Intake</CardTitle>
           {editable && (
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={() => setEditing("go-ahead")}>
