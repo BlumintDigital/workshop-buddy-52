@@ -255,7 +255,7 @@ function StageStrip({ data, role }: { data: TodayData; role: Role }) {
                   <span className="sr-only"> {plural(n, "project", "projects")}</span>
                 </span>
                 {problem && <span className={cn("text-xs font-semibold", problem.tone)}>{problem.text}</span>}
-                {status === "quote" && conversion.value && <span className="text-xs text-muted-foreground">{conversion.value} approved, 90 days</span>}
+                {status === "quote" && conversion.value && <span className="text-xs text-muted-foreground" title="Quotes approved out of quotes decided, last 90 days">{conversion.value} approved</span>}
                 <span aria-hidden className="mt-auto block h-2 overflow-hidden rounded-full bg-hatch">
                   <span className={cn("block h-full rounded-full", problem ? "bg-warning" : "bg-primary")} style={{ width: `${(n / max) * 100}%` }} />
                 </span>
