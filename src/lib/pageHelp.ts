@@ -161,7 +161,7 @@ export const PAGE_HELP: PageHelpEntry[] = [
           "Press Done when you've finished. Add a note for the next team; the timer stops and its time is logged.",
           "Use Add photo to take a picture with your phone. It goes in the project's Files, for your team only.",
           "Use Request part to ask stores for parts for this task.",
-          "Press Take it on a task waiting in your team to make it yours.",
+          "Press Take on a task in your team queue to make it yours.",
         ],
         stages: ["Approved", "In progress"],
         workflowNote: "When every task on a project is done, it goes to quality check.",

@@ -130,9 +130,12 @@ Admins have full access to every feature. Use this role for workshop owners and 
 
 **Today** is the admin and manager home page: everything that needs attention, with the button that deals with each.
 
-- **Needs attention** — what's stuck, each with a link: overdue invoices, finished projects not yet invoiced, draft invoices to send, projects waiting for quality check, quotes the client hasn't answered, low stock, people who haven't accepted their invite, and a reminder if your own two-factor sign-in is off. When it's empty, nothing needs you.
-- **Figures** — open projects, projects in review, invoices awaiting payment, appointments today and open project hours.
-- **Projects in progress**, **Today's appointments**, **Team load** (who has how much open work) and **Revenue trend** (paid revenue for the last 6 months), each linking to its full page.
+- **Waiting on you** — the dark card at the top: how many things need you, how many are urgent, and a line for each kind, with a link: overdue invoices, finished projects not yet invoiced, draft invoices to send, projects waiting for quality check, quotes the client hasn't answered, low stock, people who haven't accepted their invite, and a reminder if your own two-factor sign-in is off. When it's empty, nothing needs you.
+- **Paid this month** — the green card, for people who can see money: what's been paid this month against last month, the last six months as bars, and what's awaiting payment and overdue.
+- **Where the work is** — one tile per stage, from Received to Ready to ship, with how many projects are in it. A tile turns amber when something there needs chasing, such as quotes with no reply or work past its due date. Quote sent also shows how many quotes were approved in the last 90 days. Each tile opens the projects at that stage.
+- **Due soonest** — open projects, soonest due first. Switch to **Priority** for urgent first, or **Mine** for the projects you lead.
+- **Labour this week** — hours logged against hours available, then each person's open work. Anyone with more than a week of work shows in red; move their tasks on the Workshop board.
+- **Today's appointments** and **Recent activity**, each linking to its full page.
 - **New** — start a **Project** (opens Reception's intake form), an **Appointment**, an **Invoice** or a **Client**.
 - **Customise** — choose which cards you see and their order. Only you see your layout; **Reset to default** puts it back. Some cards are required and can't be hidden.
 - **Refresh** — reloads the figures.
@@ -324,9 +327,9 @@ Things to know:
 ### 5.4 Planning, teams and quality check
 
 - If the project has an accepted quote, use **Plan the work** (see 5.3) to make the tasks from its lines. Otherwise, or for anything extra, click **Add task** for each piece of work, for example Machining, then Electrical. You can add tasks before the project is approved too, for example to strip and assess a machine before quoting. These show on My day marked **Assessment**. Give it a title, details, a **Team**, optionally a **Person**, a **Due** date and **Estimated hours**. Leave the person empty for anyone in the team to take.
-- A task goes to the team first. The team lead or a member clicks **Take it**, or a manager assigns someone.
+- A task goes to the team first. The team lead or a member clicks **Take it** on the project, or **Take** in their team queue on My day, or a manager assigns someone.
 - The person clicks **Start**, then **Done** when it's finished: what was done, hours spent and the next step. Finished tasks show in the project activity and on Goals, and tell whoever is next. **Start** runs the same timer as My day, and shows **Pause** while it runs. A task that was paused shows **Resume**.
-- If someone else takes a team task a moment before you, **Take it** says so and the task stays theirs.
+- If someone else takes a team task a moment before you, you're told and the task stays theirs.
 - **Time** in a task's menu lists the time logged on it: who, which day, how long, and whether it came from the timer, when it was marked done or was typed in. Add time for any day, with a note. Hours must be between 0 and 24 a day. While a timer is running on the task, the person timing it can't add typed time too, so nothing is counted twice. Planners can log time for someone else, under that person's name.
 - Correct or remove a time entry with the pencil or bin (press **Remove** to confirm). You can fix your own; planners, managers and admins can fix anyone's. Days must be in the last year and not in the future. A corrected timer entry is marked **corrected**. The task shows the hours logged next to its estimate.
 - If any photos fail to upload when a task is marked done, you're told how many. Add them again from the task or **Files**.
@@ -489,11 +492,12 @@ Staff focus on the tasks given to them and their teams.
 
 **My day** is your home page, built to use on a phone:
 
-- **Task in hand** — the task you're working on, with **Start**, **Pause**, **Done**, **Add photo**, **Request part** and **Open project**. **Done** asks what you did, the hours and the next step, then passes the work on.
-- **My other tasks** — the rest of your tasks, marked **Urgent**, **High priority**, **Late**, **Rework** or **Checking** (a project still being checked or quoted), with **Start**. A task you paused shows **Resume** and **Done**.
-- **Waiting in your teams** — tasks given to your teams that nobody has taken yet. **Take it** makes one yours. If a colleague took it first, you're told.
+- **Working on now** — the dark card at the top: the task you're working on and its running timer (with hours logged against the estimate, when the task has one), with **Start**, **Pause**, **Done**, **Add photo**, **Request part** and **Open project**. **Done** asks what you did, the hours and the next step, then passes the work on.
+- **Up next** — the rest of your tasks, marked **Urgent**, **High priority**, **Late**, **Rework** or **Checking** (a project still being checked or quoted), with a play button to start it. A task you paused shows **Resume** and **Done**.
+- **Team queue** — tasks given to your teams that nobody has taken yet. **Take** makes one yours. If a colleague took it first, you're told.
 - **Projects you lead** — projects where you're the person the client deals with.
 - **Today's bookings** — your appointments today.
+- **This week** — hours you've logged and tasks you've marked done, Monday to Friday.
 
 **Start** starts a timer on the task. The running time shows on the task and at the top of the page, and it keeps running if you reload or switch phones. **Pause** stops it and logs the time on the task, to the nearest minute. Only one timer runs at a time: starting another task pauses the first. **Done** stops the timer too and logs its time, so the done form doesn't ask for hours. If the task is given to someone else, your timer on it stops and logs your time. Press **Pause** when you leave for the day; **Start** again in the morning to carry on. If you forget, the timer pauses itself at the workshop's closing time (18:00 unless an admin changes it in **Settings → General**) and logs your time only up to closing. My day tells you about it the next time you open it; if you worked later, add the extra time under **Time** on the task. With no closing time set, My day reminds you after 10 hours that the timer is still running, and a timer left running logs at most 24 hours. If it logged too much, correct it under **Time** on the task. If your timer is on a task that's no longer in your list (for example its project was just closed), the timer at the top of the page has its own pause button.
 
