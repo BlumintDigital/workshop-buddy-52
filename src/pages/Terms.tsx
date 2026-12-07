@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/button";
 export default function Terms() {
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-3xl mx-auto px-6 py-12">
-        <Button variant="ghost" asChild className="mb-8 -ml-2 gap-2">
+      <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
+        <Button variant="ghost" asChild className="mb-4 -ml-2 gap-2">
           <Link to="/auth"><ArrowLeft className="h-4 w-4" />Back</Link>
         </Button>
-
-        <h1 className="text-3xl font-bold tracking-tight mb-2">Terms of Service</h1>
-        <p className="text-sm text-muted-foreground mb-10">Last updated: October 2026</p>
+        <article className="rounded-3xl bg-card px-5 py-8 text-[15px] leading-relaxed sm:px-10 sm:py-12 [&_section]:max-w-[65ch] [&_h2]:text-[17px] [&_h2]:leading-6 [&_h2]:[font-stretch:108%]">
+        <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Terms of Service</h1>
+        <p className="mt-2 mb-10 text-sm text-muted-foreground">Last updated: October 2026</p>
 
         <div className="space-y-8 text-muted-foreground">
 
@@ -123,6 +123,7 @@ export default function Terms() {
             </p>
           </section>
         </div>
+        </article>
       </div>
     </div>
   );

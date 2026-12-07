@@ -6,9 +6,9 @@ import { cn } from "@/lib/utils";
 export type NoticeTone = "info" | "warning" | "danger";
 
 const TONE: Record<NoticeTone, { box: string; chip: string; link: string; Icon: LucideIcon }> = {
-  info: { box: "border-info/25 bg-info-soft", chip: "bg-card text-info", link: "text-info", Icon: Info },
-  warning: { box: "border-warning/30 bg-warning-soft", chip: "bg-card text-warning", link: "text-warning", Icon: TriangleAlert },
-  danger: { box: "border-destructive/30 bg-destructive-soft", chip: "bg-card text-destructive", link: "text-destructive", Icon: AlertOctagon },
+  info: { box: "bg-info-soft", chip: "bg-card text-info", link: "text-info", Icon: Info },
+  warning: { box: "bg-warning-soft", chip: "bg-card text-warning", link: "text-warning", Icon: TriangleAlert },
+  danger: { box: "bg-destructive-soft", chip: "bg-card text-destructive", link: "text-destructive", Icon: AlertOctagon },
 };
 
 interface NoticeBannerProps {
@@ -36,9 +36,9 @@ export function NoticeBanner({ tone, title, message, icon, action, onDismiss, di
   return (
     <div
       role={tone === "danger" ? "alert" : "status"}
-      className={cn("flex items-start gap-3 rounded-xl border px-3 py-2.5 animate-in fade-in slide-in-from-top-1 sm:items-center sm:px-4", t.box)}
+      className={cn("flex items-start gap-3 rounded-2xl px-3 py-2.5 animate-in fade-in slide-in-from-top-1 sm:items-center sm:px-4", t.box)}
     >
-      <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full shadow-sm", t.chip)}>
+      <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full", t.chip)}>
         <Icon className="h-4 w-4" aria-hidden />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline">
@@ -62,7 +62,7 @@ export function NoticeBanner({ tone, title, message, icon, action, onDismiss, di
           type="button"
           onClick={onDismiss}
           aria-label={dismissLabel}
-          className="-mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-md text-foreground/70 transition-colors hover:bg-card/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="-mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-foreground/70 transition-colors hover:bg-card/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>

@@ -71,8 +71,8 @@ export default function Demo() {
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
       <div className="w-full max-w-5xl space-y-8">
         <div className="text-center space-y-2">
-          <h1 className="text-4xl font-bold tracking-tight">Shoplane Demo</h1>
-          <p className="text-muted-foreground text-lg">
+          <h1 className="font-wide text-[32px] leading-none sm:text-[40px] lg:text-[44px]">Shoplane Demo</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
             Choose a role to explore the app. Each role has a different level of access.
           </p>
         </div>
@@ -81,10 +81,10 @@ export default function Demo() {
           {ROLES.map(({ role, email, password, label, icon: Icon, color, description, capabilities }) => (
             <Card key={role} className="flex flex-col">
               <CardHeader className="pb-3">
-                <div className={`w-10 h-10 rounded-lg border flex items-center justify-center mb-3 ${color}`}>
+                <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-full ${color}`}>
                   <Icon className="h-5 w-5" />
                 </div>
-                <CardTitle className="text-lg">{label}</CardTitle>
+                <CardTitle>{label}</CardTitle>
                 <CardDescription className="text-sm">{description}</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col flex-1 gap-4">

@@ -61,7 +61,7 @@ function PasswordInput({
           type="button"
           tabIndex={-1}
           onClick={() => setShow((v) => !v)}
-          className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label={show ? "Hide password" : "Show password"}
         >
           {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -91,7 +91,7 @@ function Field({ label, htmlFor, aside, hint, children }: { label: string; htmlF
 
 function SubmitButton({ busy, busyLabel, children, disabled }: { busy: boolean; busyLabel: string; children: ReactNode; disabled?: boolean }) {
   return (
-    <Button type="submit" className="h-11 w-full text-[15px]" disabled={busy || disabled}>
+    <Button type="submit" size="lg" className="w-full text-[15px]" disabled={busy || disabled}>
       {busy ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />{busyLabel}</>) : children}
     </Button>
   );
@@ -422,13 +422,13 @@ export default function Auth() {
     <div className="flex min-h-screen flex-col bg-background px-4 py-10 sm:px-6">
       <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center gap-8">
         <div className="flex items-center justify-center gap-2.5">
-          {logo("h-8 w-8")}
-          <span className="text-sm font-semibold tracking-tight">{workshopName}</span>
+          {logo("h-9 w-9")}
+          <span className="text-base font-semibold tracking-tight">{workshopName}</span>
         </div>
-        <div className="rounded-2xl border bg-card p-6 shadow-elevation sm:p-8">
+        <div className="rounded-3xl bg-card p-6 sm:p-8">
           <div className="mb-6 space-y-3 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">{icon}</div>
-            <h1 className="text-xl font-semibold tracking-tight text-balance">{title}</h1>
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-glow text-glow-foreground">{icon}</div>
+            <h1 className="font-wide text-[26px] leading-tight text-balance">{title}</h1>
             <div className="text-sm text-muted-foreground">{subtitle}</div>
           </div>
           {children}
@@ -451,7 +451,8 @@ export default function Auth() {
           </p>
           <Button
             variant="outline"
-            className="h-11 w-full"
+            size="lg"
+            className="w-full"
             onClick={async () => {
               const { error } = await supabase.auth.resend({ type: "signup", email: confirmationEmail });
               if (error) toast.error("Failed to resend email");
@@ -462,7 +463,8 @@ export default function Auth() {
           </Button>
           <Button
             variant="ghost"
-            className="h-11 w-full"
+            size="lg"
+            className="w-full"
             onClick={() => {
               setEmailConfirmationSent(false);
               setConfirmationEmail("");
@@ -477,7 +479,7 @@ export default function Auth() {
   }
 
   const trustToggle = (
-    <label className="flex cursor-pointer items-start gap-3 rounded-lg border bg-muted/40 p-3 text-left">
+    <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-surface p-3.5 text-left">
       <Checkbox className="mt-0.5" checked={rememberDevice} onCheckedChange={(v) => setRememberDevice(!!v)} aria-describedby="trust-hint" />
       <span className="space-y-0.5">
         <span className="block text-sm font-medium">Trust this browser for 30 days</span>
@@ -530,7 +532,7 @@ export default function Auth() {
             <SubmitButton busy={mfaSubmitting} busyLabel="Verifying…" disabled={!backupFormatValid || isLocked}>
               Verify backup code
             </SubmitButton>
-            <Button type="button" variant="ghost" className="h-10 w-full" onClick={() => { setUseBackupCode(false); setBackupCode(""); }}>
+            <Button type="button" variant="ghost" className="w-full" onClick={() => { setUseBackupCode(false); setBackupCode(""); }}>
               <ArrowLeft className="mr-1.5 h-4 w-4" /> Use authenticator code
             </Button>
           </form>
@@ -546,7 +548,7 @@ export default function Auth() {
               >
                 <InputOTPGroup className="gap-2">
                   {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <InputOTPSlot key={i} index={i} className="h-12 w-11 rounded-md border text-lg font-semibold first:rounded-md last:rounded-md" />
+                    <InputOTPSlot key={i} index={i} className="h-12 w-11 rounded-xl border text-lg font-semibold first:rounded-xl last:rounded-xl" />
                   ))}
                 </InputOTPGroup>
               </InputOTP>
@@ -580,9 +582,9 @@ export default function Auth() {
   const heroSet = (ext: string) => [640, 960, 1280].map((w) => `/auth-hero-${w}.${ext} ${w}w`).join(", ");
 
   return (
-    <div className="flex min-h-screen bg-background">
-      {/* Brand panel */}
-      <aside className="relative hidden w-[44%] max-w-[720px] overflow-hidden bg-[hsl(150_30%_12%)] text-white lg:flex lg:flex-col">
+    <div className="flex min-h-screen gap-4 bg-background lg:p-4">
+      {/* Brand panel: an ink card beside the form on wide screens */}
+      <aside className="relative hidden w-[44%] max-w-[720px] overflow-hidden rounded-3xl bg-ink text-ink-foreground lg:flex lg:flex-col">
         {!heroFailed && (loginImageUrl ? (
           <img
             src={heroSrc}
@@ -605,18 +607,18 @@ export default function Auth() {
             />
           </picture>
         ))}
-        <div className="absolute inset-0 bg-gradient-to-b from-[hsl(150_30%_8%/0.55)] via-[hsl(150_30%_8%/0.35)] to-[hsl(150_30%_6%/0.92)]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[hsl(var(--ink)/0.55)] via-[hsl(var(--ink)/0.3)] to-[hsl(var(--ink)/0.94)]" />
         <div className="relative flex flex-1 flex-col justify-between p-10 xl:p-14">
           <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-white/95 p-1.5 shadow-sm">{logo("h-9 w-9")}</div>
+            <div className="rounded-2xl bg-white/95 p-1.5">{logo("h-9 w-9")}</div>
             <span className="text-base font-semibold tracking-tight">{workshopName}</span>
           </div>
           <div className="max-w-md">
             <div className="space-y-3">
-              <h2 className="text-3xl font-semibold leading-tight tracking-tight text-balance xl:text-4xl">
+              <h2 className="font-wide text-[32px] leading-[1.05] text-balance xl:text-[40px]">
                 Every project, from reception to delivery.
               </h2>
-              <p className="text-[15px] leading-relaxed text-white/75">
+              <p className="text-[15px] leading-relaxed text-ink-muted">
                 Quotes, the workshop floor, quality checks, invoicing and handover in one place, for your team and your clients.
               </p>
             </div>
@@ -625,17 +627,17 @@ export default function Auth() {
       </aside>
 
       {/* Form */}
-      <main className="flex flex-1 flex-col px-4 py-8 sm:px-8">
-        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center gap-8">
-          <div className="flex items-center gap-2.5 lg:hidden">
+      <main className="flex flex-1 flex-col px-4 py-8 sm:px-8 lg:py-4">
+        <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center gap-6">
+          <div className="flex items-center justify-center gap-2.5 lg:hidden">
             {logo("h-9 w-9")}
             <span className="text-base font-semibold tracking-tight">{workshopName}</span>
           </div>
 
           {mode === "signin" ? (
-            <section className="space-y-7">
-              <header className="space-y-1.5">
-                <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
+            <section className="space-y-7 rounded-3xl bg-card p-6 sm:p-8">
+              <header className="space-y-2">
+                <h1 className="font-wide text-[32px] leading-none sm:text-[40px]">Sign in</h1>
                 <p className="text-sm text-muted-foreground">Welcome back. Use the email your workshop invited you with.</p>
               </header>
               <form onSubmit={handleLogin} className="space-y-5">
@@ -661,7 +663,7 @@ export default function Auth() {
                   <PasswordInput id="login-password" value={loginPassword} onChange={(v) => { setLoginPassword(v); setLoginError(null); }} autoComplete="current-password" />
                 </Field>
                 {loginError && (
-                  <p role="alert" className="rounded-md border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive">
+                  <p role="alert" className="rounded-xl bg-destructive-soft px-3.5 py-2.5 text-sm text-destructive">
                     {loginError}
                   </p>
                 )}
@@ -675,9 +677,9 @@ export default function Auth() {
               </p>
             </section>
           ) : (
-            <section className="space-y-7">
-              <header className="space-y-1.5">
-                <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
+            <section className="space-y-7 rounded-3xl bg-card p-6 sm:p-8">
+              <header className="space-y-2">
+                <h1 className="font-wide text-[28px] leading-[1.05] sm:text-[32px]">Create your account</h1>
                 <p className="text-sm text-muted-foreground">You'll need the invite code your workshop sent you.</p>
               </header>
               <form onSubmit={handleSignup} className="space-y-5">
@@ -697,14 +699,14 @@ export default function Auth() {
                           aria-checked={active}
                           onClick={() => { setSignupRole(opt.value); setSignupCompanyName(""); }}
                           className={cn(
-                            "flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            active ? "border-primary bg-primary-soft" : "hover:border-muted-foreground/40",
+                            "flex items-start gap-2.5 rounded-2xl border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            active ? "border-transparent bg-glow text-glow-foreground" : "border-transparent bg-surface hover:border-border",
                           )}
                         >
-                          <opt.icon className={cn("mt-0.5 h-4 w-4 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
+                          <opt.icon className={cn("mt-0.5 h-4 w-4 shrink-0", active ? "text-glow-foreground" : "text-muted-foreground")} />
                           <span>
                             <span className="block text-sm font-medium">{opt.title}</span>
-                            <span className="block text-xs leading-snug text-muted-foreground">{opt.sub}</span>
+                            <span className={cn("block text-xs leading-snug", active ? "text-glow-foreground/80" : "text-muted-foreground")}>{opt.sub}</span>
                           </span>
                         </button>
                       );
@@ -778,7 +780,7 @@ export default function Auth() {
             </section>
           )}
         </div>
-        <div className="mx-auto mt-10 w-full max-w-[400px]">{legal}</div>
+        <div className="mx-auto mt-8 w-full max-w-[440px]">{legal}</div>
       </main>
     </div>
   );

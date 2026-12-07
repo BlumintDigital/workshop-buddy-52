@@ -102,9 +102,9 @@ export function AssistantPanel() {
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="space-y-1 border-b px-5 py-4 text-left">
-            <SheetTitle className="flex items-center gap-2 text-base">
-              <Sparkles className="h-4 w-4 text-primary" aria-hidden /> Assistant
+          <SheetHeader className="space-y-1.5 border-b px-5 pb-4 pt-6 text-left">
+            <SheetTitle className="flex items-center gap-2.5 font-wide text-[26px] leading-none">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-glow text-glow-foreground"><Sparkles className="h-4 w-4" aria-hidden /></span> Assistant
             </SheetTitle>
             <SheetDescription className="text-xs">
               Answers from {name}'s records and the user guide. It sees only what you can see, and can't change anything.
@@ -121,7 +121,7 @@ export function AssistantPanel() {
                       key={s}
                       type="button"
                       onClick={() => void ask(s)}
-                      className="rounded-full border px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent"
+                      className="rounded-full bg-surface px-3.5 py-2 text-left text-sm transition-colors hover:bg-secondary"
                     >
                       {s}
                     </button>
@@ -133,7 +133,7 @@ export function AssistantPanel() {
             {messages.map((m, i) =>
               m.role === "user" ? (
                 <div key={i} className="flex justify-end">
-                  <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground">
+                  <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-ink px-3.5 py-2 text-sm text-ink-foreground">
                     {m.content}
                   </p>
                 </div>
@@ -141,7 +141,7 @@ export function AssistantPanel() {
                 <div key={i} className="space-y-2">
                   <Answer text={m.content} error={m.error} onLink={go} />
                   {m.draft && (
-                    <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+                    <div className="rounded-2xl bg-surface p-3.5 text-sm">
                       <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                         <MessageSquareText className="h-3.5 w-3.5" aria-hidden />
                         Message to {name} about {m.draft.project_ref ?? m.draft.project_title}
@@ -191,9 +191,9 @@ export function AssistantPanel() {
                 aria-label="Your question"
                 rows={1}
                 maxLength={2000}
-                className="max-h-32 min-h-[40px] resize-none text-sm"
+                className="max-h-32 min-h-[44px] resize-none rounded-2xl text-sm"
               />
-              <Button type="submit" size="icon" disabled={busy || !text.trim()} aria-label="Send question">
+              <Button type="submit" size="icon" className="h-11 w-11 shrink-0" disabled={busy || !text.trim()} aria-label="Send question">
                 <ArrowUp className="h-4 w-4" aria-hidden />
               </Button>
             </div>

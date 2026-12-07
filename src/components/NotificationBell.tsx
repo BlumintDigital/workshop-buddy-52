@@ -86,22 +86,25 @@ export function NotificationBell() {
         <Button variant="ghost" size="icon" className="relative h-9 w-9 min-h-[44px] min-w-[44px]" aria-label="Notifications">
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
-            <Badge className="absolute -top-1 -right-1 h-5 min-w-[20px] rounded-full px-1.5 text-xs font-bold">
+            <Badge className="absolute -right-0.5 -top-0.5 h-5 min-w-[20px] justify-center rounded-full px-1.5 text-xs font-bold ring-2 ring-background">
               {unreadCount > 9 ? "9+" : unreadCount}
             </Badge>
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
-        <div className="flex items-center justify-between px-4 py-3 border-b">
-          <h4 className="font-semibold text-sm">Notifications</h4>
+      <PopoverContent align="end" className="w-[22rem] max-w-[calc(100vw-1rem)] rounded-3xl p-0">
+        <div className="flex items-center justify-between px-4 pb-2 pt-4">
+          <h4 className="flex items-center gap-2 text-[17px] font-semibold leading-6 [font-stretch:108%]">
+            Notifications
+            {unreadCount > 0 && <Badge className="rounded-full px-2 tabular-nums">{unreadCount}</Badge>}
+          </h4>
           {unreadCount > 0 && (
-            <Button variant="ghost" size="sm" className="text-xs h-7" onClick={markAllRead}>
+            <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={markAllRead}>
               Mark all read
             </Button>
           )}
         </div>
-        <ScrollArea className="max-h-80">
+        <ScrollArea className="max-h-96 px-2 pb-2">
           {notifications.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">No notifications</p>
           ) : (
@@ -109,12 +112,12 @@ export function NotificationBell() {
               <button
                 key={notif.id}
                 onClick={() => markAsRead(notif)}
-                className={`w-full text-left px-4 py-3 border-b last:border-0 hover:bg-muted/50 transition-colors min-h-[44px] ${
-                  !notif.read ? "bg-primary/5" : ""
+                className={`mb-1 w-full min-h-[44px] rounded-2xl px-3 py-3 text-left transition-colors last:mb-0 hover:bg-surface ${
+                  !notif.read ? "bg-surface" : ""
                 }`}
               >
                 <div className="flex items-start gap-2">
-                  {!notif.read && <div className="w-2 h-2 mt-1.5 rounded-full bg-primary shrink-0" />}
+                  {!notif.read && <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />}
                   <div className={!notif.read ? "" : "pl-4"}>
                     <p className="text-sm font-medium leading-tight">{notif.title}</p>
                     {notif.message && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{notif.message}</p>}
