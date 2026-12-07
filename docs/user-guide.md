@@ -288,13 +288,14 @@ The same home page as admins (see 4.1): **Needs attention** with what's stuck, o
 
 ### 5.2 Projects
 
-**Projects** lists every project with its permanent ID, for example EDL-202609-001. Filter by stage with the tabs (Checking, Quote sent, Approved, In progress, Quality check, Ready to ship, Shipped, Closed), search by ID, title or client, and open a row to see the project page. **Log a machine** starts a new project at Reception.
+**Projects** lists every project with its permanent ID, for example EDL-202609-001. The figures at the top count what needs a quote, what's in the workshop, what's ready and what's late. Filter with **Needs a quote**, **In the workshop**, **Ready**, **Late**, **Mine** or **All**, search by ID or title, and open a row to see the project page. **Log a machine** starts a new project at Reception.
 
 The project page is the one place for everything about a project:
 
 - **Header** — the project's ID, title, stage and priority, with **Edit** and **Create invoice**.
-- **Stage tracker** — where it is in its life, from Received to Shipped.
-- **Next step panel** — the button that moves it forward at each stage (see 5.3 and 5.4).
+- **Stage tracker** — where it is in its life, from Received to Shipped: done stages filled, the current one highlighted, later ones hatched.
+- **What happens next** — the dark card with the next step and the button that moves the project forward at each stage (see 5.3 and 5.4).
+- **Money** — for people who see invoices: what the client agreed to, what's been invoiced and what's been paid, all including tax.
 - **Details** — **Status**, **Priority**, **Project lead**, **Client**, **Due Date**, and hours **Estimated** against **Logged**, with a bar showing hours used against the estimate.
 - **Intake** — what came in, make and model, serial number, the reported problem, what came with it and its **Condition on arrival**, with the arrival photos the client can see.
 - **Quotes and changes**, **Tasks**, **Parts**, **Files**, **Conversation** and **Activity**, each described below.
@@ -303,7 +304,7 @@ Things to know:
 
 - Every project starts at **Reception**. **Log a machine** on Today, a day on the calendar, and **Log as a project** on an appointment all open the same intake form, filled in with what's already known. A project made from an appointment stays linked to it.
 - **Edit** changes the title, description, estimated hours, project lead, client, due date and priority. The **Project lead** is the person the client deals with; give out the work itself as tasks.
-- The **Status** menu can only move a project back a stage or cancel it, with a reason that's saved as a team note. Move forward with the buttons in the next step panel, so nothing skips its quote, quality check or handover.
+- The **Status** menu can only move a project back a stage or cancel it, with a reason that's saved as a team note. Move forward with the buttons in the What happens next card, so nothing skips its quote, quality check or handover.
 - **Close project** ends a project the client doesn't go ahead with. It keeps its ID and history, and your reason is kept as a team note. Any timer running on it is paused and its time so far is logged. Its tasks drop off My day, and can't be timed until it's reopened. A cancelled project can be reopened at Received.
 - **Files** — upload drawings, photos and documents. Each file is **Team only** unless you mark it **Shared** with the client; files the client uploads show as **From client**. Photos added on a task (on My day or when marked done) show here too, labelled with the task. They stay with the team.
 - **Conversation** — two tabs. **Team notes** are only seen by your team, never the client: record findings, decisions and progress there. **Client messages** go to the client, who's notified. Notes written on tasks also appear in Team notes, marked with the task.
@@ -316,7 +317,7 @@ Things to know:
 - Tax is added at your workshop's default tax rate. The client sees the subtotal, the tax and the total they'll be invoiced, in the portal, on the link page and in the email. The rate is fixed when the quote is sent.
 - **PDF** downloads the quote as a PDF, in the same layout as an invoice. Clients can download it from the portal too, for example to raise a purchase order.
 - After the **Valid until** date, the client can't accept the quote in the portal or by link. They're asked to get an updated quote. You can still record an acceptance you've agreed.
-- If the client declines, the next step panel shows the quote and their reason. Send a new quote, call the client, or close the project and arrange to return the item.
+- If the client declines, the What happens next card shows the quote and their reason. Send a new quote, call the client, or close the project and arrange to return the item.
 - **Share link** — share a sent quote by secure link again, or with someone else. **Email it** (leave the address blank to use the email on file), or **Copy a link** to send by WhatsApp or text. They open it, see the lines and total, type their name and press **Approve** or **Decline**; no account needed. You're notified straight away, the project moves on, and the activity shows who decided by link. The link works until the quote's valid-until date (or 30 days), can only be used once, and making a new one stops the old one.
 - If the client tells you their decision by phone or email, use **Record acceptance** or **Record decline** so the project moves on. **Withdraw** takes back a quote you no longer stand by.
 - If the client agreed without a written quote, **Approve without a quote** moves the project straight to Approved. Any quote still waiting for the client is withdrawn and its link stops working.
@@ -756,7 +757,7 @@ Open **People**, click **Add a person**, and choose the Technician or Manager ro
 Ask them to check spam, then use **Resend invite** in Users (staff) or **Send sign-in link** in Clients. {roles: admin}
 
 **How do I move a project forward?**
-Use the button in the project's next step panel, for example New quote, Start quality check or Pass quality check. The Status menu only moves projects back or cancels them. {roles: admin,manager,staff}
+Use the button in the project's What happens next card, for example New quote, Start quality check or Pass quality check. The Status menu only moves projects back or cancels them. {roles: admin,manager,staff}
 
 **A walk-in customer wants to approve a quote. They don't have an account.**
 Open the sent quote on the project and click **Share link**. Email it or copy the link and send it by WhatsApp or text; they approve it from their phone. See 5.3. {roles: admin,manager,staff}
