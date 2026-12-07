@@ -11,7 +11,7 @@ import { useNavCounts, type NavCounts } from "@/hooks/useNavCounts";
 import { useWorkshopSettings } from "@/hooks/useWorkshopSettings";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
-  SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarSeparator, useSidebar,
+  SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, useSidebar,
 } from "@/components/ui/sidebar";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { resolveLogoUrl, useDefaultLogoOnError } from "@/lib/branding";
 import { isItemActive, navKey, visibleNav, type NavGroup, type NavItem } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
 
 const COLLAPSE_KEY = "nav-collapsed-groups";
 
@@ -57,7 +58,7 @@ function NavItems({
               <NavLink
                 to={item.url}
                 end={item.exact}
-                className="min-h-[44px] rounded-md text-sidebar-foreground transition-colors duration-150 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
+                className="min-h-[44px] rounded-[14px] px-3 text-sidebar-foreground transition-colors duration-150 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
                 onClick={onNavigate}
               >
                 <item.icon className="h-5 w-5" />
@@ -65,7 +66,10 @@ function NavItems({
               </NavLink>
             </SidebarMenuButton>
             {count > 0 && !collapsed && (
-              <SidebarMenuBadge className="rounded-md bg-warning-soft px-1.5 text-warning" aria-label={`${count} need attention`}>
+              <SidebarMenuBadge
+                className="right-2 rounded-full bg-glow px-2 font-semibold text-glow-foreground peer-hover/menu-button:text-glow-foreground peer-data-[active=true]/menu-button:text-glow-foreground peer-data-[size=default]/menu-button:top-3"
+                aria-label={`${count} need attention`}
+              >
                 {count}
               </SidebarMenuBadge>
             )}
@@ -114,7 +118,7 @@ export function AppSidebar() {
   const handleNavClick = () => setOpenMobile(false);
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" variant="floating">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -130,8 +134,6 @@ export function AppSidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-
-      <SidebarSeparator className="bg-sidebar-border" />
 
       <SidebarContent className="[&::-webkit-scrollbar]:hidden [scrollbar-width:none] [-ms-overflow-style:none]">
         <nav aria-label="Main menu" className="flex flex-col gap-2">
@@ -178,7 +180,7 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <SidebarMenuButton size="lg" className="min-h-[44px] transition-colors duration-150 hover:bg-sidebar-accent/60">
+                <SidebarMenuButton size="lg" className={cn("min-h-[44px] rounded-2xl transition-colors duration-150 hover:bg-sidebar-accent/60", !collapsed && "bg-card")}>
                   <Avatar className="h-8 w-8">
                     {profile?.avatar_url && <AvatarImage src={profile.avatar_url} alt={profile.full_name || "Avatar"} />}
                     <AvatarFallback className="bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground">{initials}</AvatarFallback>

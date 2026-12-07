@@ -5,6 +5,8 @@ import {
   contrastWithWhite,
   ensureReadablePrimary,
   ensureReadablePrimaryDark,
+  contrastBetween,
+  glowPair,
   worstDarkContrast,
   hexToHslString,
   PRESETS,
@@ -48,6 +50,19 @@ describe("ensureReadablePrimaryDark", () => {
   });
 });
 
+describe("glowPair", () => {
+  it("keeps text on the glow at AA for every preset, a neutral and a pale yellow, in both themes", () => {
+    const brands = [...PRESETS.map((p) => hexToHslString(p.hex)!), "0 3% 6%", "55 95% 60%"];
+    for (const hsl of brands) {
+      for (const start of [78, 70]) {
+        const { glow, onGlow } = glowPair(hsl, start);
+        expect(contrastBetween(glow, onGlow)!).toBeGreaterThanOrEqual(4.5);
+        expect(glow.split(" ")[0]).toBe(hsl.split(" ")[0]);
+      }
+    }
+  });
+});
+
 describe("applyBrandColors", () => {
   const root = document.documentElement;
   afterEach(() => root.removeAttribute("style"));
@@ -57,6 +72,7 @@ describe("applyBrandColors", () => {
     applyBrandColors({ primary: "210 60% 40%", accent: null } as never);
     expect(root.style.getPropertyValue("--brand-primary")).not.toBe("");
     expect(root.style.getPropertyValue("--brand-primary-dark")).not.toBe("");
+    expect(root.style.getPropertyValue("--brand-glow")).not.toBe("");
     expect(root.style.getPropertyValue("--primary")).toBe("");
   });
 

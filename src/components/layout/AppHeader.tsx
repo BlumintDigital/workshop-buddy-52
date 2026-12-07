@@ -79,7 +79,7 @@ export function AppHeader() {
   }, []);
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/80 backdrop-blur-sm px-4 sticky top-0 z-10">
+    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 bg-background/80 px-4 backdrop-blur-sm sm:px-6">
       <SidebarTrigger className="-ml-1 min-h-[44px] min-w-[44px]" />
       <Separator orientation="vertical" className="mr-2 h-4" />
       {/* min-w-0 + nowrap: a long page name truncates instead of wrapping out of the 56px header on phones. */}
