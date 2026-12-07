@@ -20,7 +20,7 @@ test.describe.serial("workshop board", () => {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill(TEAM);
     await dialog.getByRole("button", { name: "Create team" }).click();
-    const card = page.locator("div.rounded-lg", { has: page.getByText(TEAM, { exact: true }) }).first();
+    const card = page.locator("[data-card]", { has: page.getByText(TEAM, { exact: true }) }).first();
     await expect(card).toBeVisible({ timeout: 15_000 });
     await card.getByRole("combobox", { name: new RegExp(`Add a person to ${TEAM}`) }).click();
     await page.getByRole("option", { name: STAFF_NAME }).click();
