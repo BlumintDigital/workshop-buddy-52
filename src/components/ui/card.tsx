@@ -3,14 +3,8 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "rounded-lg border border-border bg-card text-card-foreground",
-      className,
-    )}
-    {...props}
-  />
+  // Look comes from [data-card] in index.css: a card on the canvas, a surface tile when nested.
+  <div ref={ref} data-card="" className={className} {...props} />
 ));
 Card.displayName = "Card";
 
@@ -23,7 +17,7 @@ CardHeader.displayName = "CardHeader";
 
 const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
-    <h2 ref={ref} className={cn("text-lg font-semibold leading-tight tracking-tight", className)} {...props} />
+    <h2 ref={ref} className={cn("text-[17px] font-semibold leading-6 tracking-tight [font-stretch:108%]", className)} {...props} />
   ),
 );
 CardTitle.displayName = "CardTitle";

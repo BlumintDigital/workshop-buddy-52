@@ -21,7 +21,7 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
     return (
       <div
         ref={wrapper}
-        className="relative w-full overflow-auto rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative w-full overflow-auto rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         {...(scrolls ? { tabIndex: 0, role: "region", "aria-label": "Scrollable table" } : {})}
       >
         <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
@@ -32,7 +32,7 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
 Table.displayName = "Table";
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => <thead ref={ref} className={cn("[&_tr]:border-b", className)} {...props} />,
+  ({ className, ...props }, ref) => <thead ref={ref} className={cn("[&_tr]:border-b [&_tr]:border-border/60", className)} {...props} />,
 );
 TableHeader.displayName = "TableHeader";
 
@@ -54,7 +54,11 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn("border-b transition-colors data-[state=selected]:bg-muted hover:bg-muted/50", className)}
+      className={cn(
+        // The hover tint sits on the cells so it can take the rounded ends of Today's lists.
+        "border-b border-border/60 transition-colors [&>td:first-child]:rounded-l-2xl [&>td:last-child]:rounded-r-2xl [&>td]:transition-colors data-[state=selected]:[&>td]:bg-muted [&:hover>td]:bg-surface [[data-card]_[data-card]_&:hover>td]:bg-card",
+        className,
+      )}
       {...props}
     />
   ),
@@ -66,7 +70,7 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
     <th
       ref={ref}
       className={cn(
-        "h-12 px-4 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
+        "h-10 px-4 text-left align-middle text-xs font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
         className,
       )}
       {...props}
