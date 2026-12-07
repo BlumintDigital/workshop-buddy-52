@@ -91,13 +91,13 @@ export default function QuoteWorkPrompt({ project, canPlan, onPlanned }: Props) 
   };
 
   return (
-    <section className="rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-5" aria-labelledby="quote-work-title">
+    <section data-card="" className="p-5 sm:p-6" aria-labelledby="quote-work-title">
       <div className="flex flex-wrap items-start gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary" aria-hidden>
           <ListChecks className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 id="quote-work-title" className="text-base font-semibold">
+          <h2 id="quote-work-title" className="text-[17px] font-semibold leading-6">
             {label} was accepted. Plan the work from it?
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
@@ -187,7 +187,7 @@ function PlanDialog({ label, quote, onClose, onDone }: { label: string; quote: Q
             const c = choices[line.id];
             const kindId = `qw-kind-${line.id}`;
             return (
-              <li key={line.id} className="space-y-3 rounded-lg border p-3">
+              <li key={line.id} className="space-y-3 rounded-2xl bg-surface p-3.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <p className="min-w-0 flex-1 text-sm">
                     <span className="text-muted-foreground">Line {n + 1}: </span>

@@ -80,24 +80,21 @@ export default function ClientProjectView({ project, onStatusChange }: { project
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded bg-primary-soft px-2 py-0.5 font-mono text-sm font-medium text-primary">{project.ref}</span>
+      <header className="pt-1">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           {project.is_callout ? <CalloutStatusPill status={project.status} /> : <JobStatusPill status={project.status} />}
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight">{project.title}</h1>
-        {project.description && <p className="max-w-prose whitespace-pre-line text-sm text-muted-foreground">{project.description}</p>}
-        <p className="text-sm text-muted-foreground">
-          Received {formatDate(project.created_at)}
+        <h1 className="font-wide break-words text-[32px] leading-none sm:text-[40px] lg:text-[44px]">{project.title}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          <span className="font-mono text-foreground">{project.ref}</span> · Received {formatDate(project.created_at)}
           {project.due_date && ` · expected ${formatDate(project.due_date)}`}
         </p>
-      </div>
+        {project.description && <p className="mt-3 max-w-prose whitespace-pre-line text-sm text-muted-foreground">{project.description}</p>}
+      </header>
 
-      <Card>
-        <CardContent className="pt-6">
-          <StageTracker status={project.status} dates={stageDates} callout={project.is_callout} />
-        </CardContent>
-      </Card>
+      <section aria-label="Where your project is" data-card="" className="p-4 sm:p-5">
+        <StageTracker status={project.status} dates={stageDates} callout={project.is_callout} />
+      </section>
 
       <ClientQuotes project={project} onDecided={() => void refreshStatus()} />
       <FeatureGate feature="shipping"><ShipmentPanel project={project} forClient /></FeatureGate>
@@ -111,7 +108,7 @@ export default function ClientProjectView({ project, onStatusChange }: { project
           {invoices.length > 0 && (
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">Invoices</CardTitle>
+                <CardTitle>Invoices</CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="divide-y">
@@ -189,7 +186,7 @@ function RateProject({ projectId }: { projectId: string }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-2">
           <Star className="h-4 w-4" aria-hidden />
           Rate this project
         </CardTitle>

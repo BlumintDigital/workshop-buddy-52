@@ -136,6 +136,22 @@ export default function ProjectStageActions({ project, tasks, can, invoiceInHead
 
   if (!message && !primary && !hasMenu) return null;
 
+  // The card's one big line: the stage's next action, in a few words.
+  const tasksLeft = open.length === 1 ? "1 task left" : `${open.length} tasks left`;
+  const headline =
+    primary?.key === "sign_off"
+      ? primary.label
+      : ({
+          received: can.quote ? "Write the quote" : "Being assessed",
+          evaluation: can.quote ? "Write the quote" : "Being assessed",
+          quote: declined ? "Quote declined" : "Quote with the client",
+          pending: "Plan the work",
+          in_progress: open.length > 0 ? tasksLeft : tasks.length > 0 ? "Ready for quality check" : "No tasks yet",
+          review: "Quality check",
+          completed: "Book the hand-over",
+          shipped: "Handed over",
+        }[stage] ?? projectStatusLabel(stage));
+
   const onPrimary = () => {
     if (!primary) return;
     if (primary.key === "start_qc") void startQc();
@@ -144,23 +160,29 @@ export default function ProjectStageActions({ project, tasks, can, invoiceInHead
   };
 
   return (
-    <section aria-label="Next step" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary-soft px-4 py-3">
-      {message && <p className="min-w-[12rem] flex-1 text-sm">{message}</p>}
-      <div className="flex flex-wrap items-center gap-2">
+    // The page's one ink card. It is dark in both themes, so it takes the dark theme's tokens.
+    <section
+      aria-label="Next step"
+      className="dark rounded-3xl bg-ink p-5 text-ink-foreground [--border:144_7%_22%] [--muted-foreground:var(--ink-muted)] sm:p-6"
+    >
+      <p className="text-sm text-muted-foreground">What happens next</p>
+      <p className="mt-2 font-wide text-[28px] leading-tight sm:text-4xl">{headline}</p>
+      {message && <p className="mt-3 max-w-prose text-sm text-muted-foreground">{message}</p>}
+      <div className="mt-5 flex flex-wrap items-center gap-2">
         {primary &&
           (primary.key === "create_invoice" ? (
-            <Button size="sm" asChild>
+            <Button size="lg" asChild>
               <Link to={`/invoices/new?jobId=${project.id}`}>{primary.label}</Link>
             </Button>
           ) : (
-            <Button size="sm" disabled={busy} onClick={onPrimary}>
+            <Button size="lg" disabled={busy} onClick={onPrimary}>
               {primary.key === "pass_qc" && <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden />}
               {primary.label}
             </Button>
           ))}
         {/* Pass and send back are the two answers to a quality check, so both stay in view. */}
         {primary?.key === "pass_qc" && (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => setSendingBack(true)}>
+          <Button size="lg" variant="outline" disabled={busy} onClick={() => setSendingBack(true)}>
             <RotateCcw className="mr-1.5 h-4 w-4" aria-hidden />
             Send back for rework
           </Button>
@@ -168,7 +190,7 @@ export default function ProjectStageActions({ project, tasks, can, invoiceInHead
         {hasMenu && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="outline" className="px-2" aria-label="More project actions" disabled={busy}>
+              <Button size="icon" variant="outline" className="h-11 w-11" aria-label="More project actions" disabled={busy}>
                 <MoreHorizontal className="h-4 w-4" aria-hidden />
               </Button>
             </DropdownMenuTrigger>

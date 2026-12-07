@@ -1,50 +1,39 @@
-import { Check } from "lucide-react";
 import { clientStages } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 
+export type Stage = { key: string; label: string; statuses: string[] };
+
 /**
- * Where the project is, in the client's terms: the same stages as the status pill and the emails,
- * from "Received" to "Collected or delivered". A callout has no "Ready" step and ends at "Signed off".
- * A cancelled project shows a single line instead.
+ * Where the project is, as a strip of stage tiles like Today's "Where the work is": done stages carry a
+ * full brand bar, the current one is highlighted, the ones ahead are hatched. By default the stages are
+ * the client's (the same as the status pill and the emails, "Received" to "Collected or delivered"; a
+ * callout ends at "Signed off"); the team's page passes its own. A cancelled project shows one line.
  */
-export default function StageTracker({ status, dates, callout }: { status: string; dates?: Partial<Record<string, string>>; callout?: boolean }) {
+export default function StageTracker({ status, dates, callout, stages: given }: { status: string; dates?: Partial<Record<string, string>>; callout?: boolean; stages?: Stage[] }) {
   if (status === "cancelled") {
-    return <p className="rounded-md bg-secondary px-3 py-2 text-sm text-muted-foreground">This project was closed.</p>;
+    return <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">This project was closed.</p>;
   }
-  const stages = clientStages(callout);
+  const stages = given ?? clientStages(callout);
   const current = stages.findIndex((s) => s.statuses.includes(status));
 
   return (
-    <ol className={cn("grid grid-cols-1 gap-2 sm:gap-0", callout ? "sm:grid-cols-5" : "sm:grid-cols-6")} aria-label="Project progress">
+    <ol className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2" aria-label="Project progress">
       {stages.map((stage, i) => {
         const done = i < current || (i === current && stage.key === "shipped");
         const active = i === current && !done;
         return (
           <li
             key={stage.key}
-            className="relative flex items-center gap-3 sm:flex-col sm:gap-1.5 sm:text-center"
+            className={cn("flex min-w-0 flex-col gap-2 rounded-2xl px-3 pb-3 pt-2.5", active ? "bg-glow-panel text-glow-panel-foreground" : "bg-surface")}
             aria-current={active ? "step" : undefined}
           >
-            {i > 0 && (
-              <span
-                aria-hidden
-                className={cn("absolute right-1/2 top-3 hidden h-0.5 w-full sm:block", i <= current ? "bg-primary" : "bg-border")}
-              />
-            )}
-            <span
-              className={cn(
-                "relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold",
-                done && "border-primary bg-primary text-primary-foreground",
-                active && "border-primary bg-card text-primary",
-                !done && !active && "border-border bg-card text-muted-foreground",
-              )}
-            >
-              {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : i + 1}
-            </span>
-            <span className={cn("text-sm sm:text-xs", active ? "font-semibold text-foreground" : done ? "text-foreground" : "text-muted-foreground")}>
+            <span className={cn("text-[13px] leading-tight", active ? "font-semibold" : done ? "text-foreground" : "text-muted-foreground")}>
               {stage.label}
-              {dates?.[stage.key] && <span className="block text-xs text-muted-foreground">{dates[stage.key]}</span>}
+              {dates?.[stage.key] && <span className={cn("block text-xs", !active && "text-muted-foreground")}>{dates[stage.key]}</span>}
               <span className="sr-only">{done ? " (done)" : active ? " (current)" : ""}</span>
+            </span>
+            <span aria-hidden className="mt-auto block h-2 overflow-hidden rounded-full bg-hatch">
+              {(done || active) && <span className={cn("block h-full rounded-full", done ? "w-full bg-primary" : "w-1/2 bg-glow-panel-foreground")} />}
             </span>
           </li>
         );

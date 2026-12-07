@@ -134,7 +134,7 @@ export default function ProjectConversation({ project, clientName, teamIds = [] 
     return (
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Messages</CardTitle>
+          <CardTitle>Messages</CardTitle>
           <p className="text-sm text-muted-foreground">Questions about this project go straight to the workshop team.</p>
         </CardHeader>
         <CardContent>
@@ -148,11 +148,11 @@ export default function ProjectConversation({ project, clientName, teamIds = [] 
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-lg">Conversation</CardTitle>
+        <CardTitle>Conversation</CardTitle>
       </CardHeader>
       <CardContent>
         <Tabs value={tab} onValueChange={(v) => setTab(v as Channel)}>
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList>
             <TabsTrigger value="team" className="gap-1.5">
               <Lock className="h-3.5 w-3.5" aria-hidden />
               Team notes
@@ -218,7 +218,7 @@ function Thread({ notes, ownId, empty }: { notes: Note[]; ownId?: string; empty:
         return (
           <li key={n.id} className={cn("flex items-end gap-2", own && "flex-row-reverse")}>
             <Avatar className="mb-0.5 h-7 w-7 shrink-0">
-              <AvatarFallback className="bg-muted text-xs">{initials(n.author)}</AvatarFallback>
+              <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary">{initials(n.author)}</AvatarFallback>
             </Avatar>
             <div className={cn("flex max-w-[80%] flex-col gap-0.5", own && "items-end")}>
               <div className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", own && "flex-row-reverse")}>

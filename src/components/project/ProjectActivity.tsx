@@ -167,7 +167,7 @@ export default function ProjectActivity({ jobId, createdAt, refreshKey, callout 
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-2">
           <History className="h-4 w-4" aria-hidden />
           Activity
         </CardTitle>
