@@ -8,6 +8,8 @@ loadEnvFiles();
 // writes test data to production. `npm run test:e2e:prod` runs only the
 // read-only checks against the live app.
 const target = e2eTarget();
+// Set once in the main process (workers inherit it), so the teardown knows which rows this run made.
+process.env.E2E_RUN_START ??= new Date().toISOString();
 // E2E_PORT moves the local dev server off 8081 when another app is using it.
 const LOCAL_PORT = process.env.E2E_PORT ?? "8081";
 const LOCAL_URL = `http://localhost:${LOCAL_PORT}`;
@@ -38,14 +40,15 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
   },
   projects: [
-    { name: "setup", testMatch: /global\.setup\.ts/ },
+    { name: "setup", testMatch: /global\.setup\.ts/, teardown: "cleanup" },
+    { name: "cleanup", testMatch: /global\.teardown\.ts/, use: { browserName: "chromium", channel: "chrome" } },
     {
       name: "chromium",
       // channel: "chrome" uses the installed Google Chrome (GitHub's runners have it too), so no
       // Playwright browser download is required.
       use: { browserName: "chromium", channel: "chrome" },
       dependencies: ["setup"],
-      testIgnore: /global\.setup\.ts/,
+      testIgnore: /global\.(setup|teardown)\.ts/,
       // Production gets only the specs that don't create or change data.
       ...(target === "prod" ? { testMatch: /(auth|a11y)\.spec\.ts$/ } : {}),
       // Staging gets the smoke checks run after each release to it.
