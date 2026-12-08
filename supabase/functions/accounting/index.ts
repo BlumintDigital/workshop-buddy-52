@@ -125,6 +125,9 @@ serve(async (req) => {
     if (action === "disconnect") {
       await admin.from("accounting_connections").update({ status: "disconnected", active: false, last_error: null, updated_at: new Date().toISOString() }).eq("provider", provider.id);
       await admin.from("accounting_secrets").delete().eq("provider", provider.id);
+      // The test books live in that secrets row, so their links go with them (a reconnect
+      // starts again at INV-1001). Real systems keep their records, so their links stay.
+      if (provider.id === "test") await admin.from("accounting_links").delete().eq("provider", "test");
       // Pending work can't go anywhere now.
       await admin.from("accounting_queue").update({ status: "failed", last_error: "Disconnected", finished_at: new Date().toISOString() }).eq("provider", provider.id).in("status", ["queued", "running"]);
       return json({ disconnected: true });
