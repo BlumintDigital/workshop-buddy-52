@@ -1,6 +1,7 @@
-// Calls to the assistant edge function (supabase/functions/assistant).
+// Calls the deterministic assistant (live Supabase data + role-filtered user guide).
 
-import { supabase } from "@/integrations/supabase/client";
+import type { AppRole } from "@/hooks/useAuth";
+import { runDeterministicAssistant } from "@/lib/deterministicAssistant";
 
 export interface AssistantMessage {
   role: "user" | "assistant";
@@ -17,23 +18,27 @@ export interface AssistantDraft {
   message: string;
 }
 
-export async function askAssistant(messages: AssistantMessage[], page: string): Promise<{ answer: string; draft?: AssistantDraft }> {
-  const history = messages.filter((m) => !m.error).map(({ role, content }) => ({ role, content }));
-  const { data, error } = await supabase.functions.invoke("assistant", { body: { messages: history, page } });
-  if (error) {
-    // Non-2xx: the function's own message is in the response body.
-    let message = "The assistant couldn't answer just now. Try again shortly.";
-    const ctx = (error as { context?: Response }).context;
-    if (ctx && typeof ctx.json === "function") {
-      try {
-        message = (await ctx.json())?.error ?? message;
-      } catch {
-        /* keep the generic message */
-      }
-    }
-    throw new Error(message);
+export interface AskAssistantContext {
+  userId: string;
+  role: AppRole;
+  currency: string;
+  workshopName: string;
+  features: Partial<Record<string, boolean>>;
+}
+
+export async function askAssistant(
+  messages: AssistantMessage[],
+  page: string,
+  ctx?: AskAssistantContext,
+): Promise<{ answer: string; draft?: AssistantDraft }> {
+  const lastUser = [...messages].reverse().find((m) => m.role === "user" && !m.error);
+  if (!lastUser) {
+    return { answer: "Ask a question about your projects, invoices, bookings, stock, or how to do something." };
   }
-  return data as { answer: string; draft?: AssistantDraft };
+  if (!ctx) {
+    return { answer: "Sign in to ask about your workshop records." };
+  }
+  return runDeterministicAssistant(lastUser.content, { ...ctx, page });
 }
 
 export type InlinePart = { kind: "text" | "bold"; text: string } | { kind: "link"; text: string; href: string };

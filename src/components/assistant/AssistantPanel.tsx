@@ -6,7 +6,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth, type AppRole } from "@/hooks/useAuth";
-import { useFeature } from "@/hooks/useFeatureFlags";
+import { useCurrency } from "@/hooks/useCurrency";
+import { useFeature, useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { useWorkshopSettings } from "@/hooks/useWorkshopSettings";
 import { askAssistant, inlineParts, type AssistantMessage } from "@/lib/assistant";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,8 @@ function save(userId: string | undefined, messages: AssistantMessage[]) {
  */
 export function AssistantPanel() {
   const enabled = useFeature("assistant");
+  const { flags } = useFeatureFlags();
+  const { currency } = useCurrency();
   const { user, role } = useAuth();
   const { data: workshop } = useWorkshopSettings();
   const { pathname } = useLocation();
@@ -72,7 +75,13 @@ export function AssistantPanel() {
     setText("");
     setBusy(true);
     try {
-      const reply = await askAssistant(next, pathname);
+      const reply = await askAssistant(next, pathname, {
+        userId: user.id,
+        role,
+        currency,
+        workshopName: name,
+        features: flags,
+      });
       setMessages((m) => [...m, { role: "assistant", content: reply.answer, draft: reply.draft }]);
     } catch (e) {
       setMessages((m) => [...m, { role: "assistant", content: (e as Error).message, error: true }]);
@@ -198,7 +207,7 @@ export function AssistantPanel() {
               </Button>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span>AI answers can be wrong. Check anything important on the page.</span>
+              <span>Live answers from your workshop records and user guide.</span>
               {messages.length > 0 && (
                 <button type="button" className="inline-flex shrink-0 items-center gap-1 hover:text-foreground" onClick={() => setMessages([])}>
                   <RotateCcw className="h-3 w-3" aria-hidden /> New chat
