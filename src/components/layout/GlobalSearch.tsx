@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Briefcase, FileText, Inbox, Search, UserCheck } from "lucide-react";
+import { Briefcase, Cog, FileText, Inbox, Search, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -9,26 +9,35 @@ import { useAuth, type AppRole } from "@/hooks/useAuth";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { projectPath, projectSearchFilter, projectStatusLabel } from "@/lib/projects";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useIndustry } from "@/lib/industry";
+
 import { NAV_GROUPS, isItemEnabled, navKey } from "@/lib/navigation";
 
 type Result = { id: string; label: string; detail?: string; to: string };
-type Results = { jobs: Result[]; invoices: Result[]; requests: Result[]; clients: Result[] };
+type Results = { jobs: Result[]; assets: Result[]; invoices: Result[]; requests: Result[]; clients: Result[] };
 
-const EMPTY: Results = { jobs: [], invoices: [], requests: [], clients: [] };
+const EMPTY: Results = { jobs: [], assets: [], invoices: [], requests: [], clients: [] };
 
 /** PostgREST `ilike` pattern with the user's wildcards and filter syntax neutralised. */
 function likePattern(q: string) {
   return `%${q.replace(/[%_,()*]/g, " ").trim()}%`;
 }
 
-async function search(q: string, role: AppRole): Promise<Results> {
+async function search(q: string, role: AppRole, assetsEnabled: boolean): Promise<Results> {
   const pattern = likePattern(q);
   const privileged = role === "admin" || role === "manager";
   const requestsUrl = role === "client" ? "/client/projects" : "/reception?tab=requests";
 
-  const [jobs, invoices, requests, clients] = await Promise.all([
+  const [jobs, assets, invoices, requests, clients] = await Promise.all([
     projectSearchFilter(q)
       ? supabase.from("jobs").select("id, ref, title, status").or(projectSearchFilter(q)!).order("created_at", { ascending: false }).limit(5)
+      : Promise.resolve({ data: [] as any[] }),
+    assetsEnabled
+      ? supabase
+          .from("assets")
+          .select("id, name, serial_number, registration")
+          .or(`name.ilike.${pattern},serial_number.ilike.${pattern},registration.ilike.${pattern}`)
+          .limit(5)
       : Promise.resolve({ data: [] as any[] }),
     role === "staff"
       ? Promise.resolve({ data: [] as any[] })
@@ -36,7 +45,7 @@ async function search(q: string, role: AppRole): Promise<Results> {
     role === "staff"
       ? Promise.resolve({ data: [] as any[] })
       : supabase.from("client_requests").select("id, title, status").ilike("title", pattern).limit(5),
-    role === "admin"
+    privileged
       ? supabase
           .from("profiles")
           .select("id, full_name, company_name")
@@ -48,6 +57,12 @@ async function search(q: string, role: AppRole): Promise<Results> {
   const status = (s: string) => s.replace(/_/g, " ");
   return {
     jobs: ((jobs.data || []) as any[]).map((j) => ({ id: j.id, label: `${j.ref} · ${j.title}`, detail: projectStatusLabel(j.status), to: projectPath(j.id) })),
+    assets: ((assets.data || []) as any[]).map((a) => ({
+      id: a.id,
+      label: a.name || a.registration || a.serial_number || "Asset",
+      detail: [a.registration, a.serial_number].filter(Boolean).join(" · ") || undefined,
+      to: `/assets/${a.id}`,
+    })),
     invoices: ((invoices.data || []) as any[]).map((i) => ({
       id: i.id,
       label: i.invoice_number || "Invoice",
@@ -71,6 +86,8 @@ export function GlobalSearch() {
   const { role } = useAuth();
   const { flags } = useFeatureFlags();
   const { has, isFieldWorker } = usePermissions();
+  const industry = useIndustry();
+  const assetsEnabled = !!flags.assets;
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -105,7 +122,7 @@ export function GlobalSearch() {
     let cancelled = false;
     setLoading(true);
     const timer = setTimeout(() => {
-      search(q, role)
+      search(q, role, assetsEnabled)
         .then((r) => !cancelled && setResults(r))
         .catch(() => !cancelled && setResults(EMPTY))
         .finally(() => !cancelled && setLoading(false));
@@ -114,7 +131,7 @@ export function GlobalSearch() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, role]);
+  }, [query, role, assetsEnabled]);
 
   const pages = useMemo(() => {
     if (!role) return [];
@@ -132,6 +149,7 @@ export function GlobalSearch() {
 
   const groups: { heading: string; icon: typeof Briefcase; items: Result[] }[] = [
     { heading: "Projects", icon: Briefcase, items: results.jobs },
+    { heading: industry.asset.navLabel, icon: Cog, items: results.assets },
     { heading: "Invoices", icon: FileText, items: results.invoices },
     { heading: "Requests", icon: Inbox, items: results.requests },
     { heading: "People", icon: UserCheck, items: results.clients },
@@ -155,7 +173,7 @@ export function GlobalSearch() {
         <DialogContent className="top-[15%] translate-y-0 overflow-hidden p-0 sm:max-w-lg">
           <DialogTitle className="sr-only">Search</DialogTitle>
           <Command shouldFilter={false} className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:min-h-[44px]">
-            <CommandInput value={query} onValueChange={setQuery} placeholder="Search projects by ID or title, invoices, requests or pages…" />
+            <CommandInput value={query} onValueChange={setQuery} placeholder="Search projects, machines, invoices, requests or people…" />
             <CommandList className="max-h-[60vh]">
               {!hasResults && (
                 <CommandEmpty>{loading ? "Searching…" : query.trim().length < 2 ? "Type at least 2 letters." : `No matches for "${query.trim()}".`}</CommandEmpty>

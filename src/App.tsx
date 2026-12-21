@@ -52,8 +52,6 @@ const PrintPage = lazy(() => import("@/pages/PrintPage"));
 
 // Manager pages
 const ManagerDashboard = lazy(() => import("@/pages/manager/ManagerDashboard"));
-const ManagerJobs = lazy(() => import("@/pages/manager/ManagerJobs"));
-const ManagerInvoices = lazy(() => import("@/pages/manager/ManagerInvoices"));
 
 // Staff pages
 const StaffDashboard = lazy(() => import("@/pages/staff/StaffDashboard"));
@@ -176,8 +174,8 @@ function AppRoutes() {
 
         {/* Manager routes */}
         <Route path="/manager/dashboard" element={<ProtectedRoute allowedRoles={["manager"]}><ManagerDashboard /></ProtectedRoute>} />
-        <Route path="/manager/projects" element={<ProtectedRoute allowedRoles={["manager"]}><ManagerJobs /></ProtectedRoute>} />
-        <Route path="/manager/invoices" element={<ProtectedRoute allowedRoles={["manager"]}><ManagerInvoices /></ProtectedRoute>} />
+        <Route path="/manager/projects" element={<ProtectedRoute allowedRoles={["manager"]}><AdminJobs /></ProtectedRoute>} />
+        <Route path="/manager/invoices" element={<ProtectedRoute allowedRoles={["manager"]}><AdminInvoices /></ProtectedRoute>} />
 
         {/* Staff routes */}
         <Route path="/staff/dashboard" element={<ProtectedRoute allowedRoles={["staff"]}><StaffDashboard /></ProtectedRoute>} />

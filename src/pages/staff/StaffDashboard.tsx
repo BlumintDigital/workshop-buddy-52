@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, CheckCircle2, Clock, MoonStar, X, FolderOpen, Package, Pause, Play, Plus } from "lucide-react";
+import { Camera, CheckCircle2, Clock, MessageSquare, MoonStar, X, FolderOpen, Package, Pause, Play, Plus } from "lucide-react";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { StatusPill, JobStatusPill } from "@/components/dashboard/StatusPill";
@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { QuickHandoff, type Task } from "@/components/project/ProjectTasks";
 import { uploadProjectFile } from "@/lib/attachments";
 import { RequestDialog } from "@/components/project/ProjectParts";
+import { TaskNotesDialog } from "@/components/quick/TaskNotesDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useFeature } from "@/hooks/useFeatureFlags";
@@ -583,6 +584,7 @@ export function TaskInHand({
   const working = task.status === "in_progress";
   const photoInput = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const meter = loggedHours != null && !!task.estimated_hours;
 
   const addPhotos = async (files: FileList | null) => {
@@ -671,7 +673,7 @@ export function TaskInHand({
         )}
       </div>
 
-      <div className={cn("grid gap-2", working ? "grid-cols-3" : "grid-cols-2")}>
+      <div className={cn("grid gap-2", working ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
         <input
           ref={photoInput}
           type="file"
@@ -687,6 +689,10 @@ export function TaskInHand({
           <Camera aria-hidden />
           {adding ? "Adding…" : "Add photo"}
         </Button>
+        <Button variant="ghost" className={cn("h-16 flex-col gap-1 rounded-2xl px-1 text-sm [&_svg]:size-5", INK_BUTTON)} onClick={() => setNotesOpen(true)}>
+          <MessageSquare aria-hidden />
+          Notes & files
+        </Button>
         <Button variant="ghost" className={cn("h-16 flex-col gap-1 rounded-2xl px-1 text-sm [&_svg]:size-5", INK_BUTTON)} onClick={onRequestPart}>
           <Package aria-hidden />
           {partLabel}
@@ -700,6 +706,7 @@ export function TaskInHand({
           </Button>
         )}
       </div>
+      {notesOpen && <TaskNotesDialog task={task} onClose={() => setNotesOpen(false)} />}
     </section>
   );
 }

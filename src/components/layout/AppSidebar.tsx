@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { resolveLogoUrl, useDefaultLogoOnError } from "@/lib/branding";
 import { isItemActive, navKey, visibleNav, type NavGroup, type NavItem } from "@/lib/navigation";
+import { initials as getInitials } from "@/lib/profileNames";
 import { cn } from "@/lib/utils";
 
 const COLLAPSE_KEY = "nav-collapsed-groups";
@@ -108,7 +109,7 @@ export function AppSidebar() {
     }
   };
 
-  const initials = (profile?.full_name || "U").split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
+  const initials = getInitials(profile?.full_name || "U");
 
   const handleSignOut = async () => {
     await signOut();

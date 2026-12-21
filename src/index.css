@@ -199,6 +199,13 @@
   .bg-hatch {
     background-image: repeating-linear-gradient(135deg, hsl(var(--hatch)) 0 1.5px, transparent 1.5px 7px);
   }
+  /* Translucent tile surfaces inside ink and glow hero panels (consistent in light and dark themes). */
+  .tile-ink {
+    @apply bg-white/[0.06] hover:bg-white/[0.12];
+  }
+  .tile-glow {
+    @apply bg-white/45 hover:bg-white/70 dark:bg-white/5 dark:hover:bg-white/10;
+  }
   .tabular-nums {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";

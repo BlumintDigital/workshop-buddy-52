@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
 import DashboardLayout from "@/components/layout/DashboardLayout";
+import { PersonAvatar as Avatar } from "@/components/PersonAvatar";
 import { CardError } from "@/components/dashboard/CardError";
 import { JobStatusPill, StatusPill } from "@/components/dashboard/StatusPill";
 import { EmptyState } from "@/components/list/EmptyState";
@@ -66,29 +67,6 @@ import { elapsedMs, formatMinutes } from "@/lib/timer";
 import { cn } from "@/lib/utils";
 
 const hours = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
-}
-
-/** Initials in a circle; a dashed empty circle means nobody. */
-function Avatar({ name, size = "md", title }: { name: string | null; size?: "sm" | "md" | "lg"; title?: string }) {
-  const box = size === "sm" ? "h-6 w-6 text-xs" : size === "lg" ? "h-10 w-10 text-sm" : "h-8 w-8 text-xs";
-  return (
-    <span
-      aria-hidden
-      title={title}
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-full font-semibold",
-        box,
-        name ? "bg-primary-soft text-primary" : "border-[1.5px] border-dashed border-muted-foreground text-muted-foreground",
-      )}
-    >
-      {name ? initials(name) : "?"}
-    </span>
-  );
-}
 
 const TONE_BAR = { ok: "bg-success", warn: "bg-warning", over: "bg-destructive" } as const;
 const STRIPES = "repeating-linear-gradient(45deg, #000 0 3px, transparent 3px 6px)";

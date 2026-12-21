@@ -77,6 +77,7 @@ export default function Reception() {
   const [requests, setRequests] = useState<Request[]>([]);
   const [recent, setRecent] = useState<Recent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [prefill, setPrefill] = useState<IntakePrefill | undefined>();
   const [formKey, setFormKey] = useState(0);
   const [declining, setDeclining] = useState<Request | null>(null);
@@ -85,6 +86,7 @@ export default function Reception() {
   const today = localISODate();
 
   const load = useCallback(async () => {
+    setLoadError(null);
     const since = new Date(Date.now() - 7 * 86400000).toISOString();
     const [c, r, j, b] = await Promise.all([
       supabase.rpc("reception_clients"),
@@ -96,6 +98,9 @@ export default function Reception() {
         .or(`appointment_date.gte.${localISODate()},request_id.not.is.null`).is("job_id", null).neq("status", "cancelled")
         .order("appointment_date").order("appointment_time").limit(200),
     ]);
+    if (c.error || r.error || j.error || b.error) {
+      setLoadError("Couldn't load the front desk data. Check your connection and try again.");
+    }
     setClients((c.data ?? []) as ReceptionClient[]);
     setRequests((r.data ?? []) as Request[]);
     setRecent((j.data ?? []) as Recent[]);
@@ -192,6 +197,15 @@ export default function Reception() {
           subtitle="Log machines as they arrive and handle requests from the client portal."
           actions={<NewCalloutDialog clients={clients} personFirst={personFirst} />}
         />
+
+        {loadError && (
+          <div role="alert" data-card="" className="flex flex-wrap items-center justify-between gap-3 border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive">
+            <span>{loadError}</span>
+            <Button size="sm" variant="outline" onClick={() => void load()}>
+              Try again
+            </Button>
+          </div>
+        )}
 
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>

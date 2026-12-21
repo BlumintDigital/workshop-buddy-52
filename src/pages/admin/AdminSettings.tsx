@@ -20,9 +20,11 @@ import { toast } from "sonner";
 import { Bell, Building2, Database, Trash2, Loader2, Upload, ImageIcon, X, Users, AlertTriangle, Lock, Mail, Palette, Receipt, Send, Download, Plug } from "lucide-react";
 import IntegrationsPanel from "@/components/settings/IntegrationsPanel";
 import HandoverPaymentSetting from "@/components/settings/HandoverPaymentSetting";
-import TimerClosingTimeSetting from "@/components/settings/TimerClosingTimeSetting";
-import QualityCheckSetting from "@/components/settings/QualityCheckSetting";
-import AutomaticReminders from "@/components/settings/AutomaticReminders";
+import { GeneralTab } from "./settings/GeneralTab";
+import { NotificationsTab } from "./settings/NotificationsTab";
+import { EmailTab } from "./settings/EmailTab";
+import { DataTab } from "./settings/DataTab";
+import { SectionHeading } from "./settings/SectionHeading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
@@ -683,103 +685,18 @@ export default function AdminSettings() {
 
           <div className="min-w-0">
           <TabsContent value="general" className="mt-0">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-              <div className="space-y-4 lg:col-span-2 min-w-0">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>General</CardTitle>
-                    <CardDescription>Basic workshop information</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div>
-                      <Label htmlFor="workshop_name">Workshop Name</Label>
-                      <Input id="workshop_name" value={settings.workshop_name} onChange={(e) => set("workshop_name", e.target.value)} placeholder="My Workshop" className="mt-1" />
-                    </div>
-                    <div>
-                      <Label htmlFor="industry">Type of workshop</Label>
-                      {enabledIndustries.length > 1 ? (
-                        <Select value={settings.industry} onValueChange={(v) => set("industry", v)}>
-                          <SelectTrigger id="industry" className="mt-1"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {INDUSTRY_KEYS.filter((k) => enabledIndustries.includes(k)).map((k) => <SelectItem key={k} value={k}>{INDUSTRIES[k].label}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <p id="industry" className="mt-1 rounded-xl bg-surface px-3 py-2 text-sm">{INDUSTRIES[settings.industry as keyof typeof INDUSTRIES]?.label ?? settings.industry}</p>
-                      )}
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {INDUSTRIES[settings.industry as keyof typeof INDUSTRIES]?.description} Sets the wording and the reception form for everyone.{" "}
-                        {enabledIndustries.length > 1
-                          ? "Switch between the types included in your plan."
-                          : "To add another type (for example vehicles as well as machines), contact Shoplane."}
-                      </p>
-                    </div>
-                    <div>
-                      <Label htmlFor="contact_email">Contact Email</Label>
-                      <Input id="contact_email" type="email" value={settings.contact_email} onChange={(e) => set("contact_email", e.target.value)} placeholder="contact@workshop.com" className="mt-1" />
-                    </div>
-                    <div>
-                      <Label htmlFor="phone">Phone</Label>
-                      <Input id="phone" value={settings.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+1 (555) 000-0000" className="mt-1" />
-                    </div>
-                    <div>
-                      <Label htmlFor="address">Address</Label>
-                      <AddressInput id="address" value={settings.address} onChange={(v) => set("address", v)} className="mt-1" />
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Onboarding</CardTitle>
-                    <CardDescription>Bring back your admin setup checklist on the dashboard</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Button type="button" variant="outline" onClick={handleResetOnboarding} disabled={onboardingUpdating}>
-                      {onboardingUpdating ? "Resetting..." : "Reset onboarding checklist"}
-                    </Button>
-                  </CardContent>
-                </Card>
-              </div>
-
-              <aside className="space-y-4 lg:sticky lg:top-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Where this appears</CardTitle>
-                    <CardDescription>How general info is used across the app</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-2 text-sm text-muted-foreground">
-                    <p>• <span className="text-foreground font-medium">Workshop name</span> is shown in the header, emails and invoice PDFs.</p>
-                    <p>• <span className="text-foreground font-medium">Contact email & phone</span> appear on invoices and client communications.</p>
-                    <p>• <span className="text-foreground font-medium">Address</span> is used as the footer on printed documents.</p>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Tips</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2 text-sm text-muted-foreground">
-                    <p>• Use a contact email your team actually monitors.</p>
-                    <p>• Configure the sender domain in the Email tab so messages don't land in spam.</p>
-                    <p>• Brand colors and the logo live under the Branding tab.</p>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Quick links</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2 text-sm">
-                    <button type="button" onClick={() => setActiveTab("branding")} className="block text-left text-primary hover:underline">→ Customize branding & logo</button>
-                    <button type="button" onClick={() => setActiveTab("email")} className="block text-left text-primary hover:underline">→ Set up email delivery</button>
-                    <button type="button" onClick={() => setActiveTab("notifications")} className="block text-left text-primary hover:underline">→ Manage notifications</button>
-                    <button type="button" onClick={() => setActiveTab("data")} className="block text-left text-primary hover:underline">→ Data & backup tools</button>
-                  </CardContent>
-                </Card>
-              </aside>
-            </div>
-            <TimerClosingTimeSetting />
-            <QualityCheckSetting />
+            <GeneralTab
+              workshopName={settings.workshop_name}
+              industry={settings.industry}
+              enabledIndustries={enabledIndustries}
+              contactEmail={settings.contact_email}
+              phone={settings.phone}
+              address={settings.address}
+              onboardingUpdating={onboardingUpdating}
+              onChange={(key, value) => set(key, value)}
+              onResetOnboarding={handleResetOnboarding}
+              onSelectTab={setActiveTab}
+            />
           </TabsContent>
 
 
@@ -934,36 +851,14 @@ export default function AdminSettings() {
           </TabsContent>
 
           <TabsContent value="notifications" className="mt-0 max-w-3xl">
-            <Card>
-              <CardHeader>
-                <CardTitle>In-app Notifications</CardTitle>
-                <CardDescription>Choose which events create in-app notifications</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">Project status changes</p>
-                    <p className="text-xs text-muted-foreground">Notify client and staff when a project status changes</p>
-                  </div>
-                  <Switch checked={settings.notify_job_status} onCheckedChange={(v) => set("notify_job_status", v)} />
-                </div>
-                {appointmentsEnabled && <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">New appointments</p>
-                    <p className="text-xs text-muted-foreground">Notify admin when a client books an appointment</p>
-                  </div>
-                  <Switch checked={settings.notify_new_appointment} onCheckedChange={(v) => set("notify_new_appointment", v)} />
-                </div>}
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">Low inventory alerts</p>
-                    <p className="text-xs text-muted-foreground">Notify admin when stock falls below minimum</p>
-                  </div>
-                  <Switch checked={settings.notify_low_inventory} onCheckedChange={(v) => set("notify_low_inventory", v)} />
-                </div>
-              </CardContent>
-            </Card>
-            <AutomaticReminders emailOn={loading || settings.email_notifications_enabled} />
+            <NotificationsTab
+              notifyJobStatus={settings.notify_job_status}
+              notifyNewAppointment={settings.notify_new_appointment}
+              notifyLowInventory={settings.notify_low_inventory}
+              appointmentsEnabled={appointmentsEnabled}
+              emailOn={loading || settings.email_notifications_enabled}
+              onChange={(key, value) => set(key, value)}
+            />
           </TabsContent>
 
           <TabsContent value="branding" className="mt-0 max-w-3xl space-y-4">
@@ -976,8 +871,14 @@ export default function AdminSettings() {
                 <div className="relative inline-block rounded-lg overflow-hidden border">
                   <img src={resolveLogoUrl(settings.logo_url)} alt="Workshop logo" className="w-24 h-24 object-contain" onError={useDefaultLogoOnError} />
                   {customLogoUrl && (
-                    <Button size="icon" variant="destructive" className="absolute top-1 right-1 h-6 w-6" onClick={handleRemoveLogo}>
-                      <X className="h-3 w-3" />
+                    <Button
+                      size="icon"
+                      variant="destructive"
+                      aria-label="Remove workshop logo"
+                      className="absolute right-1 top-1 h-8 w-8 after:absolute after:-inset-1.5 after:content-['']"
+                      onClick={handleRemoveLogo}
+                    >
+                      <X className="h-4 w-4" aria-hidden />
                     </Button>
                   )}
                 </div>
@@ -999,8 +900,14 @@ export default function AdminSettings() {
                 {settings.login_image_url ? (
                   <div className="relative rounded-lg overflow-hidden border">
                     <img src={settings.login_image_url} alt="Login hero" className="w-full h-48 object-cover" />
-                    <Button size="icon" variant="destructive" className="absolute top-2 right-2 h-7 w-7" onClick={handleRemoveLoginImage}>
-                      <X className="h-4 w-4" />
+                    <Button
+                      size="icon"
+                      variant="destructive"
+                      aria-label="Remove login page image"
+                      className="absolute right-2 top-2 h-9 w-9 after:absolute after:-inset-1 after:content-['']"
+                      onClick={handleRemoveLoginImage}
+                    >
+                      <X className="h-4 w-4" aria-hidden />
                     </Button>
                   </div>
                 ) : (
@@ -1112,49 +1019,15 @@ export default function AdminSettings() {
           </TabsContent>
 
           <TabsContent value="email" className="mt-0 max-w-3xl space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Email Notifications</CardTitle>
-                <CardDescription>Send emails for key events via Resend. Requires a Resend API key configured as a Supabase secret.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">Enable email notifications</p>
-                    <p className="text-xs text-muted-foreground">Send emails for project updates, quotes and appointments</p>
-                  </div>
-                  <Switch checked={settings.email_notifications_enabled} onCheckedChange={(v) => set("email_notifications_enabled", v)} />
-                </div>
-                <div>
-                  <Label htmlFor="from_email">From Email Address</Label>
-                  <Input id="from_email" type="email" value={settings.from_email} onChange={(e) => set("from_email", e.target.value)} placeholder="noreply@yourworkshop.com" className="mt-1" disabled={!settings.email_notifications_enabled} />
-                  <p className="text-xs text-muted-foreground mt-1">Must be a verified sender domain in Resend</p>
-                </div>
-                <div>
-                  <Label htmlFor="super_admin_email">Platform Support Email</Label>
-                  <Input id="super_admin_email" type="email" value={settings.super_admin_email} onChange={(e) => set("super_admin_email", e.target.value)} placeholder="admin@example.com" className="mt-1" />
-                  <p className="text-xs text-muted-foreground mt-1">Issue reports from users will be sent to this address</p>
-                </div>
-                <div className="pt-2 border-t space-y-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleTestEmail}
-                    disabled={testingEmail}
-                    className="gap-2"
-                  >
-                    {testingEmail ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                    {testingEmail ? "Sending..." : "Send Test Email"}
-                  </Button>
-                  {emailTestResult && (
-                    <Alert variant={emailTestResult.ok ? "default" : "destructive"}>
-                      <AlertDescription className="text-xs">{emailTestResult.message}</AlertDescription>
-                    </Alert>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+            <EmailTab
+              enabled={settings.email_notifications_enabled}
+              fromEmail={settings.from_email}
+              superAdminEmail={settings.super_admin_email}
+              testingEmail={testingEmail}
+              emailTestResult={emailTestResult}
+              onChange={(key, value) => set(key, value)}
+              onTestEmail={handleTestEmail}
+            />
           </TabsContent>
 
           <TabsContent value="integrations" className="mt-0 max-w-4xl space-y-4">
@@ -1165,166 +1038,34 @@ export default function AdminSettings() {
           </TabsContent>
 
           <TabsContent value="data" className="mt-0 max-w-3xl space-y-4">
-            <SectionHeading title="Demo and testing" description="Only shown where demo tools are enabled." />
-            {canSetupDemoUsers && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" />Setup Demo Users</CardTitle>
-                <CardDescription>Create or reset one demo account for each role so the one-click demo page can sign in.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button onClick={handleSetupDemo} disabled={settingUpDemo} variant="outline">
-                  {settingUpDemo ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Setting up...</> : <><Users className="mr-2 h-4 w-4" />Setup Demo Users</>}
-                </Button>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Existing demo passwords and roles are reset to match the credentials used by <span className="font-mono">/demo</span>.
-                </p>
-              </CardContent>
-            </Card>
-            )}
-            {canGenerateSampleData && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Database className="h-5 w-5" />Generate Sample Data</CardTitle>
-                <CardDescription>Populate the database with realistic sample data for testing.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button onClick={handleSeedData} disabled={seeding}>
-                  {seeding ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Generating...</> : <><Database className="mr-2 h-4 w-4" />Generate Sample Data</>}
-                </Button>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Creates ~50+ records across all tables.
-                </p>
-              </CardContent>
-            </Card>
-            )}
-            {canBackupRestore && (
-            <>
-            <SectionHeading title="Backups" description="Keep a copy of your data somewhere safe, and restore it if something goes wrong." />
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Download className="h-5 w-5" />Create Backup</CardTitle>
-                <CardDescription>Export all workshop data to a JSON file you can store securely and restore later.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button onClick={handleBackup} disabled={backing} variant="outline">
-                  {backing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating backup...</> : <><Download className="mr-2 h-4 w-4" />Download Backup</>}
-                </Button>
-                <p className="text-xs text-muted-foreground mt-2">Includes projects, requests, quotes, tasks, time, stock, purchasing, shipping, invoices, teams and access, and settings. Rate limited to 5 per hour.</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Upload className="h-5 w-5" />Restore from Backup</CardTitle>
-                <CardDescription>Overwrite current data with a previously downloaded backup file. It is all or nothing: if the file doesn't fit this workshop, nothing changes.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <input
-                  ref={backupFileInputRef}
-                  type="file"
-                  accept=".json"
-                  className="hidden"
-                  onChange={handleRestoreFileChange}
-                />
-                <div className="flex items-center gap-3">
-                  <Button variant="outline" onClick={() => backupFileInputRef.current?.click()} disabled={restoring}>
-                    <Upload className="mr-2 h-4 w-4" />Choose Backup File
-                  </Button>
-                  {restoreFile && <span className="text-sm text-muted-foreground">{restoreFile.name}</span>}
-                </div>
-                {restoreFile && (
-                  <Dialog open={restoreDialogOpen} onOpenChange={(open) => { setRestoreDialogOpen(open); if (!open) setRestoreConfirmText(""); }}>
-                    <DialogTrigger asChild>
-                      <Button variant="destructive" disabled={restoring}>
-                        {restoring ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Restoring...</> : "Restore"}
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle className="text-destructive">Restore from Backup</DialogTitle>
-                        <DialogDescription>
-                          This will overwrite <strong>all current business data</strong> with the contents of <strong>{restoreFile.name}</strong>. User accounts are preserved. This action cannot be undone.
-                        </DialogDescription>
-                      </DialogHeader>
-                      <div className="space-y-2">
-                        <Label htmlFor="f-type-restore-to-confirm">Type <span className="font-mono font-bold">RESTORE</span> to confirm</Label>
-                        <Input id="f-type-restore-to-confirm" value={restoreConfirmText} onChange={(e) => setRestoreConfirmText(e.target.value)} placeholder="RESTORE" />
-                      </div>
-                      <DialogFooter>
-                        <Button variant="outline" onClick={() => { setRestoreDialogOpen(false); setRestoreConfirmText(""); }}>Cancel</Button>
-                        <Button variant="destructive" disabled={restoreConfirmText !== "RESTORE" || restoring} onClick={handleRestore}>
-                          Confirm Restore
-                        </Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-                )}
-                <p className="text-xs text-muted-foreground">Only backups from this application are accepted. The file checksum is verified before any data is changed.</p>
-              </CardContent>
-            </Card>
-            </>
-            )}
-            <SectionHeading title="Danger zone" description="These permanently delete data. Take a backup first." danger />
-            <Card className="border-destructive/50">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-destructive"><Trash2 className="h-5 w-5" />Delete All Data</CardTitle>
-                <CardDescription>Remove all projects, stock and billing data. User accounts, teams and access, and settings are kept.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" disabled={deleting}>
-                      {deleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Deleting...</> : <><Trash2 className="mr-2 h-4 w-4" />Delete All Data</>}
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                      <AlertDialogDescription>This will permanently delete all projects and requests with their quotes, tasks, time and shipments; stock items, suppliers and purchase orders; invoices; appointments; and notifications. Project IDs start again from 001. This action cannot be undone.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleDeleteData} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Yes, delete everything</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-                <p className="text-xs text-muted-foreground mt-2">This action is irreversible.</p>
-              </CardContent>
-            </Card>
-            <Card className="border-destructive bg-destructive/5">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-destructive"><AlertTriangle className="h-5 w-5" />Factory Reset</CardTitle>
-                <CardDescription>Completely wipe this environment — deletes <strong>all data AND all user accounts</strong> except yours. Use this to start fresh.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Dialog open={resetDialogOpen} onOpenChange={(open) => { setResetDialogOpen(open); if (!open) setResetConfirmText(""); }}>
-                  <DialogTrigger asChild>
-                    <Button variant="destructive" disabled={resetting}>
-                      {resetting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Resetting...</> : <><AlertTriangle className="mr-2 h-4 w-4" />Factory Reset</>}
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle className="text-destructive">⚠️ Factory Reset</DialogTitle>
-                      <DialogDescription>
-                        This will permanently delete <strong>all business data</strong>, <strong>all user accounts</strong> (except yours), <strong>all activity logs</strong>, <strong>all teams and access</strong>, and <strong>reset all settings to defaults</strong>. This action cannot be undone.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-2">
-                      <Label htmlFor="f-type-reset-to-confirm">Type <span className="font-mono font-bold">RESET</span> to confirm</Label>
-                      <Input id="f-type-reset-to-confirm" value={resetConfirmText} onChange={(e) => setResetConfirmText(e.target.value)} placeholder="RESET" />
-                    </div>
-                    <DialogFooter>
-                      <Button variant="outline" onClick={() => { setResetDialogOpen(false); setResetConfirmText(""); }}>Cancel</Button>
-                      <Button variant="destructive" disabled={resetConfirmText !== "RESET" || resetting} onClick={handleFactoryReset}>
-                        {resetting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Resetting...</> : "Confirm Factory Reset"}
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-                <p className="text-xs text-muted-foreground mt-2">Your admin account will be preserved. Everything else will be deleted.</p>
-              </CardContent>
-            </Card>
+            <DataTab
+              canSetupDemoUsers={canSetupDemoUsers}
+              canGenerateSampleData={canGenerateSampleData}
+              canBackupRestore={canBackupRestore}
+              settingUpDemo={settingUpDemo}
+              seeding={seeding}
+              backing={backing}
+              restoring={restoring}
+              deleting={deleting}
+              resetting={resetting}
+              restoreFile={restoreFile}
+              restoreDialogOpen={restoreDialogOpen}
+              restoreConfirmText={restoreConfirmText}
+              resetDialogOpen={resetDialogOpen}
+              resetConfirmText={resetConfirmText}
+              backupFileInputRef={backupFileInputRef}
+              onSetupDemo={handleSetupDemo}
+              onSeedData={handleSeedData}
+              onBackup={handleBackup}
+              onRestoreFileChange={handleRestoreFileChange}
+              onRestoreDialogOpenChange={(open) => { setRestoreDialogOpen(open); if (!open) setRestoreConfirmText(""); }}
+              onRestoreConfirmTextChange={setRestoreConfirmText}
+              onRestore={handleRestore}
+              onDeleteData={handleDeleteData}
+              onResetDialogOpenChange={(open) => { setResetDialogOpen(open); if (!open) setResetConfirmText(""); }}
+              onResetConfirmTextChange={setResetConfirmText}
+              onFactoryReset={handleFactoryReset}
+            />
           </TabsContent>
           </div>
         </Tabs>
@@ -1363,12 +1104,3 @@ const SETTINGS_SECTIONS = [
   { value: "integrations", label: "Integrations", hint: "QuickBooks, Xero, webhooks", icon: Plug },
   { value: "data", label: "Data", hint: "Backups, demo, reset", icon: Database },
 ] as const;
-
-function SectionHeading({ title, description, danger }: { title: string; description: string; danger?: boolean }) {
-  return (
-    <div className="pt-2">
-      <h2 className={cn("font-sans text-base font-semibold", danger && "text-destructive")}>{title}</h2>
-      <p className="text-sm text-muted-foreground">{description}</p>
-    </div>
-  );
-}

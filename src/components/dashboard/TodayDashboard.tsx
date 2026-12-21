@@ -1,7 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, CalendarPlus, CheckCircle2, ChevronDown, Clock, Info, PackagePlus, Plus, Receipt, RefreshCw, UserPlus, Users, Wrench, type LucideIcon } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -10,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AdminOnboardingChecklist } from "@/components/onboarding/AdminOnboardingChecklist";
 import { ActivityFeed } from "./ActivityFeed";
 import { CardCustomiser } from "./CardCustomiser";
+import { QuickAppointmentDialog, QuickClientDialog } from "@/components/quick/QuickCreateDialogs";
 import { CardError } from "./CardError";
 import { ChartFigure } from "./ChartFigure";
 import { GoLink, Panel } from "./Panel";
@@ -22,6 +22,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useWorkshopSettings } from "@/hooks/useWorkshopSettings";
 import { useTodayData, type OpenJob, type TeamLoadEntry, type TodayAppointment, type TodayData } from "@/hooks/useTodayData";
 import type { CardId } from "@/lib/dashboardCards";
+import { PersonAvatar } from "@/components/PersonAvatar";
+import { formatShortDate, formatWeekdayDate } from "@/lib/format";
 import { todayIso } from "@/lib/dashboardQueries";
 import { conversionFigure, efficiencyFigure, plural, todoHint, todoTotals, type TodoItem, type TodoSeverity } from "@/lib/dashboardTodo";
 import { useIndustry } from "@/lib/industry";
@@ -33,29 +35,13 @@ type Role = "admin" | "manager";
 
 const hours = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const money = (format: (n: number) => string, n: number) => format(n).replace(/\.00$/, "");
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
 function formatDue(due: string | null): { text: string; late: boolean; today: boolean } {
   if (!due) return { text: "No due date", late: false, today: false };
   const today = todayIso();
-  if (due < today) return { text: `Late · ${shortDate(due)}`, late: true, today: false };
+  if (due < today) return { text: `Late · ${formatShortDate(due)}`, late: true, today: false };
   if (due === today) return { text: "Due today", late: false, today: true };
-  return { text: new Date(due).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }), late: false, today: false };
-}
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
-}
-
-/** A person as an initials avatar; no one assigned shows a dashed placeholder. */
-function PersonAvatar({ name }: { name: string | null }) {
-  if (!name) return <span aria-hidden className="h-7 w-7 shrink-0 rounded-full border-[1.5px] border-dashed border-muted-foreground/50" />;
-  return (
-    <Avatar aria-hidden className="h-7 w-7">
-      <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary">{initials(name)}</AvatarFallback>
-    </Avatar>
-  );
+  return { text: formatWeekdayDate(due), late: false, today: false };
 }
 
 /** Empty state that keeps the card's shape: a muted icon, one line in bold, then what to do. */
@@ -123,7 +109,7 @@ function HeroCard({ items, isLoading, isError, onRetry }: { items: TodoItem[]; i
               <li key={item.id}>
                 <Link
                   to={item.to}
-                  className="flex min-h-[48px] items-center gap-3 rounded-2xl bg-white/[0.06] px-3 py-2.5 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-glow"
+                  className="tile-ink flex min-h-[48px] items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-glow"
                 >
                   <span aria-hidden className={cn("h-2.5 w-2.5 shrink-0 rounded-full", DOT[item.severity])} />
                   <span className="min-w-0 flex-1 text-sm">
@@ -151,7 +137,7 @@ function MoneyCard({ data, format, role }: { data: TodayData; format: (n: number
   const delta = figures.revenueDelta;
   const overdue = figures.overdueAmount > 0;
   const tile =
-    "flex min-h-[64px] flex-col justify-center rounded-2xl bg-white/45 px-3.5 py-2.5 transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/5 dark:hover:bg-white/10";
+    "tile-glow flex min-h-[64px] flex-col justify-center rounded-2xl px-3.5 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <Panel
       title={`Paid in ${month}`}
@@ -509,19 +495,19 @@ function PersonLoad({ person }: { person: TeamLoadEntry }) {
   );
 }
 
-function ScheduleCard({ appointments, role }: { appointments: TodayAppointment[]; role: Role }) {
+function ScheduleCard({ appointments }: { appointments: TodayAppointment[]; role?: Role }) {
   return (
     <Panel
       title="Today's appointments"
       description={appointments.length > 0 ? `${appointments.length} booked` : undefined}
-      link={{ label: "Open the calendar", to: `/${role}/calendar` }}
+      link={{ label: "Open the calendar", to: "/bookings?view=calendar" }}
       linkStyle="icon"
       divided={false}
       className="h-full"
     >
       {appointments.length === 0 ? (
         <EmptyState icon={CalendarDays} title="Nothing booked for today">
-          <Link to={`/${role}/appointments`} className={inlineLink}>
+          <Link to="/bookings" className={inlineLink}>
             Book an appointment
           </Link>
         </EmptyState>
@@ -565,6 +551,8 @@ export function TodayDashboard({ role }: { role: Role }) {
   const attention = useAttentionItems();
   const today = useTodayData({ appointmentsEnabled });
   const prefs = useDashboardPrefs({ appointments: appointmentsEnabled });
+  const [quickApptOpen, setQuickApptOpen] = useState(false);
+  const [quickClientOpen, setQuickClientOpen] = useState(false);
 
   const refresh = () => {
     attention.refresh();
@@ -669,11 +657,9 @@ export function TodayDashboard({ role }: { role: Role }) {
                 </Link>
               </DropdownMenuItem>
               {appointmentsEnabled && (
-                <DropdownMenuItem asChild className="min-h-[44px]">
-                  <Link to={`/${role}/appointments`}>
-                    <CalendarPlus className="mr-2 h-4 w-4" />
-                    Appointment
-                  </Link>
+                <DropdownMenuItem className="min-h-[44px]" onSelect={() => setQuickApptOpen(true)}>
+                  <CalendarPlus className="mr-2 h-4 w-4" />
+                  Appointment
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem asChild className="min-h-[44px]">
@@ -683,11 +669,9 @@ export function TodayDashboard({ role }: { role: Role }) {
                 </Link>
               </DropdownMenuItem>
               {role === "admin" && (
-                <DropdownMenuItem asChild className="min-h-[44px]">
-                  <Link to="/admin/clients">
-                    <UserPlus className="mr-2 h-4 w-4" />
-                    Client
-                  </Link>
+                <DropdownMenuItem className="min-h-[44px]" onSelect={() => setQuickClientOpen(true)}>
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  Client
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -706,6 +690,9 @@ export function TodayDashboard({ role }: { role: Role }) {
       <div className="flex justify-center">
         <CardCustomiser layout={prefs.layout} onVisibleChange={prefs.setVisible} onMove={prefs.move} onReset={prefs.reset} />
       </div>
+
+      <QuickAppointmentDialog open={quickApptOpen} onOpenChange={setQuickApptOpen} onCreated={refresh} />
+      <QuickClientDialog open={quickClientOpen} onOpenChange={setQuickClientOpen} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { jobEditSchema } from "@/lib/schemas/job";
 import { useAuth } from "@/hooks/useAuth";
@@ -29,6 +30,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useFeature } from "@/hooks/useFeatureFlags";
 import ProjectActivity from "@/components/project/ProjectActivity";
 import ProjectFiles from "@/components/project/ProjectFiles";
+import { EmptyState } from "@/components/list/EmptyState";
 import { PrintMenu } from "@/components/print/PrintMenu";
 import ClientProjectView from "@/components/project/ClientProjectView";
 import { JobStatusPill, PriorityLabel } from "@/components/dashboard/StatusPill";
@@ -54,16 +56,8 @@ export default function JobDetail() {
   const { id } = useParams<{ id: string }>();
   const { role, user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const [job, setJob] = useState<any>(null);
-  const [staffName, setStaffName] = useState("—");
-  const [clientName, setClientName] = useState("—");
-  const [clientContact, setClientContact] = useState<{ company: string | null; phone: string | null; email: string | null } | null>(null);
-  const [staffUsers, setStaffUsers] = useState<UserOption[]>([]);
-  const [clientUsers, setClientUsers] = useState<UserOption[]>([]);
-
-  // Tasks
-  const [tasks, setTasks] = useState<any[]>([]);
   // Task detail (notes + files)
   const [viewTask, setViewTask] = useState<any | null>(null);
   const [taskNotes, setTaskNotes] = useState<any[]>([]);
@@ -77,11 +71,9 @@ export default function JobDetail() {
   const [generatingReport, setGeneratingReport] = useState(false);
   const taskFileInputRef = useRef<HTMLInputElement>(null);
 
-
   // Edit job
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState<any>({});
-
 
   const canEdit = role === "admin" || role === "manager";
   const { has } = usePermissions();
@@ -91,7 +83,6 @@ export default function JobDetail() {
   // Bumped when tasks and parts are made from a quote, so the parts list reloads.
   const [partsVersion, setPartsVersion] = useState(0);
   const isStores = has("inventory");
-  const [receivedBy, setReceivedBy] = useState<string | undefined>();
   const canAddUpdate = role === "admin" || role === "manager" || role === "staff";
   const inventoryOn = useFeature("inventory");
   const shippingOn = useFeature("shipping");
@@ -102,39 +93,92 @@ export default function JobDetail() {
   // Bumped by the stage banner to open the matching box's dialog.
   const [signals, setSignals] = useState<Partial<Record<NextStepKey, number>>>({});
 
-  useEffect(() => {
-    if (!id) return;
-    const load = async () => {
-      const { data: jobData } = await supabase.from("jobs").select("*").eq("id", id).single();
-      if (!jobData) return;
-      setJob(jobData);
-    };
-    load();
-    if (role === "client") return;
-    fetchTasks();
-    fetchUsers();
-  }, [id, role]);
+  const jobQuery = useQuery({
+    queryKey: ["job", id],
+    enabled: !!id,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("jobs").select("*").eq("id", id!).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const job: any = jobQuery.data ?? null;
+  const loadState: "loading" | "error" | "not_found" | "ready" =
+    jobQuery.isLoading ? "loading" : jobQuery.isError ? "error" : !job ? "not_found" : "ready";
+
+  const tasksQuery = useQuery({
+    queryKey: ["job-tasks", id],
+    enabled: !!id && role !== "client",
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("job_tasks").select("*").eq("job_id", id!).order("created_at");
+      if (error) throw error;
+      if (!data) return [];
+      const assigneeIds = [...new Set(data.filter((t) => t.assigned_to).map((t) => t.assigned_to as string))];
+      const nameMap: Record<string, string> = {};
+      if (assigneeIds.length > 0) {
+        const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", assigneeIds);
+        if (profiles) profiles.forEach((p) => { nameMap[p.id] = p.full_name || "Unknown"; });
+      }
+      return data.map((t) => ({ ...t, assignee_name: t.assigned_to ? nameMap[t.assigned_to] || "Unknown" : null }));
+    },
+  });
+  const tasks: any[] = tasksQuery.data ?? [];
+
+  // Only editors (admins/managers) need the full staff/client dropdown lists.
+  const usersQuery = useQuery({
+    queryKey: ["job-edit-users"],
+    enabled: canEdit,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data: roles, error: rolesErr } = await supabase.from("user_roles").select("user_id, role").in("role", ["staff", "client"]);
+      if (rolesErr) throw rolesErr;
+      if (!roles?.length) return { staff: [] as UserOption[], clients: [] as UserOption[] };
+      const allIds = [...new Set(roles.map((r) => r.user_id))];
+      const { data: profiles, error: profErr } = await supabase.from("profiles").select("id, full_name").in("id", allIds);
+      if (profErr) throw profErr;
+      const profileMap = new Map((profiles ?? []).map((p) => [p.id, p.full_name || "Unknown"]));
+      return {
+        staff: roles.filter((r) => r.role === "staff").map((r) => ({ id: r.user_id, full_name: profileMap.get(r.user_id) || "Unknown" })),
+        clients: roles.filter((r) => r.role === "client").map((r) => ({ id: r.user_id, full_name: profileMap.get(r.user_id) || "Unknown" })),
+      };
+    },
+  });
+  const staffUsers = usersQuery.data?.staff ?? [];
+  const clientUsers = usersQuery.data?.clients ?? [];
 
   // Staff can't read profiles directly, so the people on this project come from an RPC.
   // Reloaded whenever they change: after an edit, a reload, or someone else's update.
-  const hasJob = !!job;
   const clientId = job?.client_id ?? null;
   const leadId = job?.assigned_staff_id ?? null;
   const receivedById = job?.received_by ?? null;
-  useEffect(() => {
-    if (!id || !hasJob) return;
-    let cancelled = false;
-    void supabase.rpc("project_people", { _job_id: id }).then(({ data: people }) => {
-      if (cancelled) return;
+  const peopleQuery = useQuery({
+    queryKey: ["job-people", id, clientId, leadId, receivedById],
+    enabled: !!id && !!job,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data: people, error } = await supabase.rpc("project_people", { _job_id: id! });
+      if (error) throw error;
       const find = (person: string) => people?.find((p) => p.person === person);
       const client = find("client");
-      setStaffName(find("lead")?.full_name || "—");
-      setClientName(client?.full_name || "—");
-      setClientContact(client ? { company: client.company_name, phone: client.phone, email: client.email } : null);
-      setReceivedBy(find("received_by")?.full_name || undefined);
-    });
-    return () => { cancelled = true; };
-  }, [id, hasJob, clientId, leadId, receivedById]);
+      return {
+        staffName: find("lead")?.full_name || "—",
+        clientName: client?.full_name || "—",
+        clientContact: client ? { company: client.company_name, phone: client.phone, email: client.email } : null,
+        receivedBy: find("received_by")?.full_name || undefined,
+      };
+    },
+  });
+  const staffName = peopleQuery.data?.staffName ?? "—";
+  const clientName = peopleQuery.data?.clientName ?? "—";
+  const clientContact = peopleQuery.data?.clientContact ?? null;
+  const receivedBy = peopleQuery.data?.receivedBy;
+
+  const setJobCache = (updater: (prev: any) => any) => {
+    if (!id) return;
+    queryClient.setQueryData(["job", id], (prev: any) => updater(prev));
+  };
 
   useBreadcrumbLabel(projectPath(id ?? ""), job?.ref);
 
@@ -155,42 +199,20 @@ export default function JobDetail() {
     const channel = supabase
       .channel(`job-detail-${id}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "jobs", filter: `id=eq.${id}` },
-        (payload) => setJob((prev: any) => prev ? { ...prev, ...payload.new } : prev))
+        (payload) => queryClient.setQueryData(["job", id], (prev: any) => (prev ? { ...prev, ...payload.new } : prev)))
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [id]);
-
-  const fetchUsers = async () => {
-    const { data: roles } = await supabase.from("user_roles").select("user_id, role").in("role", ["staff", "client"]);
-    if (!roles) return;
-    const allIds = [...new Set(roles.map(r => r.user_id))];
-    if (allIds.length === 0) return;
-    const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", allIds);
-    if (!profiles) return;
-    const profileMap = new Map(profiles.map(p => [p.id, p.full_name || "Unknown"]));
-    setStaffUsers(roles.filter(r => r.role === "staff").map(r => ({ id: r.user_id, full_name: profileMap.get(r.user_id) || "Unknown" })));
-    setClientUsers(roles.filter(r => r.role === "client").map(r => ({ id: r.user_id, full_name: profileMap.get(r.user_id) || "Unknown" })));
-  };
+  }, [id, queryClient]);
 
   // Status and logged hours change when tasks are marked done or time is logged.
   const reloadJob = async () => {
     if (!id) return;
-    const { data } = await supabase.from("jobs").select("*").eq("id", id).single();
-    if (data) setJob(data);
-    fetchTasks();
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["job", id] }),
+      queryClient.invalidateQueries({ queryKey: ["job-tasks", id] }),
+    ]);
   };
-
-  const fetchTasks = async () => {
-    const { data } = await supabase.from("job_tasks").select("*").eq("job_id", id as string).order("created_at");
-    if (!data) return;
-    const assigneeIds = [...new Set(data.filter(t => t.assigned_to).map(t => t.assigned_to as string))];
-    let nameMap: Record<string, string> = {};
-    if (assigneeIds.length > 0) {
-      const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", assigneeIds);
-      if (profiles) profiles.forEach(p => { nameMap[p.id] = p.full_name || "Unknown"; });
-    }
-    setTasks(data.map(t => ({ ...t, assignee_name: t.assigned_to ? nameMap[t.assigned_to] || "Unknown" : null })));
-  };
+  const loadJob = () => jobQuery.refetch();
 
 
   const fetchTaskDetails = async (taskId: string) => {
@@ -234,10 +256,15 @@ export default function JobDetail() {
     const path = `${id}/${viewTask.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
     const { error: uploadErr } = await supabase.storage.from("job-attachments").upload(path, file);
     if (uploadErr) { toast.error(uploadErr.message); setUploadingTask(false); return; }
-    await (supabase.from as any)("job_attachments").insert({
+    const { error: dbErr } = await (supabase.from as any)("job_attachments").insert({
       job_id: id!, task_id: viewTask.id, uploaded_by: user!.id,
       file_name: file.name, file_path: path, file_type: file.type, file_size: file.size,
     });
+    if (dbErr) {
+      toast.error(dbErr.message);
+      setUploadingTask(false);
+      return;
+    }
     toast.success("File uploaded");
     setUploadingTask(false);
     fetchTaskDetails(viewTask.id);
@@ -245,8 +272,10 @@ export default function JobDetail() {
   };
 
   const handleDeleteAttachment = async (attachmentId: string, filePath: string, isTaskLevel: boolean) => {
-    await supabase.storage.from("job-attachments").remove([filePath]);
-    await (supabase.from as any)("job_attachments").delete().eq("id", attachmentId);
+    const { error: storageErr } = await supabase.storage.from("job-attachments").remove([filePath]);
+    if (storageErr) { toast.error(storageErr.message); return; }
+    const { error: dbErr } = await (supabase.from as any)("job_attachments").delete().eq("id", attachmentId);
+    if (dbErr) { toast.error(dbErr.message); return; }
     if (isTaskLevel && viewTask) fetchTaskDetails(viewTask.id);
     toast.success("File removed");
   };
@@ -298,8 +327,43 @@ export default function JobDetail() {
     }
     const { error } = await supabase.from("jobs").update(payload).eq("id", job.id);
     if (error) { toast.error(error.message); return; }
-    setJob({ ...job, ...payload }); setEditOpen(false); toast.success("Project updated");
+    setJobCache((prev) => (prev ? { ...prev, ...payload } : prev));
+    setEditOpen(false);
+    toast.success("Project updated");
   };
+
+  if (loadState === "error" || loadState === "not_found") {
+    const isError = loadState === "error";
+    return (
+      <DashboardLayout>
+        <div className="mx-auto max-w-xl space-y-4">
+          <Button variant="ghost" size="sm" className="-ml-2" onClick={() => navigate(projectsListPath(role))}>
+            <ArrowLeft className="mr-2 h-4 w-4" aria-hidden />
+            Back to projects
+          </Button>
+          <div data-card="" className="px-4 py-10 text-center">
+            <EmptyState
+              title={isError ? "Couldn't load this project" : "Project not found"}
+              description={
+                isError
+                  ? "Check your connection and try again."
+                  : "It may have been deleted, or you may not have access to it."
+              }
+              action={
+                isError ? (
+                  <Button onClick={() => void loadJob()}>Try again</Button>
+                ) : (
+                  <Button asChild>
+                    <Link to={projectsListPath(role)}>Back to projects</Link>
+                  </Button>
+                )
+              }
+            />
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   if (!job) return (
     <DashboardLayout>
@@ -323,7 +387,7 @@ export default function JobDetail() {
   if (role === "client") {
     return (
       <DashboardLayout>
-        <ClientProjectView project={job} onStatusChange={(status) => setJob({ ...job, status })} />
+        <ClientProjectView project={job} onStatusChange={(status) => setJobCache((prev) => (prev ? { ...prev, status } : prev))} />
       </DashboardLayout>
     );
   }
@@ -698,14 +762,21 @@ export default function JobDetail() {
                           </div>
                         )}
                         <div className="p-1.5"><p className="text-xs truncate">{a.file_name}</p></div>
-                        <div className="absolute top-1 right-1 flex gap-1 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
-                          <a href={getFileUrl(a.file_path)} target="_blank" rel="noreferrer">
-                            <Button size="icon" variant="secondary" className="h-8 w-8" aria-label={`Download ${a.file_name}`}><Download className="h-4 w-4" /></Button>
-                          </a>
+                        <div className="absolute right-1 top-1 flex gap-1 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                          <Button size="icon" variant="secondary" className="relative h-8 w-8 after:absolute after:-inset-1 after:content-['']" asChild>
+                            <a href={getFileUrl(a.file_path)} target="_blank" rel="noreferrer" aria-label={`Download ${a.file_name}`}>
+                              <Download className="h-4 w-4" aria-hidden />
+                            </a>
+                          </Button>
                           {canEdit && (
-                            <Button size="icon" variant="destructive" className="h-8 w-8" aria-label={`Delete ${a.file_name}`}
-                              onClick={() => handleDeleteAttachment(a.id, a.file_path, true)}>
-                              <Trash2 className="h-3 w-3" />
+                            <Button
+                              size="icon"
+                              variant="destructive"
+                              className="relative h-8 w-8 after:absolute after:-inset-1 after:content-['']"
+                              aria-label={`Delete ${a.file_name}`}
+                              onClick={() => handleDeleteAttachment(a.id, a.file_path, true)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden />
                             </Button>
                           )}
                         </div>

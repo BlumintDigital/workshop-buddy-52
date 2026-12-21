@@ -100,6 +100,7 @@ export default defineConfig(({ mode }) => ({
           if (!id.includes("node_modules")) return;
           if (id.includes("@react-pdf")) return "vendor-pdf";
           if (id.includes("remotion") || id.includes("@remotion")) return "vendor-remotion";
+          if (id.includes("recharts") || id.includes("/d3-")) return "vendor-charts";
           if (id.includes("@supabase")) return "vendor-supabase";
           if (id.includes("@radix-ui")) return "vendor-radix";
           if (id.includes("react-router")) return "vendor-router";

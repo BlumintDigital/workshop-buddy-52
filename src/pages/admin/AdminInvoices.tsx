@@ -38,6 +38,9 @@ import { isUnpaying, nextInvoiceStatuses } from "@/lib/invoiceStatus";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFeature } from "@/hooks/useFeatureFlags";
 import { useTodayData } from "@/hooks/useTodayData";
+import { RecordPaymentDialog } from "@/components/invoices/RecordPayment";
+import { notifyClientOfInvoice, notifyOutcomeMessage } from "@/lib/invoiceNotify";
+import { amountLeft } from "@/lib/payments";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -99,7 +102,7 @@ function MoneySummary({ onFilter }: { onFilter: (status: string) => void }) {
               onClick={() => onFilter(t.status)}
               className={cn(
                 "flex h-full w-full flex-col items-start gap-1 rounded-2xl px-2.5 py-3 text-left sm:px-4 sm:py-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                i === 0 ? "bg-white/45 hover:bg-white/70 dark:bg-white/5 dark:hover:bg-white/10" : "hover:bg-white/45 dark:hover:bg-white/5",
+                i === 0 ? "tile-glow" : "hover:bg-white/45 dark:hover:bg-white/5",
               )}
             >
               <span className="text-xs sm:text-sm">{t.label}</span>
@@ -119,15 +122,18 @@ export default function AdminInvoices() {
   const [isLoading, setIsLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [clientNames, setClientNames] = useState<Record<string, string>>({});
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   // Links such as the Today "drafts to send" alert open the list already filtered.
   const [filter, setFilter] = useState(() => searchParams.get("status") ?? "all");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [deleting, setDeleting] = useState<Invoice | null>(null);
+  const [paying, setPaying] = useState<Invoice | null>(null);
+  const [sending, setSending] = useState<Invoice | null>(null);
+  const [sendingBusy, setSendingBusy] = useState(false);
   const { page, setPage, reset } = usePagination();
   const { role } = useAuth();
-  const { format: fmt } = useCurrency();
+  const { currency: baseCurrency, format: fmt } = useCurrency();
   const { has } = usePermissions();
 
   const fetchInvoices = async (currentPage: number, currentFilter: string, currentSearch: string) => {
@@ -181,6 +187,21 @@ export default function AdminInvoices() {
     refresh();
   };
 
+  const handleSendDraft = async (inv: Invoice) => {
+    setSendingBusy(true);
+    const { error } = await supabase.rpc("set_invoice_status", { _invoice_id: inv.id, _status: "sent" });
+    if (error) {
+      setSendingBusy(false);
+      toast.error(error.message);
+      return;
+    }
+    const outcome = await notifyClientOfInvoice(inv.id);
+    setSendingBusy(false);
+    setSending(null);
+    toast.success(`${inv.invoice_number ?? "Invoice"} marked as sent. ${notifyOutcomeMessage(outcome)}`);
+    refresh();
+  };
+
   const handleStatusChange = async (inv: Invoice, status: string) => {
     const { error } = await supabase.rpc("set_invoice_status", { _invoice_id: inv.id, _status: status });
     if (error) {
@@ -189,6 +210,20 @@ export default function AdminInvoices() {
     }
     toast.success(`${inv.invoice_number ?? "Invoice"} marked as ${STATUS_LABEL[status].toLowerCase()}`);
     refresh();
+  };
+
+  const handleFilterChange = (v: string) => {
+    setFilter(v);
+    setSearchParams(v === "all" ? {} : { status: v }, { replace: true });
+    reset();
+  };
+
+  const clearFilters = () => {
+    setFilter("all");
+    setSearchParams({}, { replace: true });
+    setSearch("");
+    setDebouncedSearch("");
+    reset();
   };
 
   const filters: FilterOption[] = [
@@ -234,21 +269,13 @@ export default function AdminInvoices() {
         />
 
         {has("billing") && (
-          <MoneySummary
-            onFilter={(v) => {
-              setFilter(v);
-              reset();
-            }}
-          />
+          <MoneySummary onFilter={handleFilterChange} />
         )}
 
         <ListControls
           filters={filters}
           filter={filter}
-          onFilterChange={(v) => {
-            setFilter(v);
-            reset();
-          }}
+          onFilterChange={handleFilterChange}
           search={search}
           onSearchChange={setSearch}
           searchPlaceholder="Search by invoice number"
@@ -281,6 +308,25 @@ export default function AdminInvoices() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
+                {inv.status === "draft" && (
+                  <>
+                    <DropdownMenuItem className="min-h-[40px] font-medium" onClick={() => setSending(inv)}>
+                      Send invoice
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                {has("billing") &&
+                  inv.status !== "draft" &&
+                  inv.status !== "cancelled" &&
+                  amountLeft(inv.total, inv.amount_paid) > 0 && (
+                    <>
+                      <DropdownMenuItem className="min-h-[40px] font-medium" onClick={() => setPaying(inv)}>
+                        Record payment
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
                 <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Mark as</DropdownMenuLabel>
                 {listMoves(inv.status).map((s) => (
                   <DropdownMenuItem key={s} className="min-h-[40px]" onClick={() => handleStatusChange(inv, s)}>
@@ -305,7 +351,11 @@ export default function AdminInvoices() {
           )}
           empty={
             hasQuery ? (
-              <EmptyState title="No invoices match" description="Try another filter or clear the search." />
+              <EmptyState
+                title="No invoices match"
+                description="Try another filter or clear the search."
+                action={<Button variant="outline" onClick={clearFilters}>Clear filters</Button>}
+              />
             ) : (
               <EmptyState
                 title="No invoices yet"
@@ -325,6 +375,46 @@ export default function AdminInvoices() {
 
         <ListPagination page={page} pageSize={PAGE_SIZE} total={totalCount} onPageChange={setPage} noun="invoices" />
       </div>
+
+      <AlertDialog open={!!sending} onOpenChange={(open) => !open && !sendingBusy && setSending(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send {sending?.invoice_number ?? "this invoice"}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The invoice will be marked as sent and the client will be notified.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={sendingBusy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={sendingBusy} onClick={() => sending && void handleSendDraft(sending)}>
+              {sendingBusy ? "Sending…" : "Send invoice"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {paying && (
+        <RecordPaymentDialog
+          invoice={{
+            id: paying.id,
+            invoice_number: paying.invoice_number ?? "Invoice",
+            total: Number(paying.total),
+            amount_paid: Number(paying.amount_paid),
+            currency: paying.currency || baseCurrency,
+            status: paying.status,
+          }}
+          onClose={() => setPaying(null)}
+          onRecorded={(res) => {
+            setPaying(null);
+            toast.success(
+              res.status === "paid"
+                ? `${paying.invoice_number ?? "Invoice"} marked as paid`
+                : `Payment recorded on ${paying.invoice_number ?? "invoice"}`,
+            );
+            refresh();
+          }}
+        />
+      )}
 
       <AlertDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
